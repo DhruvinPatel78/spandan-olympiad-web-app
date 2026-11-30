@@ -4,7 +4,7 @@ import PersonOutlinedIcon from "@mui/icons-material/PersonOutlined";
 import EmailOutlinedIcon from "@mui/icons-material/EmailOutlined";
 import PhoneOutlinedIcon from "@mui/icons-material/PhoneOutlined";
 import BadgeOutlinedIcon from "@mui/icons-material/BadgeOutlined";
-import PageShell from "../../Component/Common/PageShell";
+import { PageShell } from "../../Component/layout";
 import { Button, Card, PageHeader } from "../../Component/UI";
 
 const Field = ({ label, value, icon: Icon }) => (

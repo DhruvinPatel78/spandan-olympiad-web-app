@@ -1,23 +1,15 @@
 import { useMemo, useState } from "react";
 import { useFormik } from "formik";
 import * as Yup from "yup";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableRow,
-  TextField,
-} from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
-import PageShell from "../../Component/Common/PageShell";
-import CustomInput from "../../Component/Common/customInput";
+import { PageShell } from "../../Component/layout";
 import {
   Button,
-  Card,
-  FilterActions,
+  CustomInput,
+  DataTable,
   FormModal,
   PageHeader,
+  SearchToolbar,
 } from "../../Component/UI";
 
 const dummyTeams = [
@@ -124,6 +116,38 @@ const Teams = () => {
     },
   });
 
+  const columns = [
+    {
+      key: "teamName",
+      label: "Team name",
+      render: (row) => (
+        <span className="font-semibold text-primary">{row.teamName}</span>
+      ),
+    },
+    { key: "sponsor", label: "Sponsor" },
+    { key: "region", label: "Region" },
+    { key: "council", label: "Council" },
+    { key: "captain", label: "Captain" },
+    { key: "viceCaptain", label: "Vice captain" },
+    {
+      key: "contact",
+      label: "Contact person",
+      render: (row) => (
+        <div>
+          <div>{row.contactPersonName}</div>
+          <div className="text-xs text-ink-muted">
+            {row.contactPersonNumber}
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: "players",
+      label: "Players",
+      render: (row) => row.players?.length || 0,
+    },
+  ];
+
   return (
     <PageShell>
       <PageHeader
@@ -142,69 +166,14 @@ const Teams = () => {
         }
       />
 
-      <Card padded className="mb-4">
-        <div className="flex flex-col gap-3 md:flex-row md:items-end">
-          <TextField
-            size="small"
-            label="Search"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            fullWidth
-            className="md:max-w-sm"
-          />
-          <FilterActions
-            onSubmit={() => {}}
-            onReset={() => setQ("")}
-            showReset
-          />
-        </div>
-      </Card>
+      <SearchToolbar
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+        onApply={() => {}}
+        onReset={() => setQ("")}
+      />
 
-      <Card padded={false} className="overflow-auto">
-        <Table size="small">
-          <TableHead>
-            <TableRow>
-              <TableCell>Team name</TableCell>
-              <TableCell>Sponsor</TableCell>
-              <TableCell>Region</TableCell>
-              <TableCell>Council</TableCell>
-              <TableCell>Captain</TableCell>
-              <TableCell>Vice captain</TableCell>
-              <TableCell>Contact person</TableCell>
-              <TableCell>Players</TableCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {filtered.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={8} align="center">
-                  <span className="py-8 text-ink-muted">No teams found.</span>
-                </TableCell>
-              </TableRow>
-            ) : (
-              filtered.map((row) => (
-                <TableRow key={row.id} hover>
-                  <TableCell className="font-semibold text-primary">
-                    {row.teamName}
-                  </TableCell>
-                  <TableCell>{row.sponsor}</TableCell>
-                  <TableCell>{row.region}</TableCell>
-                  <TableCell>{row.council}</TableCell>
-                  <TableCell>{row.captain}</TableCell>
-                  <TableCell>{row.viceCaptain}</TableCell>
-                  <TableCell>
-                    <div>{row.contactPersonName}</div>
-                    <div className="text-xs text-ink-muted">
-                      {row.contactPersonNumber}
-                    </div>
-                  </TableCell>
-                  <TableCell>{row.players?.length || 0}</TableCell>
-                </TableRow>
-              ))
-            )}
-          </TableBody>
-        </Table>
-      </Card>
+      <DataTable columns={columns} rows={filtered} emptyText="No teams found." />
 
       <FormModal
         open={open}
@@ -212,8 +181,8 @@ const Teams = () => {
         title="Add team"
         maxWidth="720px"
       >
-        <form onSubmit={formik.handleSubmit} className="flex flex-col gap-1">
-          <div className="grid gap-1 sm:grid-cols-2">
+        <form onSubmit={formik.handleSubmit} className="flex flex-col gap-3">
+          <div className="grid gap-3 sm:grid-cols-2">
             <CustomInput
               label="Team name"
               name="teamName"
@@ -326,7 +295,7 @@ const Teams = () => {
             required
           />
 
-          <div className="mt-2 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <div className="mt-1 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <Button variant="secondary" onClick={() => setOpen(false)}>
               Cancel
             </Button>

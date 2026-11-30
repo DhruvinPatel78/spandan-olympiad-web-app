@@ -3,8 +3,7 @@ import { useFormik } from "formik";
 import * as Yup from "yup";
 import { Alert } from "@mui/material";
 import { useRef, useState } from "react";
-import CustomInput from "../../Component/Common/customInput";
-import { AuthShell, Button, OTPInput } from "../../Component/UI";
+import { AuthShell, Button, CustomInput, OTPInput } from "../../Component/UI";
 
 const STEPS = {
   IDENTIFIER: 0,

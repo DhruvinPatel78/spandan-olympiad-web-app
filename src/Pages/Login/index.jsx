@@ -4,8 +4,7 @@ import { useFormik } from "formik";
 import * as Yup from "yup";
 import { Alert } from "@mui/material";
 import { useState } from "react";
-import CustomInput from "../../Component/Common/customInput";
-import { AuthShell, Button } from "../../Component/UI";
+import { AuthShell, Button, CustomInput } from "../../Component/UI";
 import { signIn, getCurrentUser } from "../../util/authApi";
 import { login } from "../../store/authSlice";
 

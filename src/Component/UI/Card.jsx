@@ -7,11 +7,11 @@ export default function Card({
 }) {
   return (
     <div
-      className={`overflow-visible rounded-xl border border-line bg-white shadow-card ${className}`}
+      className={`overflow-hidden rounded-xl border border-line bg-white shadow-card ${className}`}
       {...rest}
     >
       {header}
-      {padded ? <div className="p-4 sm:p-6">{children}</div> : children}
+      {padded ? <div className="p-4 sm:p-5">{children}</div> : children}
     </div>
   );
 }

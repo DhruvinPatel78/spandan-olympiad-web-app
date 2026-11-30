@@ -1,24 +1,16 @@
 import { useMemo, useState } from "react";
 import { useFormik } from "formik";
 import * as Yup from "yup";
-import {
-  MenuItem,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableRow,
-  TextField,
-} from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
-import PageShell from "../../Component/Common/PageShell";
-import CustomInput from "../../Component/Common/customInput";
+import { PageShell } from "../../Component/layout";
 import {
   Button,
-  Card,
-  FilterActions,
+  CustomInput,
+  CustomSelect,
+  DataTable,
   FormModal,
   PageHeader,
+  SearchToolbar,
 } from "../../Component/UI";
 
 const dummyPlayers = [
@@ -106,20 +98,36 @@ const Players = () => {
       council: Yup.string().required("Required"),
     }),
     onSubmit: (values, { resetForm, setSubmitting }) => {
-      setRows((prev) => [
-        {
-          id: Date.now(),
-          ...values,
-          photo: values.photo || "",
-          aadharCard: values.aadharCard || "",
-        },
-        ...prev,
-      ]);
+      setRows((prev) => [{ id: Date.now(), ...values }, ...prev]);
       resetForm({ values: emptyForm });
       setOpen(false);
       setSubmitting(false);
     },
   });
+
+  const columns = [
+    {
+      key: "name",
+      label: "Name",
+      render: (row) => (
+        <span className="font-semibold text-primary">
+          {row.firstName} {row.lastName}
+        </span>
+      ),
+    },
+    { key: "mobile", label: "Mobile" },
+    { key: "dateOfBirth", label: "DOB" },
+    { key: "familyId", label: "Family ID" },
+    { key: "yskNo", label: "YSK No" },
+    { key: "tShirtSize", label: "T-shirt" },
+    {
+      key: "gender",
+      label: "Gender",
+      render: (row) => <span className="capitalize">{row.gender}</span>,
+    },
+    { key: "region", label: "Region" },
+    { key: "council", label: "Council" },
+  ];
 
   return (
     <PageShell>
@@ -139,66 +147,18 @@ const Players = () => {
         }
       />
 
-      <Card padded className="mb-4">
-        <div className="flex flex-col gap-3 md:flex-row md:items-end">
-          <TextField
-            size="small"
-            label="Search"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            fullWidth
-            className="md:max-w-sm"
-          />
-          <FilterActions
-            onSubmit={() => {}}
-            onReset={() => setQ("")}
-            showReset
-          />
-        </div>
-      </Card>
+      <SearchToolbar
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+        onApply={() => {}}
+        onReset={() => setQ("")}
+      />
 
-      <Card padded={false} className="overflow-auto">
-        <Table size="small">
-          <TableHead>
-            <TableRow>
-              <TableCell>Name</TableCell>
-              <TableCell>Mobile</TableCell>
-              <TableCell>DOB</TableCell>
-              <TableCell>Family ID</TableCell>
-              <TableCell>YSK No</TableCell>
-              <TableCell>T-shirt</TableCell>
-              <TableCell>Gender</TableCell>
-              <TableCell>Region</TableCell>
-              <TableCell>Council</TableCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {filtered.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={9} align="center">
-                  <span className="py-8 text-ink-muted">No players found.</span>
-                </TableCell>
-              </TableRow>
-            ) : (
-              filtered.map((row) => (
-                <TableRow key={row.id} hover>
-                  <TableCell className="font-semibold text-primary">
-                    {row.firstName} {row.lastName}
-                  </TableCell>
-                  <TableCell>{row.mobile}</TableCell>
-                  <TableCell>{row.dateOfBirth}</TableCell>
-                  <TableCell>{row.familyId}</TableCell>
-                  <TableCell>{row.yskNo}</TableCell>
-                  <TableCell>{row.tShirtSize}</TableCell>
-                  <TableCell className="capitalize">{row.gender}</TableCell>
-                  <TableCell>{row.region}</TableCell>
-                  <TableCell>{row.council}</TableCell>
-                </TableRow>
-              ))
-            )}
-          </TableBody>
-        </Table>
-      </Card>
+      <DataTable
+        columns={columns}
+        rows={filtered}
+        emptyText="No players found."
+      />
 
       <FormModal
         open={open}
@@ -206,8 +166,8 @@ const Players = () => {
         title="Add player"
         maxWidth="720px"
       >
-        <form onSubmit={formik.handleSubmit} className="flex flex-col gap-1">
-          <div className="grid gap-1 sm:grid-cols-2">
+        <form onSubmit={formik.handleSubmit} className="flex flex-col gap-3">
+          <div className="grid gap-3 sm:grid-cols-2">
             <CustomInput
               label="First name"
               name="firstName"
@@ -246,7 +206,9 @@ const Players = () => {
               onChange={formik.handleChange}
               onBlur={formik.handleBlur}
               error={formik.touched.dateOfBirth && formik.errors.dateOfBirth}
-              helperText={formik.touched.dateOfBirth && formik.errors.dateOfBirth}
+              helperText={
+                formik.touched.dateOfBirth && formik.errors.dateOfBirth
+              }
               required
             />
             <CustomInput
@@ -269,40 +231,35 @@ const Players = () => {
               helperText={formik.touched.yskNo && formik.errors.yskNo}
               required
             />
-            <TextField
-              select
+            <CustomSelect
               label="T-shirt size"
               name="tShirtSize"
               value={formik.values.tShirtSize}
               onChange={formik.handleChange}
               onBlur={formik.handleBlur}
-              error={formik.touched.tShirtSize && Boolean(formik.errors.tShirtSize)}
-              helperText={
-                (formik.touched.tShirtSize && formik.errors.tShirtSize) || " "
-              }
+              error={formik.touched.tShirtSize && formik.errors.tShirtSize}
+              helperText={formik.touched.tShirtSize && formik.errors.tShirtSize}
+              options={["XS", "S", "M", "L", "XL", "XXL"].map((size) => ({
+                value: size,
+                label: size,
+              }))}
               required
-            >
-              {["XS", "S", "M", "L", "XL", "XXL"].map((size) => (
-                <MenuItem key={size} value={size}>
-                  {size}
-                </MenuItem>
-              ))}
-            </TextField>
-            <TextField
-              select
+            />
+            <CustomSelect
               label="Gender"
               name="gender"
               value={formik.values.gender}
               onChange={formik.handleChange}
               onBlur={formik.handleBlur}
-              error={formik.touched.gender && Boolean(formik.errors.gender)}
-              helperText={(formik.touched.gender && formik.errors.gender) || " "}
+              error={formik.touched.gender && formik.errors.gender}
+              helperText={formik.touched.gender && formik.errors.gender}
+              options={[
+                { value: "male", label: "Male" },
+                { value: "female", label: "Female" },
+                { value: "other", label: "Other" },
+              ]}
               required
-            >
-              <MenuItem value="male">Male</MenuItem>
-              <MenuItem value="female">Female</MenuItem>
-              <MenuItem value="other">Other</MenuItem>
-            </TextField>
+            />
             <CustomInput
               label="Region"
               name="region"
@@ -331,7 +288,6 @@ const Players = () => {
               onChange={(e) =>
                 formik.setFieldValue("photo", e.target.files?.[0]?.name || "")
               }
-              helperText=" "
             />
             <CustomInput
               label="Aadhar card"
@@ -344,11 +300,10 @@ const Players = () => {
                   e.target.files?.[0]?.name || "",
                 )
               }
-              helperText=" "
             />
           </div>
 
-          <div className="mt-2 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <div className="mt-1 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <Button variant="secondary" onClick={() => setOpen(false)}>
               Cancel
             </Button>

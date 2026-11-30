@@ -7,6 +7,7 @@ export const tokens = {
   primary: "#6b1a78",
   primaryHover: "#551460",
   primarySoft: "#f4eaf6",
+  primaryMuted: "#d4a8db",
   accent: "#8b2a9a",
   accentHover: "#6b1a78",
   gold: "#c4a35a",
@@ -87,15 +88,21 @@ const theme = createTheme({
             borderRadius: tokens.radius,
             backgroundColor: "#fff",
             "&:hover .MuiOutlinedInput-notchedOutline": {
-              borderColor: tokens.border,
+              borderColor: tokens.primaryMuted,
             },
             "&.Mui-focused .MuiOutlinedInput-notchedOutline": {
               borderColor: tokens.primary,
               borderWidth: 1.5,
             },
           },
+          "& .MuiInputLabel-root": {
+            color: tokens.mutedText,
+          },
           "& .MuiInputLabel-root.Mui-focused": {
             color: tokens.primary,
+          },
+          "& input[type='date']": {
+            minHeight: 22,
           },
         },
       },
