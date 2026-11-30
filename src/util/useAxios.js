@@ -20,7 +20,9 @@ instance.interceptors.response.use(
   (err) => {
     if (
       err.response?.status === 401 &&
-      !["/login", "/signup", "/register"].includes(window.location.pathname)
+      !["/login", "/forgot-password", "/register"].includes(
+        window.location.pathname,
+      )
     ) {
       localStorage.removeItem("user");
       localStorage.removeItem("token");

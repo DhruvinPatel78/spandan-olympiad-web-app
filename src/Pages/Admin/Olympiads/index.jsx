@@ -125,10 +125,10 @@ const AdminOlympiads = () => {
     <PageShell>
       <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="sp-display text-3xl text-[var(--sp-navy)]">Manage olympiads</h1>
-          <p className="text-[var(--sp-muted)]">Create and update published events.</p>
+          <h1 className="sp-display text-3xl text-ink">Manage olympiads</h1>
+          <p className="text-ink-muted">Create and update published events.</p>
         </div>
-        <Button variant="contained" color="secondary" onClick={openCreate}>
+        <Button variant="contained" onClick={openCreate}>
           Add olympiad
         </Button>
       </div>

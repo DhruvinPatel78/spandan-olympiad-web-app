@@ -100,19 +100,19 @@ const Register = () => {
           elevation={0}
           sx={{ border: "1px solid var(--sp-border)" }}
         >
-          <p className="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-[var(--sp-teal)]">
+          <p className="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-primary">
             Registration received
           </p>
-          <h1 className="sp-display mb-3 text-3xl text-[var(--sp-navy)]">
+          <h1 className="sp-display mb-3 text-3xl text-ink">
             You&apos;re almost set
           </h1>
-          <p className="mb-6 text-[var(--sp-muted)]">
+          <p className="mb-6 text-ink-muted">
             Keep this code for future reference. Status starts as pending until
             admin confirmation.
           </p>
-          <div className="mb-6 rounded-xl bg-[var(--sp-mist)] px-4 py-5">
-            <p className="text-sm text-[var(--sp-muted)]">Registration code</p>
-            <p className="sp-display text-2xl text-[var(--sp-navy)]">
+          <div className="mb-6 rounded-xl bg-primary-soft px-4 py-5">
+            <p className="text-sm text-ink-muted">Registration code</p>
+            <p className="sp-display text-2xl text-primary">
               {success.registrationCode}
             </p>
           </div>
@@ -127,11 +127,11 @@ const Register = () => {
   return (
     <PageShell>
       <div className="mb-8 max-w-2xl">
-        <p className="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-[var(--sp-teal)]">
+        <p className="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-primary">
           {olympiad.category}
         </p>
-        <h1 className="sp-display text-3xl text-[var(--sp-navy)]">{olympiad.title}</h1>
-        <p className="mt-2 text-[var(--sp-muted)]">{olympiad.description}</p>
+        <h1 className="sp-display text-3xl text-ink">{olympiad.title}</h1>
+        <p className="mt-2 text-ink-muted">{olympiad.description}</p>
       </div>
 
       {!loggedIn ? (
@@ -250,7 +250,6 @@ const Register = () => {
             <Button
               type="submit"
               variant="contained"
-              color="secondary"
               disabled={formik.isSubmitting || !loggedIn}
             >
               {formik.isSubmitting ? "Submitting…" : "Submit registration"}

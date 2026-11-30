@@ -1,76 +1,111 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Alert, Button, CircularProgress, Paper } from "@mui/material";
+import { useSelector } from "react-redux";
+import { Alert, CircularProgress } from "@mui/material";
+import GroupsOutlinedIcon from "@mui/icons-material/GroupsOutlined";
+import SportsSoccerOutlinedIcon from "@mui/icons-material/SportsSoccerOutlined";
+import EventOutlinedIcon from "@mui/icons-material/EventOutlined";
+import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
+import PeopleAltOutlinedIcon from "@mui/icons-material/PeopleAltOutlined";
+import HistoryOutlinedIcon from "@mui/icons-material/HistoryOutlined";
 import PageShell from "../../Component/Common/PageShell";
-import StatusChip from "../../Component/UI/StatusChip";
-import { getMyRegistrations } from "../../util/registrationApi";
+import { PageHeader, StatCard } from "../../Component/UI";
+import { getUserList } from "../../util/userApi";
 
 const Dashboard = () => {
   const navigate = useNavigate();
-  const [rows, setRows] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const { user } = useSelector((state) => state.auth);
+  const role = String(user?.role || "").toLowerCase();
+  const canManageUsers = role === "admin" || role === "manager";
+  const [userCount, setUserCount] = useState(0);
+  const [loading, setLoading] = useState(canManageUsers);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    getMyRegistrations()
-      .then((data) => setRows(Array.isArray(data) ? data : []))
+    if (!canManageUsers) {
+      setLoading(false);
+      return;
+    }
+    getUserList({ page: 1, limit: 1 })
+      .then((data) => setUserCount(Number(data?.total) || 0))
       .catch((err) =>
-        setError(err?.response?.data?.message || "Could not load registrations."),
+        setError(err?.response?.data?.message || "Could not load summary."),
       )
       .finally(() => setLoading(false));
-  }, []);
+  }, [canManageUsers]);
+
+  const summary = useMemo(
+    () => [
+      {
+        title: "Players",
+        value: "—",
+        description: "Registered players",
+        icon: SportsSoccerOutlinedIcon,
+      },
+      {
+        title: "Teams",
+        value: "—",
+        description: "Active teams",
+        icon: GroupsOutlinedIcon,
+      },
+      {
+        title: "Events",
+        value: "—",
+        description: "Upcoming events",
+        icon: EventOutlinedIcon,
+      },
+      {
+        title: "Visitors",
+        value: "—",
+        description: "Portal traffic",
+        icon: VisibilityOutlinedIcon,
+      },
+      {
+        title: "Users",
+        value: canManageUsers ? userCount : "—",
+        description: "System users",
+        icon: PeopleAltOutlinedIcon,
+        onClick: canManageUsers ? () => navigate("/users") : undefined,
+      },
+      {
+        title: "Logs",
+        value: "—",
+        description: "Activity records",
+        icon: HistoryOutlinedIcon,
+      },
+    ],
+    [canManageUsers, navigate, userCount],
+  );
 
   return (
     <PageShell>
-      <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="sp-display text-3xl text-[var(--sp-navy)]">My registrations</h1>
-          <p className="text-[var(--sp-muted)]">Track status and registration codes.</p>
-        </div>
-        <Button variant="contained" color="secondary" onClick={() => navigate("/olympiads")}>
-          Register for another
-        </Button>
-      </div>
+      <PageHeader
+        eyebrow="Overview"
+        title={`Welcome${user?.name ? `, ${user.name.split(" ")[0]}` : ""}`}
+        description="Summary of portal activity and users."
+      />
 
-      {error ? <Alert severity="error">{error}</Alert> : null}
+      {error ? (
+        <Alert severity="error" className="mb-4">
+          {error}
+        </Alert>
+      ) : null}
+
       {loading ? (
         <div className="flex justify-center py-16">
           <CircularProgress />
         </div>
-      ) : rows.length === 0 ? (
-        <Paper
-          className="px-6 py-12 text-center"
-          elevation={0}
-          sx={{ border: "1px dashed var(--sp-border)" }}
-        >
-          <p className="mb-4 text-[var(--sp-muted)]">No registrations yet.</p>
-          <Button onClick={() => navigate("/olympiads")}>Browse olympiads</Button>
-        </Paper>
       ) : (
-        <div className="grid gap-4">
-          {rows.map((row) => (
-            <Paper
-              key={row.id}
-              className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between"
-              elevation={0}
-              sx={{ border: "1px solid var(--sp-border)" }}
-            >
-              <div>
-                <h2 className="sp-display text-xl text-[var(--sp-navy)]">
-                  {row.olympiad?.title || "Olympiad"}
-                </h2>
-                <p className="text-sm text-[var(--sp-muted)]">
-                  {row.studentName} · {row.schoolName} · Grade {row.grade}
-                </p>
-                <p className="mt-1 font-semibold text-[var(--sp-navy)]">
-                  {row.registrationCode}
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <StatusChip value={row.status} />
-                <StatusChip value={row.paymentStatus} />
-              </div>
-            </Paper>
+        <div className="grid w-full gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {summary.map((card) => (
+            <StatCard
+              key={card.title}
+              title={card.title}
+              value={card.value}
+              description={card.description}
+              icon={card.icon}
+              onClick={card.onClick}
+            />
           ))}
         </div>
       )}

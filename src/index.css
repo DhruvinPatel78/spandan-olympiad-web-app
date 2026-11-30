@@ -1,22 +1,51 @@
 @import "tailwindcss";
+@config "../tailwind.config.js";
 
+/*
+  Mirror of tailwind.config.js tokens for CSS / MUI usage.
+  Prefer changing colors & fonts in tailwind.config.js, then keep these in sync.
+*/
 :root {
-  --sp-navy: #0b1f3a;
-  --sp-navy-deep: #071526;
-  --sp-teal: #0d9488;
-  --sp-teal-dark: #0f766e;
-  --sp-gold: #d4a017;
-  --sp-gold-soft: #f3e2a7;
-  --sp-mist: #e8eef6;
-  --sp-surface: #ffffff;
-  --sp-text: #12263f;
-  --sp-muted: #5b6b7c;
-  --sp-border: #d5deea;
-  --sp-radius: 10px;
-  --sp-shadow: 0 12px 40px rgba(11, 31, 58, 0.12);
-  font-family: Manrope, system-ui, sans-serif;
-  color: var(--sp-text);
-  background: var(--sp-mist);
+  --color-primary: #6b1a78;
+  --color-primary-hover: #551460;
+  --color-primary-soft: #f4eaf6;
+  --color-primary-muted: #d4a8db;
+  --color-accent: #8b2a9a;
+  --color-surface: #ffffff;
+  --color-surface-muted: #f7f4f8;
+  --color-line: #e8dde9;
+  --color-line-strong: #d4c4d6;
+  --color-ink: #1f1224;
+  --color-ink-muted: #6b5a70;
+  --color-error: #dc2626;
+  --color-success: #15803d;
+  --color-warning: #b45309;
+  --radius-card: 14px;
+  --radius-control: 10px;
+  --shadow-card: 0 1px 2px rgba(107, 26, 120, 0.05),
+    0 8px 24px rgba(107, 26, 120, 0.06);
+  --shadow-raised: 0 12px 36px rgba(107, 26, 120, 0.12);
+  --font-sans: "Outfit", system-ui, sans-serif;
+  --font-display: "Outfit", system-ui, sans-serif;
+
+  /* Legacy aliases used across the app */
+  --sp-navy: var(--color-primary);
+  --sp-navy-deep: var(--color-primary-hover);
+  --sp-teal: var(--color-accent);
+  --sp-teal-dark: var(--color-primary-hover);
+  --sp-gold: #c4a35a;
+  --sp-gold-soft: #f3e9c8;
+  --sp-mist: var(--color-surface-muted);
+  --sp-surface: var(--color-surface);
+  --sp-text: var(--color-ink);
+  --sp-muted: var(--color-ink-muted);
+  --sp-border: var(--color-line);
+  --sp-radius: var(--radius-control);
+  --sp-shadow: var(--shadow-raised);
+
+  font-family: var(--font-sans);
+  color: var(--color-ink);
+  background: var(--color-surface-muted);
   line-height: 1.5;
   font-weight: 400;
   font-synthesis: none;
@@ -37,10 +66,7 @@ body,
 body {
   margin: 0;
   min-width: 320px;
-  background:
-    radial-gradient(1200px 500px at 10% -10%, rgba(13, 148, 136, 0.18), transparent 60%),
-    radial-gradient(900px 420px at 90% 0%, rgba(212, 160, 23, 0.16), transparent 55%),
-    linear-gradient(180deg, #f3f7fb 0%, #e8eef6 100%);
+  background: #f7f4f8;
 }
 
 a {
@@ -49,8 +75,9 @@ a {
 }
 
 .sp-display {
-  font-family: Fraunces, Georgia, serif;
+  font-family: var(--font-display);
   letter-spacing: -0.02em;
+  font-weight: 650;
 }
 
 .sp-shell {
@@ -60,6 +87,24 @@ a {
 }
 
 .sp-container {
-  width: min(1120px, calc(100% - 2rem));
-  margin-inline: auto;
+  width: 100%;
+  max-width: none;
+  margin-inline: 0;
+  padding-inline: 1rem;
+}
+
+@media (min-width: 768px) {
+  .sp-container {
+    padding-inline: 1.5rem;
+  }
+}
+
+.auth-pattern {
+  background-image:
+    radial-gradient(
+      ellipse 90% 55% at 50% -18%,
+      rgba(107, 26, 120, 0.14),
+      transparent 58%
+    ),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56'%3E%3Cpath d='M28 6 L38 28 L28 50 L18 28 Z' fill='none' stroke='%236b1a78' stroke-width='0.7' opacity='0.07'/%3E%3C/svg%3E");
 }

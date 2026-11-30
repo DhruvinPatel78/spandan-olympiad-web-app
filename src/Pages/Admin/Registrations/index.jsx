@@ -62,8 +62,8 @@ const AdminRegistrations = () => {
   return (
     <PageShell>
       <div className="mb-6">
-        <h1 className="sp-display text-3xl text-[var(--sp-navy)]">Registrations</h1>
-        <p className="text-[var(--sp-muted)]">{total} total submissions</p>
+        <h1 className="sp-display text-3xl text-ink">Registrations</h1>
+        <p className="text-ink-muted">{total} total submissions</p>
       </div>
 
       <div className="mb-4 flex flex-wrap gap-3">
@@ -119,7 +119,7 @@ const AdminRegistrations = () => {
                 <TableCell>{row.registrationCode}</TableCell>
                 <TableCell>
                   <div className="font-semibold">{row.studentName}</div>
-                  <div className="text-xs text-[var(--sp-muted)]">{row.email}</div>
+                  <div className="text-xs text-ink-muted">{row.email}</div>
                 </TableCell>
                 <TableCell>{row.olympiad?.title || "-"}</TableCell>
                 <TableCell>{row.schoolName}</TableCell>

@@ -16,16 +16,16 @@ const Landing = () => {
 
   return (
     <PageShell dense>
-      <section className="relative overflow-hidden rounded-[28px] bg-[linear-gradient(135deg,#071526_0%,#0B1F3A_48%,#0F766E_100%)] px-6 py-14 text-white shadow-[var(--sp-shadow)] sm:px-12 sm:py-20">
+      <section className="relative overflow-hidden rounded-shell bg-hero-brand px-6 py-14 text-white shadow-raised sm:px-12 sm:py-20">
         <div
-          className="pointer-events-none absolute inset-0 opacity-30"
+          className="pointer-events-none absolute inset-0 opacity-40"
           style={{
             backgroundImage:
-              "radial-gradient(circle at 20% 20%, rgba(212,160,23,0.35), transparent 35%), radial-gradient(circle at 80% 10%, rgba(255,255,255,0.12), transparent 30%)",
+              "radial-gradient(circle at 18% 22%, rgba(255,255,255,0.16), transparent 34%), radial-gradient(circle at 82% 12%, rgba(196,163,90,0.22), transparent 32%)",
           }}
         />
         <div className="relative max-w-2xl">
-          <p className="mb-3 text-xs font-bold uppercase tracking-[0.28em] text-[var(--sp-gold-soft)]">
+          <p className="mb-3 text-xs font-bold uppercase tracking-[0.28em] text-white/75">
             Spandan Olympiad
           </p>
           <h1 className="sp-display mb-4 text-4xl sm:text-5xl">
@@ -38,8 +38,12 @@ const Landing = () => {
           <div className="flex flex-wrap gap-3">
             <Button
               variant="contained"
-              color="secondary"
               onClick={() => navigate("/olympiads")}
+              sx={{
+                backgroundColor: "#fff",
+                color: "#6b1a78",
+                "&:hover": { backgroundColor: "#f4eaf6" },
+              }}
             >
               Browse olympiads
             </Button>
@@ -64,8 +68,8 @@ const Landing = () => {
       <section className="mt-12">
         <div className="mb-6 flex items-end justify-between gap-4">
           <div>
-            <h2 className="sp-display text-2xl text-[var(--sp-navy)]">Open now</h2>
-            <p className="text-sm text-[var(--sp-muted)]">
+            <h2 className="sp-display text-2xl text-ink">Open now</h2>
+            <p className="text-sm text-ink-muted">
               Published olympiads accepting registrations
             </p>
           </div>
@@ -73,7 +77,7 @@ const Landing = () => {
         </div>
 
         {olympiads.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-[var(--sp-border)] bg-white/70 px-6 py-10 text-center text-[var(--sp-muted)]">
+          <div className="rounded-card border border-dashed border-line bg-surface/70 px-6 py-10 text-center text-ink-muted">
             No published olympiads yet. Seed the backend or add one from admin.
           </div>
         ) : (
@@ -83,15 +87,15 @@ const Landing = () => {
                 key={item.id}
                 type="button"
                 onClick={() => navigate(`/register/${item.slug || item.id}`)}
-                className="rounded-2xl border border-[var(--sp-border)] bg-white p-5 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
+                className="rounded-card border border-line bg-surface p-5 text-left shadow-card transition hover:-translate-y-0.5 hover:border-primary hover:shadow-raised"
               >
-                <p className="mb-2 text-xs font-bold uppercase tracking-wider text-[var(--sp-teal)]">
+                <p className="mb-2 text-xs font-bold uppercase tracking-wider text-primary">
                   {item.category}
                 </p>
-                <h3 className="sp-display mb-2 text-xl text-[var(--sp-navy)]">
+                <h3 className="sp-display mb-2 text-xl text-ink">
                   {item.title}
                 </h3>
-                <p className="line-clamp-3 text-sm text-[var(--sp-muted)]">
+                <p className="line-clamp-3 text-sm text-ink-muted">
                   {item.description || "Open for registration."}
                 </p>
               </button>

@@ -1,13 +1,15 @@
 import AppHeader from "./AppHeader";
-import AppFooter from "./AppFooter";
 
-const PageShell = ({ children, dense = false }) => (
+const PageShell = ({ children, dense = false, className = "" }) => (
   <div className="sp-shell">
     <AppHeader />
-    <main className={`flex-1 ${dense ? "py-6" : "py-10"}`}>
-      <div className="sp-container">{children}</div>
+    <main
+      className={`min-w-0 w-full flex-1 px-4 md:px-6 ${
+        dense ? "py-3 md:py-5" : "py-4 md:py-6"
+      } ${className}`}
+    >
+      {children}
     </main>
-    <AppFooter />
   </div>
 );
 
