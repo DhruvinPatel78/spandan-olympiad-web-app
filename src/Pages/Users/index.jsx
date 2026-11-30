@@ -29,6 +29,7 @@ const emptyForm = {
   mobile: "",
   city: "",
   userType: "manager",
+  password: "",
 };
 
 const Users = () => {
@@ -71,6 +72,7 @@ const Users = () => {
       userType: Yup.string()
         .oneOf(["admin", "manager"])
         .required("Required"),
+      password: Yup.string().min(6, "Min 6 characters").required("Required"),
     }),
     onSubmit: async (values, { setSubmitting, resetForm }) => {
       setError("");
@@ -82,6 +84,7 @@ const Users = () => {
           mobile: values.mobile.trim(),
           city: values.city.trim(),
           userType: values.userType,
+          password: values.password,
         });
         setOpen(false);
         resetForm({ values: emptyForm });
@@ -257,6 +260,17 @@ const Users = () => {
             <MenuItem value="admin">Admin</MenuItem>
             <MenuItem value="manager">Manager</MenuItem>
           </TextField>
+          <CustomInput
+            label="Password"
+            name="password"
+            type="password"
+            value={formik.values.password}
+            onChange={formik.handleChange}
+            onBlur={formik.handleBlur}
+            error={formik.touched.password && formik.errors.password}
+            helperText={formik.touched.password && formik.errors.password}
+            required
+          />
           <div className="mt-2 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <Button variant="secondary" onClick={() => setOpen(false)}>
               Cancel

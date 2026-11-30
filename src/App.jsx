@@ -11,6 +11,8 @@ import ForgotPassword from "./Pages/ForgotPassword";
 import Dashboard from "./Pages/Dashboard";
 import Profile from "./Pages/Profile";
 import Users from "./Pages/Users";
+import Players from "./Pages/Players";
+import Teams from "./Pages/Teams";
 
 const RootRedirect = () => {
   const { loggedIn } = useSelector((state) => state.auth);
@@ -57,6 +59,22 @@ function App() {
           element={
             <PrivateRoute roles={["admin", "manager"]}>
               <Users />
+            </PrivateRoute>
+          }
+        />
+        <Route
+          path="/players"
+          element={
+            <PrivateRoute>
+              <Players />
+            </PrivateRoute>
+          }
+        />
+        <Route
+          path="/teams"
+          element={
+            <PrivateRoute>
+              <Teams />
             </PrivateRoute>
           }
         />

@@ -9,10 +9,15 @@ export default function AppModal({
   maxWidth = "480px",
   disableAutoFocus = false,
 }) {
+  const handleClose = (_event, reason) => {
+    if (reason === "backdropClick") return;
+    onClose?.();
+  };
+
   return (
     <Modal
       open={open}
-      onClose={onClose}
+      onClose={handleClose}
       disableAutoFocus={disableAutoFocus}
       className="flex items-end justify-center p-0 md:items-center md:p-4"
       sx={{

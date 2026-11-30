@@ -38,39 +38,39 @@ const Dashboard = () => {
     () => [
       {
         title: "Players",
-        value: "—",
-        description: "Registered players",
+        value: "2",
         icon: SportsSoccerOutlinedIcon,
+        onClick: () => navigate("/players"),
       },
       {
         title: "Teams",
-        value: "—",
-        description: "Active teams",
+        value: "2",
         icon: GroupsOutlinedIcon,
+        onClick: () => navigate("/teams"),
       },
       {
         title: "Events",
         value: "—",
-        description: "Upcoming events",
+        // description: "Upcoming events",
         icon: EventOutlinedIcon,
       },
       {
         title: "Visitors",
         value: "—",
-        description: "Portal traffic",
+        // description: "Portal traffic",
         icon: VisibilityOutlinedIcon,
       },
       {
         title: "Users",
         value: canManageUsers ? userCount : "—",
-        description: "System users",
+        // description: "System users",
         icon: PeopleAltOutlinedIcon,
         onClick: canManageUsers ? () => navigate("/users") : undefined,
       },
       {
         title: "Logs",
         value: "—",
-        description: "Activity records",
+        // description: "Activity records",
         icon: HistoryOutlinedIcon,
       },
     ],
@@ -80,9 +80,7 @@ const Dashboard = () => {
   return (
     <PageShell>
       <PageHeader
-        eyebrow="Overview"
-        title={`Welcome${user?.name ? `, ${user.name.split(" ")[0]}` : ""}`}
-        description="Summary of portal activity and users."
+        title={`Dashboard`}
       />
 
       {error ? (
