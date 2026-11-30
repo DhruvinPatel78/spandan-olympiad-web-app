@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useFormik } from "formik";
 import * as Yup from "yup";
 import AddIcon from "@mui/icons-material/Add";
@@ -11,33 +11,7 @@ import {
   PageHeader,
   SearchToolbar,
 } from "../../Component/UI";
-
-const dummyTeams = [
-  {
-    id: 1,
-    teamName: "Spandan Warriors",
-    sponsor: "Yuva Sports Club",
-    region: "North",
-    council: "Ahmedabad",
-    captain: "Aarav Patel",
-    viceCaptain: "Rohan Mehta",
-    contactPersonName: "Nilesh Shah",
-    contactPersonNumber: "9876501234",
-    players: ["Aarav Patel", "Rohan Mehta", "Kabir Joshi"],
-  },
-  {
-    id: 2,
-    teamName: "Surat Strikers",
-    sponsor: "City Sports",
-    region: "South",
-    council: "Surat",
-    captain: "Diya Shah",
-    viceCaptain: "Neha Desai",
-    contactPersonName: "Priya Shah",
-    contactPersonNumber: "9123456780",
-    players: ["Diya Shah", "Neha Desai"],
-  },
-];
+import { addTeam, listTeams } from "../../util/teamApi";
 
 const emptyForm = {
   teamName: "",
@@ -52,28 +26,35 @@ const emptyForm = {
 };
 
 const Teams = () => {
-  const [rows, setRows] = useState(dummyTeams);
+  const [rows, setRows] = useState([]);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
+  const [error, setError] = useState("");
 
-  const filtered = useMemo(() => {
-    const term = q.trim().toLowerCase();
-    if (!term) return rows;
-    return rows.filter((row) =>
-      [
-        row.teamName,
-        row.sponsor,
-        row.region,
-        row.council,
-        row.captain,
-        row.viceCaptain,
-        row.contactPersonName,
-      ]
-        .join(" ")
-        .toLowerCase()
-        .includes(term),
-    );
-  }, [q, rows]);
+  const loadTeams = useCallback(async (search = "") => {
+    setLoading(true);
+    setError("");
+    try {
+      const res = await listTeams({
+        q: search || undefined,
+        limit: 100,
+      });
+      setRows(res.data || []);
+      setTotal(res.total || 0);
+    } catch (err) {
+      setError(err.response?.data?.message || "Could not load teams.");
+      setRows([]);
+      setTotal(0);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadTeams();
+  }, [loadTeams]);
 
   const formik = useFormik({
     initialValues: emptyForm,
@@ -90,29 +71,32 @@ const Teams = () => {
         .required("Required"),
       playersText: Yup.string().required("Add at least one player"),
     }),
-    onSubmit: (values, { resetForm, setSubmitting }) => {
-      const players = values.playersText
-        .split(",")
-        .map((name) => name.trim())
-        .filter(Boolean);
-      setRows((prev) => [
-        {
-          id: Date.now(),
-          teamName: values.teamName,
-          sponsor: values.sponsor,
-          region: values.region,
-          council: values.council,
-          captain: values.captain,
-          viceCaptain: values.viceCaptain,
-          contactPersonName: values.contactPersonName,
-          contactPersonNumber: values.contactPersonNumber,
+    onSubmit: async (values, { resetForm, setSubmitting }) => {
+      setError("");
+      try {
+        const players = values.playersText
+          .split(",")
+          .map((name) => name.trim())
+          .filter(Boolean);
+        await addTeam({
+          teamName: values.teamName.trim(),
+          sponsor: values.sponsor.trim(),
+          region: values.region.trim(),
+          council: values.council.trim(),
+          captain: values.captain.trim(),
+          viceCaptain: values.viceCaptain.trim(),
+          contactPersonName: values.contactPersonName.trim(),
+          contactPersonNumber: values.contactPersonNumber.trim(),
           players,
-        },
-        ...prev,
-      ]);
-      resetForm({ values: emptyForm });
-      setOpen(false);
-      setSubmitting(false);
+        });
+        resetForm({ values: emptyForm });
+        setOpen(false);
+        await loadTeams(q);
+      } catch (err) {
+        setError(err.response?.data?.message || "Could not save team.");
+      } finally {
+        setSubmitting(false);
+      }
     },
   });
 
@@ -152,12 +136,13 @@ const Teams = () => {
     <PageShell>
       <PageHeader
         title="Teams"
-        description={`${filtered.length} total teams`}
+        description={`${total} total teams`}
         actions={
           <Button
             icon={<AddIcon fontSize="small" />}
             onClick={() => {
               formik.resetForm({ values: emptyForm });
+              setError("");
               setOpen(true);
             }}
           >
@@ -169,11 +154,22 @@ const Teams = () => {
       <SearchToolbar
         value={q}
         onChange={(e) => setQ(e.target.value)}
-        onApply={() => {}}
-        onReset={() => setQ("")}
+        onApply={() => loadTeams(q)}
+        onReset={() => {
+          setQ("");
+          loadTeams("");
+        }}
       />
 
-      <DataTable columns={columns} rows={filtered} emptyText="No teams found." />
+      {error && !open ? (
+        <p className="mb-3 text-sm text-red-600">{error}</p>
+      ) : null}
+
+      <DataTable
+        columns={columns}
+        rows={rows}
+        emptyText={loading ? "Loading teams..." : "No teams found."}
+      />
 
       <FormModal
         open={open}
@@ -182,6 +178,7 @@ const Teams = () => {
         maxWidth="720px"
       >
         <form onSubmit={formik.handleSubmit} className="flex flex-col gap-3">
+          {error ? <p className="text-sm text-red-600">{error}</p> : null}
           <div className="grid gap-3 sm:grid-cols-2">
             <CustomInput
               label="Team name"

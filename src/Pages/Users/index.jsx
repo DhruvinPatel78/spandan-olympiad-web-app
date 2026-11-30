@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useFormik } from "formik";
 import * as Yup from "yup";
 import AddIcon from "@mui/icons-material/Add";
@@ -12,27 +12,7 @@ import {
   PageHeader,
   SearchToolbar,
 } from "../../Component/UI";
-
-const dummyUsers = [
-  {
-    id: 1,
-    firstName: "Spandan",
-    lastName: "Admin",
-    mobile: "9876543210",
-    city: "Ahmedabad",
-    userType: "admin",
-    active: true,
-  },
-  {
-    id: 2,
-    firstName: "Riya",
-    lastName: "Shah",
-    mobile: "9988776655",
-    city: "Surat",
-    userType: "manager",
-    active: true,
-  },
-];
+import { addUser, listUsers } from "../../util/userApi";
 
 const emptyForm = {
   firstName: "",
@@ -44,20 +24,36 @@ const emptyForm = {
 };
 
 const Users = () => {
-  const [rows, setRows] = useState(dummyUsers);
+  const [rows, setRows] = useState([]);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
+  const [error, setError] = useState("");
 
-  const filtered = useMemo(() => {
-    const term = q.trim().toLowerCase();
-    if (!term) return rows;
-    return rows.filter((row) =>
-      [row.firstName, row.lastName, row.mobile, row.city, row.userType]
-        .join(" ")
-        .toLowerCase()
-        .includes(term),
-    );
-  }, [q, rows]);
+  const loadUsers = useCallback(async (search = "") => {
+    setLoading(true);
+    setError("");
+    try {
+      const res = await listUsers({
+        staffOnly: true,
+        q: search || undefined,
+        limit: 100,
+      });
+      setRows(res.data || []);
+      setTotal(res.total || 0);
+    } catch (err) {
+      setError(err.response?.data?.message || "Could not load users.");
+      setRows([]);
+      setTotal(0);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadUsers();
+  }, [loadUsers]);
 
   const formik = useFormik({
     initialValues: emptyForm,
@@ -73,22 +69,25 @@ const Users = () => {
         .required("Required"),
       password: Yup.string().min(6, "Min 6 characters").required("Required"),
     }),
-    onSubmit: (values, { setSubmitting, resetForm }) => {
-      setRows((prev) => [
-        {
-          id: Date.now(),
+    onSubmit: async (values, { setSubmitting, resetForm }) => {
+      setError("");
+      try {
+        await addUser({
           firstName: values.firstName.trim(),
           lastName: values.lastName.trim(),
           mobile: values.mobile.trim(),
           city: values.city.trim(),
           userType: values.userType,
-          active: true,
-        },
-        ...prev,
-      ]);
-      resetForm({ values: emptyForm });
-      setOpen(false);
-      setSubmitting(false);
+          password: values.password,
+        });
+        resetForm({ values: emptyForm });
+        setOpen(false);
+        await loadUsers(q);
+      } catch (err) {
+        setError(err.response?.data?.message || "Could not save user.");
+      } finally {
+        setSubmitting(false);
+      }
     },
   });
 
@@ -98,16 +97,22 @@ const Users = () => {
       label: "Name",
       render: (row) => (
         <span className="font-semibold text-primary">
-          {row.firstName} {row.lastName}
+          {row.firstName || row.name} {row.lastName || ""}
         </span>
       ),
     },
-    { key: "mobile", label: "Mobile" },
+    {
+      key: "mobile",
+      label: "Mobile",
+      render: (row) => row.mobile || row.phone || "—",
+    },
     { key: "city", label: "City" },
     {
       key: "userType",
       label: "User type",
-      render: (row) => <span className="capitalize">{row.userType}</span>,
+      render: (row) => (
+        <span className="capitalize">{row.userType || row.role}</span>
+      ),
     },
     {
       key: "status",
@@ -120,12 +125,13 @@ const Users = () => {
     <PageShell>
       <PageHeader
         title="Users"
-        description={`${filtered.length} total users`}
+        description={`${total} total users`}
         actions={
           <Button
             icon={<AddIcon fontSize="small" />}
             onClick={() => {
               formik.resetForm({ values: emptyForm });
+              setError("");
               setOpen(true);
             }}
           >
@@ -137,11 +143,22 @@ const Users = () => {
       <SearchToolbar
         value={q}
         onChange={(e) => setQ(e.target.value)}
-        onApply={() => {}}
-        onReset={() => setQ("")}
+        onApply={() => loadUsers(q)}
+        onReset={() => {
+          setQ("");
+          loadUsers("");
+        }}
       />
 
-      <DataTable columns={columns} rows={filtered} emptyText="No users found." />
+      {error && !open ? (
+        <p className="mb-3 text-sm text-red-600">{error}</p>
+      ) : null}
+
+      <DataTable
+        columns={columns}
+        rows={rows}
+        emptyText={loading ? "Loading users..." : "No users found."}
+      />
 
       <FormModal
         open={open}
@@ -150,6 +167,7 @@ const Users = () => {
         maxWidth="520px"
       >
         <form onSubmit={formik.handleSubmit} className="flex flex-col gap-3">
+          {error ? <p className="text-sm text-red-600">{error}</p> : null}
           <div className="grid gap-3 sm:grid-cols-2">
             <CustomInput
               label="First name"

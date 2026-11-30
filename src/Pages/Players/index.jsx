@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useFormik } from "formik";
 import * as Yup from "yup";
 import AddIcon from "@mui/icons-material/Add";
@@ -12,35 +12,8 @@ import {
   PageHeader,
   SearchToolbar,
 } from "../../Component/UI";
-
-const dummyPlayers = [
-  {
-    id: 1,
-    firstName: "Aarav",
-    lastName: "Patel",
-    mobile: "9876543210",
-    dateOfBirth: "2005-04-12",
-    familyId: "FAM-1001",
-    yskNo: "YSK-221",
-    tShirtSize: "M",
-    gender: "male",
-    region: "North",
-    council: "Ahmedabad",
-  },
-  {
-    id: 2,
-    firstName: "Diya",
-    lastName: "Shah",
-    mobile: "9988776655",
-    dateOfBirth: "2006-08-21",
-    familyId: "FAM-1002",
-    yskNo: "YSK-334",
-    tShirtSize: "S",
-    gender: "female",
-    region: "South",
-    council: "Surat",
-  },
-];
+import { uploadImage } from "../../util/imageApi";
+import { addPlayer, listPlayers } from "../../util/playerApi";
 
 const emptyForm = {
   firstName: "",
@@ -50,36 +23,43 @@ const emptyForm = {
   familyId: "",
   yskNo: "",
   tShirtSize: "M",
-  photo: "",
-  aadharCard: "",
+  photoFile: null,
+  aadharFile: null,
   gender: "",
   region: "",
   council: "",
 };
 
 const Players = () => {
-  const [rows, setRows] = useState(dummyPlayers);
+  const [rows, setRows] = useState([]);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
+  const [error, setError] = useState("");
 
-  const filtered = useMemo(() => {
-    const term = q.trim().toLowerCase();
-    if (!term) return rows;
-    return rows.filter((row) =>
-      [
-        row.firstName,
-        row.lastName,
-        row.mobile,
-        row.familyId,
-        row.yskNo,
-        row.region,
-        row.council,
-      ]
-        .join(" ")
-        .toLowerCase()
-        .includes(term),
-    );
-  }, [q, rows]);
+  const loadPlayers = useCallback(async (search = "") => {
+    setLoading(true);
+    setError("");
+    try {
+      const res = await listPlayers({
+        q: search || undefined,
+        limit: 100,
+      });
+      setRows(res.data || []);
+      setTotal(res.total || 0);
+    } catch (err) {
+      setError(err.response?.data?.message || "Could not load players.");
+      setRows([]);
+      setTotal(0);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadPlayers();
+  }, [loadPlayers]);
 
   const formik = useFormik({
     initialValues: emptyForm,
@@ -97,11 +77,51 @@ const Players = () => {
       region: Yup.string().required("Required"),
       council: Yup.string().required("Required"),
     }),
-    onSubmit: (values, { resetForm, setSubmitting }) => {
-      setRows((prev) => [{ id: Date.now(), ...values }, ...prev]);
-      resetForm({ values: emptyForm });
-      setOpen(false);
-      setSubmitting(false);
+    onSubmit: async (values, { resetForm, setSubmitting }) => {
+      setError("");
+      try {
+        let photo = { url: "", name: "", awsId: "" };
+        let aadharCard = { url: "", name: "", awsId: "" };
+
+        if (values.photoFile) {
+          const uploaded = await uploadImage(values.photoFile, {
+            folder: "spandan_images",
+            filename: `${values.firstName}_${values.lastName}_photo`,
+          });
+          photo = uploaded.data;
+        }
+
+        if (values.aadharFile) {
+          const uploaded = await uploadImage(values.aadharFile, {
+            folder: "aadhar_docs",
+            filename: `${values.firstName}_${values.lastName}_aadhar`,
+          });
+          aadharCard = uploaded.data;
+        }
+
+        await addPlayer({
+          firstName: values.firstName.trim(),
+          lastName: values.lastName.trim(),
+          mobile: values.mobile.trim(),
+          dateOfBirth: values.dateOfBirth,
+          familyId: values.familyId.trim(),
+          yskNo: values.yskNo.trim(),
+          tShirtSize: values.tShirtSize,
+          gender: values.gender,
+          region: values.region.trim(),
+          council: values.council.trim(),
+          photo,
+          aadharCard,
+        });
+
+        resetForm({ values: emptyForm });
+        setOpen(false);
+        await loadPlayers(q);
+      } catch (err) {
+        setError(err.response?.data?.message || "Could not save player.");
+      } finally {
+        setSubmitting(false);
+      }
     },
   });
 
@@ -133,12 +153,13 @@ const Players = () => {
     <PageShell>
       <PageHeader
         title="Players"
-        description={`${filtered.length} total players`}
+        description={`${total} total players`}
         actions={
           <Button
             icon={<AddIcon fontSize="small" />}
             onClick={() => {
               formik.resetForm({ values: emptyForm });
+              setError("");
               setOpen(true);
             }}
           >
@@ -150,14 +171,21 @@ const Players = () => {
       <SearchToolbar
         value={q}
         onChange={(e) => setQ(e.target.value)}
-        onApply={() => {}}
-        onReset={() => setQ("")}
+        onApply={() => loadPlayers(q)}
+        onReset={() => {
+          setQ("");
+          loadPlayers("");
+        }}
       />
+
+      {error && !open ? (
+        <p className="mb-3 text-sm text-red-600">{error}</p>
+      ) : null}
 
       <DataTable
         columns={columns}
-        rows={filtered}
-        emptyText="No players found."
+        rows={rows}
+        emptyText={loading ? "Loading players..." : "No players found."}
       />
 
       <FormModal
@@ -167,6 +195,7 @@ const Players = () => {
         maxWidth="720px"
       >
         <form onSubmit={formik.handleSubmit} className="flex flex-col gap-3">
+          {error ? <p className="text-sm text-red-600">{error}</p> : null}
           <div className="grid gap-3 sm:grid-cols-2">
             <CustomInput
               label="First name"
@@ -282,23 +311,20 @@ const Players = () => {
             />
             <CustomInput
               label="Photo"
-              name="photo"
+              name="photoFile"
               type="file"
-              value={formik.values.photo}
+              value={formik.values.photoFile?.name || ""}
               onChange={(e) =>
-                formik.setFieldValue("photo", e.target.files?.[0]?.name || "")
+                formik.setFieldValue("photoFile", e.target.files?.[0] || null)
               }
             />
             <CustomInput
               label="Aadhar card"
-              name="aadharCard"
+              name="aadharFile"
               type="file"
-              value={formik.values.aadharCard}
+              value={formik.values.aadharFile?.name || ""}
               onChange={(e) =>
-                formik.setFieldValue(
-                  "aadharCard",
-                  e.target.files?.[0]?.name || "",
-                )
+                formik.setFieldValue("aadharFile", e.target.files?.[0] || null)
               }
             />
           </div>
