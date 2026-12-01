@@ -43,6 +43,9 @@ const CustomInput = ({
   autoComplete,
   inputMode,
   onKeyDown,
+  min,
+  max,
+  maxLength,
 }) => {
   const [showPassword, setShowPassword] = useState(false);
   const isPassword = type === "password";
@@ -107,11 +110,16 @@ const CustomInput = ({
       InputLabelProps={isDate ? { shrink: true } : undefined}
       slotProps={{
         inputLabel: isDate ? { shrink: true } : undefined,
+        htmlInput: {
+          ...(inputMode ? { inputMode } : {}),
+          ...(min !== undefined ? { min } : {}),
+          ...(max !== undefined ? { max } : {}),
+          ...(maxLength !== undefined ? { maxLength } : {}),
+        },
         formHelperText:
           success && !error
             ? { sx: { color: "var(--color-success)", fontWeight: 600 } }
             : undefined,
-        htmlInput: inputMode ? { inputMode } : undefined,
         input: isPassword
           ? {
               endAdornment: (

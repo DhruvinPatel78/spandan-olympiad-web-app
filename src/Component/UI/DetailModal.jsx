@@ -2,7 +2,7 @@ import CloseIcon from "@mui/icons-material/Close";
 import AppModal from "./AppModal";
 
 /** Displays a labeled read-only detail field inside DetailModal. */
-export function DetailItem({ label, value, fullWidth = false, className = "" }) {
+function DetailItem({ label, value, fullWidth = false, className = "" }) {
   return (
     <div className={`min-w-0 ${fullWidth ? "sm:col-span-2" : ""} ${className}`}>
       <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-muted">
@@ -15,7 +15,7 @@ export function DetailItem({ label, value, fullWidth = false, className = "" }) 
   );
 }
 
-/** Read-only record detail modal matching YuvaDarpan's view dialog style. */
+/** Read-only record detail modal with name on left, close on right, and details in body. */
 export default function DetailModal({
   open,
   onClose,
@@ -68,7 +68,7 @@ export default function DetailModal({
         ) : null}
       </div>
 
-      <div className="mt-5 grid grid-cols-1 gap-x-8 gap-y-4 border-t border-line pt-5 sm:grid-cols-2">
+      <div className="mt-4 grid grid-cols-1 gap-x-8 gap-y-4 border-t border-line pt-4 sm:grid-cols-2">
         {items.map((item) => (
           <DetailItem
             key={item.label}

@@ -178,10 +178,7 @@ const Teams = () => {
     if (viewCaptainId && String(playerId) === String(viewCaptainId)) {
       return "captain";
     }
-    if (
-      viewViceCaptainId &&
-      String(playerId) === String(viewViceCaptainId)
-    ) {
+    if (viewViceCaptainId && String(playerId) === String(viewViceCaptainId)) {
       return "viceCaptain";
     }
     return null;
@@ -200,6 +197,12 @@ const Teams = () => {
         { label: "Vice captain", value: viewRow.viceCaptain },
         { label: "Contact person", value: viewRow.contactPersonName },
         { label: "Contact number", value: viewRow.contactPersonNumber },
+        {
+          label: "Total players",
+          value: String(
+            Array.isArray(viewRow.players) ? viewRow.players.length : 0,
+          ),
+        },
       ]
     : [];
 
@@ -295,12 +298,6 @@ const Teams = () => {
         open={Boolean(viewRow)}
         onClose={() => setViewRow(null)}
         title={viewRow?.teamName || "Team details"}
-        subtitle={viewRow?.sponsor}
-        badge={
-          viewRow
-            ? `${Array.isArray(viewRow.players) ? viewRow.players.length : 0} players`
-            : undefined
-        }
         items={viewItems}
         topContent={viewRow ? viewPhotoContent : null}
         bottomContent={viewRow ? viewPlayersContent : null}

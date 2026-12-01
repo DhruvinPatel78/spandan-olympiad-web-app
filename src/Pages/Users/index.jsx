@@ -12,6 +12,7 @@ import {
   DataTable,
   DetailModal,
   FormModal,
+  FormSectionHeading,
   getDeleteDescription,
   PageHeader,
   SearchToolbar,
@@ -401,127 +402,147 @@ const Users = () => {
         <form
           onSubmit={formik.handleSubmit}
           autoComplete="off"
-          className="flex flex-col gap-3"
+          className="flex flex-col gap-5"
         >
           {error ? <p className="text-sm text-red-600">{error}</p> : null}
-          <div className="grid gap-3 sm:grid-cols-2">
+
+          <div className="flex flex-col gap-3">
+            <FormSectionHeading title="Account details" />
+            <div className="grid gap-3 sm:grid-cols-2">
+              <CustomInput
+                label="First name"
+                name="firstName"
+                placeholder="e.g. Riya"
+                autoComplete="off"
+                value={formik.values.firstName}
+                onChange={(e) => {
+                  const nextFirst = e.target.value;
+                  formik.setFieldValue("firstName", nextFirst);
+                  if (!editingRow && !usernameManual) {
+                    formik.setFieldValue(
+                      "userName",
+                      buildAutoUserName(nextFirst, formik.values.lastName),
+                    );
+                  }
+                }}
+                onBlur={formik.handleBlur}
+                error={formik.touched.firstName && formik.errors.firstName}
+                helperText={formik.touched.firstName && formik.errors.firstName}
+                required
+              />
+              <CustomInput
+                label="Last name"
+                name="lastName"
+                placeholder="e.g. Shah"
+                autoComplete="off"
+                value={formik.values.lastName}
+                onChange={(e) => {
+                  const nextLast = e.target.value;
+                  formik.setFieldValue("lastName", nextLast);
+                  if (!editingRow && !usernameManual) {
+                    formik.setFieldValue(
+                      "userName",
+                      buildAutoUserName(formik.values.firstName, nextLast),
+                    );
+                  }
+                }}
+                onBlur={formik.handleBlur}
+                error={formik.touched.lastName && formik.errors.lastName}
+                helperText={formik.touched.lastName && formik.errors.lastName}
+                required
+              />
+            </div>
             <CustomInput
-              label="First name"
-              name="firstName"
+              label="Username"
+              name="userName"
               autoComplete="off"
-              value={formik.values.firstName}
+              placeholder="Auto-created from first + last name"
+              value={formik.values.userName}
               onChange={(e) => {
-                const nextFirst = e.target.value;
-                formik.setFieldValue("firstName", nextFirst);
-                if (!editingRow && !usernameManual) {
-                  formik.setFieldValue(
-                    "userName",
-                    buildAutoUserName(nextFirst, formik.values.lastName),
-                  );
-                }
+                const nextValue = e.target.value;
+                setUsernameManual(Boolean(nextValue.trim()));
+                formik.handleChange(e);
               }}
               onBlur={formik.handleBlur}
-              error={formik.touched.firstName && formik.errors.firstName}
-              helperText={formik.touched.firstName && formik.errors.firstName}
+              error={
+                (formik.touched.userName && formik.errors.userName) ||
+                (usernameStatus.state === "exists" ? usernameStatus.message : "")
+              }
+              success={usernameStatus.state === "available"}
+              helperText={
+                (formik.touched.userName && formik.errors.userName) ||
+                usernameStatus.message ||
+                "Auto-created from first name + last name"
+              }
               required
             />
             <CustomInput
-              label="Last name"
-              name="lastName"
-              autoComplete="off"
-              value={formik.values.lastName}
-              onChange={(e) => {
-                const nextLast = e.target.value;
-                formik.setFieldValue("lastName", nextLast);
-                if (!editingRow && !usernameManual) {
-                  formik.setFieldValue(
-                    "userName",
-                    buildAutoUserName(formik.values.firstName, nextLast),
-                  );
-                }
-              }}
+              label={editingRow ? "Password (optional)" : "Password"}
+              name="password"
+              type="password"
+              placeholder={
+                editingRow ? "Leave blank to keep current" : "Min 6 characters"
+              }
+              autoComplete="new-password"
+              value={formik.values.password}
+              onChange={formik.handleChange}
               onBlur={formik.handleBlur}
-              error={formik.touched.lastName && formik.errors.lastName}
-              helperText={formik.touched.lastName && formik.errors.lastName}
+              error={formik.touched.password && formik.errors.password}
+              helperText={
+                (formik.touched.password && formik.errors.password) ||
+                (editingRow ? "Leave blank to keep current password" : "")
+              }
+              required={!editingRow}
+            />
+          </div>
+
+          <div className="flex flex-col gap-3">
+            <FormSectionHeading title="Contact & role" />
+            <div className="grid gap-3 sm:grid-cols-2">
+              <CustomInput
+                label="Mobile"
+                name="mobile"
+                type="tel"
+                inputMode="numeric"
+                placeholder="10-digit mobile number"
+                autoComplete="off"
+                value={formik.values.mobile}
+                onChange={formik.handleChange}
+                onBlur={formik.handleBlur}
+                error={formik.touched.mobile && formik.errors.mobile}
+                helperText={formik.touched.mobile && formik.errors.mobile}
+                required
+              />
+              <CustomInput
+                label="City"
+                name="city"
+                placeholder="e.g. Ahmedabad"
+                autoComplete="off"
+                value={formik.values.city}
+                onChange={formik.handleChange}
+                onBlur={formik.handleBlur}
+                error={formik.touched.city && formik.errors.city}
+                helperText={formik.touched.city && formik.errors.city}
+                required
+              />
+            </div>
+            <CustomSelect
+              label="User type"
+              name="userType"
+              value={formik.values.userType}
+              onChange={formik.handleChange}
+              onBlur={formik.handleBlur}
+              error={formik.touched.userType && formik.errors.userType}
+              helperText={formik.touched.userType && formik.errors.userType}
+              options={[
+                { value: "admin", label: "Admin" },
+                { value: "manager", label: "Manager" },
+              ]}
               required
             />
           </div>
-          <CustomInput
-            label="Username"
-            name="userName"
-            autoComplete="off"
-            placeholder="Auto-created from first + last name"
-            value={formik.values.userName}
-            onChange={(e) => {
-              const nextValue = e.target.value;
-              setUsernameManual(Boolean(nextValue.trim()));
-              formik.handleChange(e);
-            }}
-            onBlur={formik.handleBlur}
-            error={
-              (formik.touched.userName && formik.errors.userName) ||
-              (usernameStatus.state === "exists" ? usernameStatus.message : "")
-            }
-            success={usernameStatus.state === "available"}
-            helperText={
-              (formik.touched.userName && formik.errors.userName) ||
-              usernameStatus.message ||
-              "Auto-created from first name + last name"
-            }
-            required
-          />
-          <CustomInput
-            label="Mobile"
-            name="mobile"
-            autoComplete="off"
-            value={formik.values.mobile}
-            onChange={formik.handleChange}
-            onBlur={formik.handleBlur}
-            error={formik.touched.mobile && formik.errors.mobile}
-            helperText={formik.touched.mobile && formik.errors.mobile}
-            required
-          />
-          <CustomInput
-            label="City"
-            name="city"
-            autoComplete="off"
-            value={formik.values.city}
-            onChange={formik.handleChange}
-            onBlur={formik.handleBlur}
-            error={formik.touched.city && formik.errors.city}
-            helperText={formik.touched.city && formik.errors.city}
-            required
-          />
-          <CustomSelect
-            label="User type"
-            name="userType"
-            value={formik.values.userType}
-            onChange={formik.handleChange}
-            onBlur={formik.handleBlur}
-            error={formik.touched.userType && formik.errors.userType}
-            helperText={formik.touched.userType && formik.errors.userType}
-            options={[
-              { value: "admin", label: "Admin" },
-              { value: "manager", label: "Manager" },
-            ]}
-            required
-          />
-          <CustomInput
-            label={editingRow ? "Password (optional)" : "Password"}
-            name="password"
-            type="password"
-            autoComplete="new-password"
-            value={formik.values.password}
-            onChange={formik.handleChange}
-            onBlur={formik.handleBlur}
-            error={formik.touched.password && formik.errors.password}
-            helperText={
-              (formik.touched.password && formik.errors.password) ||
-              (editingRow ? "Leave blank to keep current password" : "")
-            }
-            required={!editingRow}
-          />
-          <div className="mt-1 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+
+          <div className="flex flex-col-reverse gap-2 border-t border-line pt-4 sm:flex-row sm:justify-end">
             <Button variant="secondary" onClick={closeForm}>
               Cancel
             </Button>
@@ -544,8 +565,6 @@ const Users = () => {
         open={Boolean(viewRow)}
         onClose={() => setViewRow(null)}
         title={viewName || "User details"}
-        subtitle={viewRow?.userType || viewRow?.role}
-        badge={viewRow?.active === false ? "Inactive" : "Active"}
         items={viewItems}
       />
 

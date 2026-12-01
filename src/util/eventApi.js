@@ -5,11 +5,6 @@ export const listEvents = async (params = {}) => {
   return response.data;
 };
 
-export const getAllEvents = async () => {
-  const response = await axios.get("/event/get-all-list");
-  return response.data;
-};
-
 export const getEvent = async (id) => {
   const response = await axios.get(`/event/getInfo/${id}`);
   return response.data;

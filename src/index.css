@@ -28,21 +28,6 @@
   --font-sans: "Outfit", system-ui, sans-serif;
   --font-display: "Outfit", system-ui, sans-serif;
 
-  /* Legacy aliases used across the app */
-  --sp-navy: var(--color-primary);
-  --sp-navy-deep: var(--color-primary-hover);
-  --sp-teal: var(--color-accent);
-  --sp-teal-dark: var(--color-primary-hover);
-  --sp-gold: #c4a35a;
-  --sp-gold-soft: #f3e9c8;
-  --sp-mist: var(--color-surface-muted);
-  --sp-surface: var(--color-surface);
-  --sp-text: var(--color-ink);
-  --sp-muted: var(--color-ink-muted);
-  --sp-border: var(--color-line);
-  --sp-radius: var(--radius-control);
-  --sp-shadow: var(--shadow-raised);
-
   font-family: var(--font-sans);
   color: var(--color-ink);
   background: var(--color-surface-muted);
@@ -74,29 +59,10 @@ a {
   text-decoration: none;
 }
 
-.sp-display {
-  font-family: var(--font-display);
-  letter-spacing: -0.02em;
-  font-weight: 650;
-}
-
 .sp-shell {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-}
-
-.sp-container {
-  width: 100%;
-  max-width: none;
-  margin-inline: 0;
-  padding-inline: 1rem;
-}
-
-@media (min-width: 768px) {
-  .sp-container {
-    padding-inline: 1.5rem;
-  }
 }
 
 .auth-pattern {

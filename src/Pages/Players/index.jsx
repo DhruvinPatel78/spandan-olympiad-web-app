@@ -13,6 +13,7 @@ import {
     DataTable,
     DetailModal,
     FormModal,
+    FormSectionHeading,
     getDeleteDescription,
     ImageCropModal,
     PageHeader,
@@ -28,6 +29,8 @@ import {
     updatePlayer,
 } from "../../util/playerApi";
 import toPascalCase from "../../util/toPascalCase.js";
+
+const TODAY_ISO = new Date().toISOString().slice(0, 10);
 
 const emptyForm = {
     firstName: "",
@@ -299,6 +302,13 @@ const Players = () => {
         },
     });
 
+    const validatePlayerForm = formik.validateForm;
+    useEffect(() => {
+        if (open) {
+            validatePlayerForm();
+        }
+    }, [open, editingRow, validatePlayerForm]);
+
     const openCreate = () => {
         setEditingRow(null);
         formik.resetForm({ values: emptyForm });
@@ -565,8 +575,6 @@ const Players = () => {
 
     const viewItems = viewRow
         ? [
-            // { label: "First name", value: viewRow.firstName },
-            // { label: "Last name", value: viewRow.lastName },
             { label: "Mobile", value: viewRow.mobile },
             { label: "Date of birth", value: viewRow.dateOfBirth },
             { label: "Family ID", value: viewRow.familyId },
@@ -682,134 +690,154 @@ const Players = () => {
                 maxWidth="720px"
                 fullScreenOnMobile
             >
-                <form onSubmit={formik.handleSubmit} className="flex flex-col gap-3">
+                <form onSubmit={formik.handleSubmit} autoComplete="off" className="flex flex-col gap-5">
                     {error ? <p className="text-sm text-red-600">{error}</p> : null}
-                    <div className="grid gap-3 sm:grid-cols-2">
-                        <CustomInput
-                            label="First name"
-                            name="firstName"
-                            value={formik.values.firstName}
-                            onChange={formik.handleChange}
-                            onBlur={formik.handleBlur}
-                            error={formik.touched.firstName && formik.errors.firstName}
-                            helperText={formik.touched.firstName && formik.errors.firstName}
-                            required
-                        />
-                        <CustomInput
-                            label="Last name"
-                            name="lastName"
-                            value={formik.values.lastName}
-                            onChange={formik.handleChange}
-                            onBlur={formik.handleBlur}
-                            error={formik.touched.lastName && formik.errors.lastName}
-                            helperText={formik.touched.lastName && formik.errors.lastName}
-                            required
-                        />
-                        <CustomInput
-                            label="Mobile number"
-                            name="mobile"
-                            type="tel"
-                            inputMode="numeric"
-                            value={formik.values.mobile}
-                            onChange={formik.handleChange}
-                            onBlur={formik.handleBlur}
-                            error={formik.touched.mobile && formik.errors.mobile}
-                            helperText={formik.touched.mobile && formik.errors.mobile}
-                            required
-                        />
-                        <CustomInput
-                            label="Date of birth"
-                            name="dateOfBirth"
-                            type="date"
-                            value={formik.values.dateOfBirth}
-                            onChange={formik.handleChange}
-                            onBlur={formik.handleBlur}
-                            error={formik.touched.dateOfBirth && formik.errors.dateOfBirth}
-                            helperText={
-                                formik.touched.dateOfBirth && formik.errors.dateOfBirth
-                            }
-                            required
-                        />
-                        <CustomInput
-                            label="Family ID"
-                            name="familyId"
-                            inputMode="numeric"
-                            value={formik.values.familyId}
-                            onChange={(e) => {
-                                const next = String(e.target.value || "").replace(/\D/g, "");
-                                formik.setFieldValue("familyId", next);
-                            }}
-                            onBlur={formik.handleBlur}
-                            error={formik.touched.familyId && formik.errors.familyId}
-                            helperText={formik.touched.familyId && formik.errors.familyId}
-                            required
-                        />
-                        <CustomInput
-                            label="YSK No"
-                            name="yskNo"
-                            inputMode="numeric"
-                            value={formik.values.yskNo}
-                            onChange={(e) => {
-                                const next = String(e.target.value || "").replace(/\D/g, "");
-                                formik.setFieldValue("yskNo", next);
-                            }}
-                            onBlur={formik.handleBlur}
-                            error={formik.touched.yskNo && formik.errors.yskNo}
-                            helperText={formik.touched.yskNo && formik.errors.yskNo}
-                            required
-                        />
-                        <CustomSelect
-                            label="T-shirt size"
-                            name="tShirtSize"
-                            value={formik.values.tShirtSize}
-                            onChange={formik.handleChange}
-                            onBlur={formik.handleBlur}
-                            error={formik.touched.tShirtSize && formik.errors.tShirtSize}
-                            helperText={formik.touched.tShirtSize && formik.errors.tShirtSize}
-                            options={["XS", "S", "M", "L", "XL", "XXL"].map((size) => ({
-                                value: size,
-                                label: size,
-                            }))}
-                            required
-                        />
-                        <CustomSelect
-                            label="Gender"
-                            name="gender"
-                            value={formik.values.gender}
-                            onChange={formik.handleChange}
-                            onBlur={formik.handleBlur}
-                            error={formik.touched.gender && formik.errors.gender}
-                            helperText={formik.touched.gender && formik.errors.gender}
-                            options={[
-                                { value: "male", label: "Male" },
-                                { value: "female", label: "Female" },
-                                { value: "other", label: "Other" },
-                            ]}
-                            required
-                        />
-                        <CustomInput
-                            label="Region"
-                            name="region"
-                            value={formik.values.region}
-                            onChange={formik.handleChange}
-                            onBlur={formik.handleBlur}
-                            error={formik.touched.region && formik.errors.region}
-                            helperText={formik.touched.region && formik.errors.region}
-                            required
-                        />
-                        <CustomInput
-                            label="Council"
-                            name="council"
-                            value={formik.values.council}
-                            onChange={formik.handleChange}
-                            onBlur={formik.handleBlur}
-                            error={formik.touched.council && formik.errors.council}
-                            helperText={formik.touched.council && formik.errors.council}
-                            required
-                        />
+
+                    <div className="flex flex-col gap-3">
+                        <FormSectionHeading title="Personal details" />
+                        <div className="grid gap-3 sm:grid-cols-2">
+                            <CustomInput
+                                label="First name"
+                                name="firstName"
+                                placeholder="e.g. Aarav"
+                                value={formik.values.firstName}
+                                onChange={formik.handleChange}
+                                onBlur={formik.handleBlur}
+                                error={formik.touched.firstName && formik.errors.firstName}
+                                helperText={formik.touched.firstName && formik.errors.firstName}
+                                required
+                            />
+                            <CustomInput
+                                label="Last name"
+                                name="lastName"
+                                placeholder="e.g. Patel"
+                                value={formik.values.lastName}
+                                onChange={formik.handleChange}
+                                onBlur={formik.handleBlur}
+                                error={formik.touched.lastName && formik.errors.lastName}
+                                helperText={formik.touched.lastName && formik.errors.lastName}
+                                required
+                            />
+                            <CustomInput
+                                label="Mobile number"
+                                name="mobile"
+                                type="tel"
+                                inputMode="numeric"
+                                placeholder="10-digit mobile number"
+                                value={formik.values.mobile}
+                                onChange={formik.handleChange}
+                                onBlur={formik.handleBlur}
+                                error={formik.touched.mobile && formik.errors.mobile}
+                                helperText={formik.touched.mobile && formik.errors.mobile}
+                                required
+                            />
+                            <CustomInput
+                                label="Date of birth"
+                                name="dateOfBirth"
+                                type="date"
+                                max={TODAY_ISO}
+                                value={formik.values.dateOfBirth}
+                                onChange={formik.handleChange}
+                                onBlur={formik.handleBlur}
+                                error={formik.touched.dateOfBirth && formik.errors.dateOfBirth}
+                                helperText={
+                                    formik.touched.dateOfBirth && formik.errors.dateOfBirth
+                                }
+                                required
+                            />
+                            <CustomSelect
+                                label="T-shirt size"
+                                name="tShirtSize"
+                                value={formik.values.tShirtSize}
+                                onChange={formik.handleChange}
+                                onBlur={formik.handleBlur}
+                                error={formik.touched.tShirtSize && formik.errors.tShirtSize}
+                                helperText={formik.touched.tShirtSize && formik.errors.tShirtSize}
+                                options={["XXS", "XS", "S", "M", "L", "XL", "XXL", "3XL", "4XL", "5XL", "6XL"].map((size) => ({
+                                    value: size,
+                                    label: size,
+                                }))}
+                                required
+                            />
+                            <CustomSelect
+                                label="Gender"
+                                name="gender"
+                                value={formik.values.gender}
+                                onChange={formik.handleChange}
+                                onBlur={formik.handleBlur}
+                                error={formik.touched.gender && formik.errors.gender}
+                                helperText={formik.touched.gender && formik.errors.gender}
+                                options={[
+                                    { value: "male", label: "Male" },
+                                    { value: "female", label: "Female" },
+                                    { value: "other", label: "Other" },
+                                ]}
+                                required
+                            />
+                        </div>
                     </div>
 
-                    <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="flex flex-col gap-3">
+                        <FormSectionHeading title="Registration & location" />
+                        <div className="grid gap-3 sm:grid-cols-2">
+                            <CustomInput
+                                label="Family ID"
+                                name="familyId"
+                                inputMode="numeric"
+                                placeholder="e.g. 425050"
+                                value={formik.values.familyId}
+                                onChange={(e) => {
+                                    const next = String(e.target.value || "").replace(/\D/g, "");
+                                    formik.setFieldValue("familyId", next);
+                                }}
+                                onBlur={formik.handleBlur}
+                                error={formik.touched.familyId && formik.errors.familyId}
+                                helperText={formik.touched.familyId && formik.errors.familyId}
+                                required
+                            />
+                            <CustomInput
+                                label="YSK No"
+                                name="yskNo"
+                                inputMode="numeric"
+                                placeholder="e.g. 123456"
+                                value={formik.values.yskNo}
+                                onChange={(e) => {
+                                    const next = String(e.target.value || "").replace(/\D/g, "");
+                                    formik.setFieldValue("yskNo", next);
+                                }}
+                                onBlur={formik.handleBlur}
+                                error={formik.touched.yskNo && formik.errors.yskNo}
+                                helperText={formik.touched.yskNo && formik.errors.yskNo}
+                                required
+                            />
+                            <CustomInput
+                                label="Region"
+                                name="region"
+                                placeholder="e.g. DGR"
+                                value={formik.values.region}
+                                onChange={formik.handleChange}
+                                onBlur={formik.handleBlur}
+                                error={formik.touched.region && formik.errors.region}
+                                helperText={formik.touched.region && formik.errors.region}
+                                required
+                            />
+                            <CustomInput
+                                label="Council"
+                                name="council"
+                                placeholder="e.g. Narmada"
+                                value={formik.values.council}
+                                onChange={formik.handleChange}
+                                onBlur={formik.handleBlur}
+                                error={formik.touched.council && formik.errors.council}
+                                helperText={formik.touched.council && formik.errors.council}
+                                required
+                            />
+                        </div>
+                    </div>
+
+                    <div className="flex flex-col gap-3">
+                        <FormSectionHeading title="Documents" />
+                        <div className="grid gap-3 sm:grid-cols-2">
                         <div>
                             <CustomInput
                                 label="Photo"
@@ -877,9 +905,10 @@ const Players = () => {
                                 </p>
                             ) : null}
                         </div>
+                        </div>
                     </div>
 
-                    <div className="mt-1 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                    <div className="flex flex-col-reverse gap-2 border-t border-line pt-4 sm:flex-row sm:justify-end">
                         <Button
                             variant="secondary"
                             onClick={() => closeForm()}

@@ -10,11 +10,6 @@ export const getAllSports = async () => {
   return response.data;
 };
 
-export const getSport = async (id) => {
-  const response = await axios.get(`/sport/getInfo/${id}`);
-  return response.data;
-};
-
 export const addSport = async (payload) => {
   const response = await axios.post("/sport/add", payload);
   return response.data;

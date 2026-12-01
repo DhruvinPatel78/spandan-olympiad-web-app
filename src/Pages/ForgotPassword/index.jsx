@@ -1,42 +1,46 @@
 import { Link, useNavigate } from "react-router-dom";
+import { useDispatch } from "react-redux";
 import { useFormik } from "formik";
 import * as Yup from "yup";
 import { Alert } from "@mui/material";
 import { useRef, useState } from "react";
 import { AuthShell, Button, CustomInput, OTPInput } from "../../Component/UI";
+import {
+  resetForgotPassword,
+  sendForgotPasswordOtp,
+  verifyForgotPasswordOtp,
+} from "../../util/authApi";
+import { logout } from "../../store/authSlice";
 
 const STEPS = {
   IDENTIFIER: 0,
   OTP: 1,
   PASSWORD: 2,
-  DONE: 3,
 };
 
 const stepMeta = {
   [STEPS.IDENTIFIER]: {
     title: "Forgot password",
-    subtitle: "Enter your username or mobile number to receive an OTP.",
+    subtitle: "Enter your username or mobile number to generate an OTP.",
   },
   [STEPS.OTP]: {
     title: "Verify OTP",
-    subtitle: "Enter the 6-digit code sent to your account.",
+    subtitle: "Enter the 6-digit OTP from the backend server logs.",
   },
   [STEPS.PASSWORD]: {
     title: "Change password",
     subtitle: "Create a new password for your account.",
   },
-  [STEPS.DONE]: {
-    title: "Password updated",
-    subtitle: "You can now sign in with your new password.",
-  },
 };
 
 const ForgotPassword = () => {
   const navigate = useNavigate();
+  const dispatch = useDispatch();
   const otpRef = useRef();
   const [step, setStep] = useState(STEPS.IDENTIFIER);
   const [identifier, setIdentifier] = useState("");
   const [otp, setOtp] = useState("");
+  const [resetToken, setResetToken] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -45,15 +49,17 @@ const ForgotPassword = () => {
     validateOnMount: true,
     validationSchema: Yup.object({
       identifier: Yup.string()
+        .trim()
         .required("Required")
         .test(
           "username-or-mobile",
           "Enter a valid username or mobile number.",
           (value) => {
-            if (!value) return false;
+            const trimmed = String(value || "").trim();
+            if (!trimmed) return false;
             const phoneRegex = /^(\+\d{1,3}[- ]?)?\d{10}$/;
             const userNameRegex = /^[a-zA-Z0-9._@-]{3,}$/;
-            return phoneRegex.test(value) || userNameRegex.test(value);
+            return phoneRegex.test(trimmed) || userNameRegex.test(trimmed);
           },
         ),
     }),
@@ -61,11 +67,13 @@ const ForgotPassword = () => {
       setError("");
       setBusy(true);
       try {
-        await new Promise((r) => setTimeout(r, 400));
-        setIdentifier(values.identifier);
-        setStep(STEPS.OTP);
+        const cleanIdentifier = String(values.identifier || "").trim();
+        await sendForgotPasswordOtp({ identifier: cleanIdentifier });
+        setIdentifier(cleanIdentifier);
         setOtp("");
-        otpRef.current?.resetOtp();
+        setStep(STEPS.OTP);
+      } catch (err) {
+        setError(err?.response?.data?.message || "Could not send OTP.");
       } finally {
         setBusy(false);
         setSubmitting(false);
@@ -82,12 +90,27 @@ const ForgotPassword = () => {
         .oneOf([Yup.ref("password")], "Passwords do not match")
         .required("Required"),
     }),
-    onSubmit: async (_values, { setSubmitting }) => {
+    onSubmit: async (values, { setSubmitting }) => {
       setError("");
       setBusy(true);
       try {
-        await new Promise((r) => setTimeout(r, 400));
-        setStep(STEPS.DONE);
+        const res = await resetForgotPassword({
+          identifier,
+          resetToken,
+          password: values.password,
+          confirmPassword: values.confirmPassword,
+        });
+        dispatch(logout());
+        navigate("/login", {
+          replace: true,
+          state: {
+            notice:
+              res?.message ||
+              "Password updated successfully. Please sign in with your new password.",
+          },
+        });
+      } catch (err) {
+        setError(err?.response?.data?.message || "Could not update password.");
       } finally {
         setBusy(false);
         setSubmitting(false);
@@ -103,8 +126,26 @@ const ForgotPassword = () => {
     }
     setBusy(true);
     try {
-      await new Promise((r) => setTimeout(r, 400));
+      const res = await verifyForgotPasswordOtp({ identifier, otp });
+      setResetToken(res?.resetToken || "");
       setStep(STEPS.PASSWORD);
+    } catch (err) {
+      setError(err?.response?.data?.message || "Invalid OTP. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleResendOtp = async () => {
+    if (!identifier || busy) return;
+    setError("");
+    setBusy(true);
+    try {
+      await sendForgotPasswordOtp({ identifier });
+      setOtp("");
+      otpRef.current?.resetOtp();
+    } catch (err) {
+      setError(err?.response?.data?.message || "Could not resend OTP.");
     } finally {
       setBusy(false);
     }
@@ -139,6 +180,7 @@ const ForgotPassword = () => {
           <CustomInput
             label="Username / Mobile Number"
             name="identifier"
+            autoComplete="username"
             placeholder="Enter username or mobile number"
             value={identifierForm.values.identifier}
             onChange={identifierForm.handleChange}
@@ -155,7 +197,7 @@ const ForgotPassword = () => {
           <Button
             type="submit"
             fullWidth
-            disabled={!identifierForm.isValid}
+            disabled={!identifierForm.isValid || busy}
             loading={busy || identifierForm.isSubmitting}
             className="mt-1"
           >
@@ -176,18 +218,16 @@ const ForgotPassword = () => {
             Didn&apos;t get a code?
             <button
               type="button"
-              className="ml-1 font-semibold text-primary underline underline-offset-2"
-              onClick={() => {
-                setOtp("");
-                otpRef.current?.resetOtp();
-              }}
+              disabled={busy}
+              className="ml-1 font-semibold text-primary underline underline-offset-2 disabled:opacity-50"
+              onClick={handleResendOtp}
             >
               Resend
             </button>
           </p>
           <Button
             fullWidth
-            disabled={otp.length !== 6}
+            disabled={otp.length !== 6 || busy}
             loading={busy}
             onClick={verifyOtp}
           >
@@ -195,8 +235,13 @@ const ForgotPassword = () => {
           </Button>
           <button
             type="button"
-            className="text-sm font-medium text-primary hover:underline"
-            onClick={() => setStep(STEPS.IDENTIFIER)}
+            disabled={busy}
+            className="text-sm font-medium text-primary hover:underline disabled:opacity-50"
+            onClick={() => {
+              setError("");
+              setOtp("");
+              setStep(STEPS.IDENTIFIER);
+            }}
           >
             Change username / mobile
           </button>
@@ -212,6 +257,7 @@ const ForgotPassword = () => {
             label="New password"
             name="password"
             type="password"
+            autoComplete="new-password"
             placeholder="Create a new password"
             value={passwordForm.values.password}
             onChange={passwordForm.handleChange}
@@ -227,6 +273,7 @@ const ForgotPassword = () => {
             label="Confirm password"
             name="confirmPassword"
             type="password"
+            autoComplete="new-password"
             placeholder="Confirm your password"
             value={passwordForm.values.confirmPassword}
             onChange={passwordForm.handleChange}
@@ -243,7 +290,7 @@ const ForgotPassword = () => {
           <Button
             type="submit"
             fullWidth
-            disabled={!passwordForm.isValid}
+            disabled={!passwordForm.isValid || busy}
             loading={busy || passwordForm.isSubmitting}
             className="mt-1"
           >
@@ -252,28 +299,12 @@ const ForgotPassword = () => {
         </form>
       ) : null}
 
-      {step === STEPS.DONE ? (
-        <div className="flex flex-col items-center gap-4 text-center">
-          <div className="flex h-14 w-14 items-center justify-center rounded-full bg-primary-soft text-2xl text-primary">
-            ✓
-          </div>
-          <p className="text-sm text-ink-muted">
-            Your password has been updated successfully.
-          </p>
-          <Button fullWidth onClick={() => navigate("/login")}>
-            Back to sign in
-          </Button>
-        </div>
-      ) : null}
-
-      {step !== STEPS.DONE ? (
-        <Link
-          to="/login"
-          className="mt-5 flex w-full justify-center text-sm font-medium text-primary hover:underline"
-        >
-          Return to sign in
-        </Link>
-      ) : null}
+      <Link
+        to="/login"
+        className="mt-5 flex w-full justify-center text-sm font-medium text-primary hover:underline"
+      >
+        Return to sign in
+      </Link>
     </AuthShell>
   );
 };

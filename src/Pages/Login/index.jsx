@@ -1,4 +1,4 @@
-import { Link, Navigate, useNavigate } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { useFormik } from "formik";
 import * as Yup from "yup";
@@ -11,8 +11,10 @@ import { login } from "../../store/authSlice";
 const Login = () => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
+  const location = useLocation();
   const { loggedIn } = useSelector((state) => state.auth);
   const [error, setError] = useState("");
+  const notice = location.state?.notice || "";
 
   const formik = useFormik({
     initialValues: { identifier: "", password: "" },
@@ -61,6 +63,12 @@ const Login = () => {
       title="Sign in"
       subtitle="Use your username or mobile number to continue."
     >
+      {notice && !error ? (
+        <Alert severity="success" className="mb-4">
+          {notice}
+        </Alert>
+      ) : null}
+
       {error ? (
         <Alert severity="error" className="mb-4">
           {error}
