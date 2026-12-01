@@ -42,10 +42,11 @@ const CustomInput = ({
   success = false,
   autoComplete,
   inputMode,
+  onKeyDown,
 }) => {
   const [showPassword, setShowPassword] = useState(false);
   const isPassword = type === "password";
-  const isDate = type === "date";
+  const isDate = type === "date" || type === "datetime-local";
   const isFile = type === "file";
 
   if (isFile) {
@@ -93,6 +94,7 @@ const CustomInput = ({
       value={value ?? ""}
       onChange={onChange}
       onBlur={onBlur}
+      onKeyDown={onKeyDown}
       error={Boolean(error)}
       helperText={helperText || " "}
       type={isPassword ? (showPassword ? "text" : "password") : type}

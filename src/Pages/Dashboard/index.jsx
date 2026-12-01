@@ -9,6 +9,7 @@ import PeopleAltOutlinedIcon from "@mui/icons-material/PeopleAltOutlined";
 import HistoryOutlinedIcon from "@mui/icons-material/HistoryOutlined";
 import { PageShell } from "../../Component/layout";
 import { PageHeader, StatCard } from "../../Component/UI";
+import { listEvents } from "../../util/eventApi";
 import { listPlayers } from "../../util/playerApi";
 import { listTeams } from "../../util/teamApi";
 import { listUsers } from "../../util/userApi";
@@ -28,6 +29,7 @@ const Dashboard = () => {
   const [counts, setCounts] = useState({
     players: null,
     teams: null,
+    events: null,
     users: null,
   });
   const [loading, setLoading] = useState(true);
@@ -41,13 +43,16 @@ const Dashboard = () => {
         const requests = [
           listPlayers({ limit: 1 }),
           listTeams({ limit: 1 }),
+          canManageUsers ? listEvents({ limit: 1 }) : Promise.resolve(null),
           canManageUsers ? listUsers({ limit: 1 }) : Promise.resolve(null),
         ];
-        const [playersRes, teamsRes, usersRes] = await Promise.all(requests);
+        const [playersRes, teamsRes, eventsRes, usersRes] =
+          await Promise.all(requests);
         if (cancelled) return;
         setCounts({
           players: Number(playersRes?.total) || 0,
           teams: Number(teamsRes?.total) || 0,
+          events: canManageUsers ? Number(eventsRes?.total) || 0 : null,
           users: canManageUsers ? Number(usersRes?.total) || 0 : null,
         });
       } catch {
@@ -55,6 +60,7 @@ const Dashboard = () => {
           setCounts({
             players: null,
             teams: null,
+            events: null,
             users: null,
           });
         }
@@ -85,8 +91,11 @@ const Dashboard = () => {
       },
       {
         title: "Events",
-        value: "—",
+        value: canManageUsers
+          ? formatCount(counts.events, loading)
+          : "—",
         icon: EventOutlinedIcon,
+        onClick: canManageUsers ? () => navigate("/events") : undefined,
       },
       {
         title: "Visitors",

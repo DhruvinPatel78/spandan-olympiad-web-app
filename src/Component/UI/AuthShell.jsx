@@ -11,7 +11,6 @@ const AuthShell = ({
   <div className="auth-pattern relative flex min-h-screen w-full flex-col items-center justify-center overflow-hidden bg-surface-muted px-3 py-8 md:px-4 md:py-12">
     {showBrand ? (
       <Link to="/login" className="mb-6 flex flex-col items-center gap-2 px-2">
-        <img src="/spandan.svg" alt="" className="h-11 w-11" />
         <div className="text-center">
           <p className="text-xl font-semibold leading-none text-primary">
             SPANDAN
