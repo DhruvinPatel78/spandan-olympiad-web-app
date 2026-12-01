@@ -42,10 +42,14 @@ const CustomInput = ({
   success = false,
   autoComplete,
   inputMode,
+  onKeyDown,
+  min,
+  max,
+  maxLength,
 }) => {
   const [showPassword, setShowPassword] = useState(false);
   const isPassword = type === "password";
-  const isDate = type === "date";
+  const isDate = type === "date" || type === "datetime-local";
   const isFile = type === "file";
 
   if (isFile) {
@@ -93,6 +97,7 @@ const CustomInput = ({
       value={value ?? ""}
       onChange={onChange}
       onBlur={onBlur}
+      onKeyDown={onKeyDown}
       error={Boolean(error)}
       helperText={helperText || " "}
       type={isPassword ? (showPassword ? "text" : "password") : type}
@@ -105,11 +110,16 @@ const CustomInput = ({
       InputLabelProps={isDate ? { shrink: true } : undefined}
       slotProps={{
         inputLabel: isDate ? { shrink: true } : undefined,
+        htmlInput: {
+          ...(inputMode ? { inputMode } : {}),
+          ...(min !== undefined ? { min } : {}),
+          ...(max !== undefined ? { max } : {}),
+          ...(maxLength !== undefined ? { maxLength } : {}),
+        },
         formHelperText:
           success && !error
             ? { sx: { color: "var(--color-success)", fontWeight: 600 } }
             : undefined,
-        htmlInput: inputMode ? { inputMode } : undefined,
         input: isPassword
           ? {
               endAdornment: (

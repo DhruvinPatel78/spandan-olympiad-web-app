@@ -3,17 +3,14 @@ import { createTheme } from "@mui/material/styles";
 /**
  * Keep in sync with tailwind.config.js for MUI components.
  */
-export const tokens = {
+const tokens = {
   primary: "#6b1a78",
   primaryHover: "#551460",
-  primarySoft: "#f4eaf6",
   primaryMuted: "#d4a8db",
   accent: "#8b2a9a",
   accentHover: "#6b1a78",
-  gold: "#c4a35a",
   background: "#f7f4f8",
   surface: "#ffffff",
-  mutedSurface: "#f4eaf6",
   border: "#e8dde9",
   text: "#1f1224",
   mutedText: "#6b5a70",

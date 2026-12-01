@@ -1,4 +1,4 @@
-import { CircularProgress, IconButton } from "@mui/material";
+import { CircularProgress } from "@mui/material";
 
 const variants = {
   primary:
@@ -33,17 +33,6 @@ export default function Button({
       {loading ? <CircularProgress size={16} color="inherit" /> : icon}
       {loading ? null : children}
     </button>
-  );
-}
-
-export function IconBtn({ className = "", children, ...rest }) {
-  return (
-    <IconButton
-      className={`!h-11 !w-11 !rounded-lg !border !border-solid !border-line !bg-surface-muted !text-primary hover:!bg-line md:!h-9 md:!w-9 ${className}`}
-      {...rest}
-    >
-      {children}
-    </IconButton>
   );
 }
 

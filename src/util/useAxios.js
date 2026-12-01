@@ -18,7 +18,7 @@ instance.interceptors.request.use(
 instance.interceptors.response.use(
   (res) => res,
   (err) => {
-    const authPaths = ["/login", "/signup", "/forgot-password", "/register"];
+    const authPaths = ["/login", "/forgot-password"];
     const isAuthRoute = authPaths.some((path) =>
       window.location.pathname.startsWith(path),
     );

@@ -2,11 +2,13 @@ import { IconButton, Tooltip } from "@mui/material";
 import VisibilityIcon from "@mui/icons-material/Visibility";
 import ModeEditIcon from "@mui/icons-material/ModeEdit";
 import DeleteIcon from "@mui/icons-material/Delete";
+import HowToRegOutlinedIcon from "@mui/icons-material/HowToRegOutlined";
 
 /** Row action icons (View, Edit, Delete) matching YuvaDarpan list tables. */
 export default function TableActions({
   onView,
   onEdit,
+  onCheckIn,
   onDelete,
   disableDelete = false,
   deleteTooltip = "Delete",
@@ -22,6 +24,18 @@ export default function TableActions({
             className="!text-primary hover:!bg-primary-soft"
           >
             <VisibilityIcon fontSize="small" />
+          </IconButton>
+        </Tooltip>
+      ) : null}
+      {onCheckIn ? (
+        <Tooltip title="Check in">
+          <IconButton
+            size="small"
+            aria-label="Check in"
+            onClick={onCheckIn}
+            className="!text-primary hover:!bg-primary-soft"
+          >
+            <HowToRegOutlinedIcon fontSize="small" />
           </IconButton>
         </Tooltip>
       ) : null}

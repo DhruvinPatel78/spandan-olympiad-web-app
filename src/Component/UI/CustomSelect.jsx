@@ -24,6 +24,7 @@ const CustomSelect = ({
     helperText={helperText || " "}
     disabled={disabled}
     required={required}
+    InputLabelProps={{ shrink: true }}
     SelectProps={{
       displayEmpty: true,
       renderValue: (selected) => {

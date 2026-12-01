@@ -9,18 +9,24 @@ import PeopleAltOutlinedIcon from "@mui/icons-material/PeopleAltOutlined";
 import HistoryOutlinedIcon from "@mui/icons-material/HistoryOutlined";
 import { PageShell } from "../../Component/layout";
 import { PageHeader, StatCard } from "../../Component/UI";
-import { getDashboardSummary } from "../../util/dashboardApi";
+import { listEvents } from "../../util/eventApi";
+import { listPlayers } from "../../util/playerApi";
+import { listTeams } from "../../util/teamApi";
+import { listUsers } from "../../util/userApi";
 
 const formatCount = (value, loading) => {
   if (loading) return "…";
-  return typeof value === "number" ? String(value) : "—";
+  if (typeof value !== "number" || Number.isNaN(value)) return "—";
+  return String(value);
 };
+
 
 const Dashboard = () => {
   const navigate = useNavigate();
   const { user } = useSelector((state) => state.auth);
   const role = String(user?.role || "").toLowerCase();
   const canManageUsers = role === "admin" || role === "manager";
+
   const [counts, setCounts] = useState({
     players: null,
     teams: null,
@@ -30,29 +36,45 @@ const Dashboard = () => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    let active = true;
-    getDashboardSummary()
-      .then((data) => {
-        if (!active) return;
+    let cancelled = false;
+
+    const loadCounts = async () => {
+      setLoading(true);
+      try {
+        const requests = [
+          listPlayers({ limit: 1 }),
+          listTeams({ limit: 1 }),
+          canManageUsers ? listEvents({ limit: 1 }) : Promise.resolve(null),
+          canManageUsers ? listUsers({ limit: 1 }) : Promise.resolve(null),
+        ];
+        const [playersRes, teamsRes, eventsRes, usersRes] =
+          await Promise.all(requests);
+        if (cancelled) return;
         setCounts({
-          players: data?.players ?? null,
-          teams: data?.teams ?? null,
-          events: data?.events ?? null,
-          users: data?.users ?? null,
+          players: Number(playersRes?.total) || 0,
+          teams: Number(teamsRes?.total) || 0,
+          events: canManageUsers ? Number(eventsRes?.total) || 0 : null,
+          users: canManageUsers ? Number(usersRes?.total) || 0 : null,
         });
-      })
-      .catch(() => {
-        if (active) {
-          setCounts({ players: null, teams: null, events: null, users: null });
+      } catch {
+        if (!cancelled) {
+          setCounts({
+            players: null,
+            teams: null,
+            events: null,
+            users: null,
+          });
         }
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
     };
-  }, []);
+
+    loadCounts();
+    return () => {
+      cancelled = true;
+    };
+  }, [canManageUsers]);
 
   const summary = useMemo(
     () => [
@@ -70,8 +92,11 @@ const Dashboard = () => {
       },
       {
         title: "Events",
-        value: formatCount(counts.events, loading),
+        value: canManageUsers
+          ? formatCount(counts.events, loading)
+          : "—",
         icon: EventOutlinedIcon,
+        onClick: canManageUsers ? () => navigate("/events") : undefined,
       },
       {
         title: "Visitors",
@@ -80,7 +105,9 @@ const Dashboard = () => {
       },
       {
         title: "Users",
-        value: formatCount(counts.users, loading),
+        value: canManageUsers
+          ? formatCount(counts.users, loading)
+          : "—",
         icon: PeopleAltOutlinedIcon,
         onClick: canManageUsers ? () => navigate("/users") : undefined,
       },

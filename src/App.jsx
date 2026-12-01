@@ -13,6 +13,9 @@ import Profile from "./Pages/Profile";
 import Users from "./Pages/Users";
 import Players from "./Pages/Players";
 import Teams from "./Pages/Teams";
+import AddTeam from "./Pages/Teams/AddTeam";
+import Events from "./Pages/Events";
+import EventForm from "./Pages/Events/EventForm";
 
 const RootRedirect = () => {
   const { loggedIn } = useSelector((state) => state.auth);
@@ -36,7 +39,6 @@ function App() {
       <Routes>
         <Route path="/" element={<RootRedirect />} />
         <Route path="/login" element={<Login />} />
-        <Route path="/signup" element={<Navigate to="/login" replace />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route
           path="/dashboard"
@@ -75,6 +77,46 @@ function App() {
           element={
             <PrivateRoute>
               <Teams />
+            </PrivateRoute>
+          }
+        />
+        <Route
+          path="/teams/new"
+          element={
+            <PrivateRoute>
+              <AddTeam />
+            </PrivateRoute>
+          }
+        />
+        <Route
+          path="/teams/:id/edit"
+          element={
+            <PrivateRoute roles={["admin"]}>
+              <AddTeam />
+            </PrivateRoute>
+          }
+        />
+        <Route
+          path="/events"
+          element={
+            <PrivateRoute roles={["admin", "manager"]}>
+              <Events />
+            </PrivateRoute>
+          }
+        />
+        <Route
+          path="/events/new"
+          element={
+            <PrivateRoute roles={["admin"]}>
+              <EventForm />
+            </PrivateRoute>
+          }
+        />
+        <Route
+          path="/events/:id/edit"
+          element={
+            <PrivateRoute roles={["admin"]}>
+              <EventForm />
             </PrivateRoute>
           }
         />

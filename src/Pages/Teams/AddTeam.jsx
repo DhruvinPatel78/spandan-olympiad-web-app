@@ -1,0 +1,844 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import { useFormik } from "formik";
+import * as Yup from "yup";
+import ArrowBackIcon from "@mui/icons-material/ArrowBack";
+import CloudUploadOutlinedIcon from "@mui/icons-material/CloudUploadOutlined";
+import { PageShell } from "../../Component/layout";
+import {
+  Button,
+  Card,
+  CustomInput,
+  CustomSelect,
+  ImageCropModal,
+  PageHeader,
+  PlayerSelectCard,
+  TeamCaptainControls,
+  TeamPlayerPickerModal,
+} from "../../Component/UI";
+import { deleteImage, uploadImage } from "../../util/imageApi";
+import { addTeam, getTeam, updateTeam } from "../../util/teamApi";
+import {
+  findPlayerIdByName,
+  playerDisplayName,
+  validateCaptainSelection,
+} from "../../util/teamCaptain";
+import { validateTeamPlayers } from "../../util/validateTeamPlayers";
+
+const emptyForm = {
+  teamName: "",
+  teamType: "",
+  sponsor: "",
+  region: "",
+  council: "",
+  contactPersonName: "",
+  contactPersonNumber: "",
+};
+
+const teamTypeOptions = [
+  { value: "male", label: "Male" },
+  { value: "female", label: "Female" },
+];
+
+const emptyFileRef = () => ({ url: "", name: "", awsId: "" });
+
+const sanitizeNamePart = (value) =>
+  String(value || "")
+    .trim()
+    .replace(/\s+/g, "_")
+    .replace(/[^a-zA-Z0-9._-]/g, "_")
+    .replace(/_+/g, "_")
+    .replace(/^_|_$/g, "");
+
+const buildTeamFileBase = (values) =>
+  [
+    sanitizeNamePart(values.teamName) || "team",
+    sanitizeNamePart(values.region),
+    sanitizeNamePart(values.council),
+  ]
+    .filter(Boolean)
+    .join("_");
+
+const revokePreview = (url) => {
+  if (url && String(url).startsWith("blob:")) {
+    URL.revokeObjectURL(url);
+  }
+};
+
+const normalizeFileRef = (value) => {
+  if (!value || typeof value !== "object") return emptyFileRef();
+  return {
+    url: String(value.url || "").trim(),
+    name: String(value.name || "").trim(),
+    awsId: String(value.awsId || "").trim(),
+  };
+};
+
+const AddTeam = () => {
+  const navigate = useNavigate();
+  const { id: teamId } = useParams();
+  const isEdit = Boolean(teamId);
+
+  const [loadingTeam, setLoadingTeam] = useState(isEdit);
+  const [error, setError] = useState("");
+  const [photo, setPhoto] = useState(emptyFileRef);
+  const [photoPreview, setPhotoPreview] = useState("");
+  const [photoFileName, setPhotoFileName] = useState("");
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [cropState, setCropState] = useState(null);
+  const [dragActive, setDragActive] = useState(false);
+  const [selectedPlayers, setSelectedPlayers] = useState([]);
+  const [playerPickerOpen, setPlayerPickerOpen] = useState(false);
+  const [playersError, setPlayersError] = useState("");
+  const [captainId, setCaptainId] = useState("");
+  const [viceCaptainId, setViceCaptainId] = useState("");
+  const [viceCaptainEnabled, setViceCaptainEnabled] = useState(false);
+  const [assignMode, setAssignMode] = useState(null);
+  const [captainError, setCaptainError] = useState("");
+
+  const savedRef = useRef(false);
+  const photoRef = useRef(photo);
+  const photoInputRef = useRef(null);
+  const sessionUploadsRef = useRef(new Set());
+  const baselineRef = useRef({ photo: "" });
+  photoRef.current = photo;
+
+  const closeCropModal = useCallback(() => {
+    setCropState((prev) => {
+      if (prev?.src) revokePreview(prev.src);
+      return null;
+    });
+  }, []);
+
+  const cleanupUnsavedUploads = useCallback(async () => {
+    const ids = Array.from(sessionUploadsRef.current);
+    if (!ids.length) return;
+    await Promise.all(ids.map((awsId) => deleteImage(awsId).catch(() => null)));
+    sessionUploadsRef.current = new Set();
+  }, []);
+
+  const goBack = useCallback(async () => {
+    if (!savedRef.current) {
+      await cleanupUnsavedUploads();
+    }
+    revokePreview(photoPreview);
+    closeCropModal();
+    navigate("/teams");
+  }, [cleanupUnsavedUploads, closeCropModal, navigate, photoPreview]);
+
+  useEffect(() => {
+    return () => {
+      if (!savedRef.current) {
+        const ids = Array.from(sessionUploadsRef.current);
+        ids.forEach((awsId) => {
+          deleteImage(awsId).catch(() => null);
+        });
+      }
+    };
+  }, []);
+
+  const formik = useFormik({
+    initialValues: emptyForm,
+    enableReinitialize: true,
+    validateOnMount: true,
+    validationSchema: Yup.object({
+      teamName: Yup.string().required("Required"),
+      teamType: Yup.string()
+        .oneOf(["male", "female"], "Select Male or Female")
+        .required("Required"),
+      sponsor: Yup.string(),
+      region: Yup.string().required("Required"),
+      council: Yup.string().required("Required"),
+      contactPersonName: Yup.string().required("Required"),
+      contactPersonNumber: Yup.string()
+        .matches(/^(\+\d{1,3}[- ]?)?\d{10}$/, "Enter a valid mobile number")
+        .required("Required"),
+    }),
+    onSubmit: async (values, { setSubmitting }) => {
+      setError("");
+      const playersCheck = validateTeamPlayers(
+        selectedPlayers,
+        values.region,
+        values.council,
+      );
+      if (!playersCheck.valid) {
+        setPlayersError(playersCheck.message);
+        setSubmitting(false);
+        return;
+      }
+      const captainCheck = validateCaptainSelection({
+        captainId,
+        viceCaptainId,
+        viceCaptainEnabled,
+        players: selectedPlayers,
+      });
+      if (!captainCheck.valid) {
+        setCaptainError(captainCheck.message);
+        setSubmitting(false);
+        return;
+      }
+      setPlayersError("");
+      setCaptainError("");
+
+      const captainPlayer = selectedPlayers.find(
+        (player) => String(player.id) === String(captainId),
+      );
+      const viceCaptainPlayer = viceCaptainEnabled
+        ? selectedPlayers.find(
+            (player) => String(player.id) === String(viceCaptainId),
+          )
+        : null;
+
+      const payload = {
+        teamName: values.teamName.trim(),
+        teamType: values.teamType,
+        sponsor: values.sponsor.trim(),
+        region: values.region.trim(),
+        council: values.council.trim(),
+        captain: playerDisplayName(captainPlayer),
+        viceCaptain: viceCaptainPlayer
+          ? playerDisplayName(viceCaptainPlayer)
+          : "",
+        contactPersonName: values.contactPersonName.trim(),
+        contactPersonNumber: values.contactPersonNumber.trim(),
+        players: selectedPlayers.map((player) => player.id),
+        photo,
+      };
+
+      try {
+        if (isEdit) {
+          await updateTeam(teamId, payload);
+          if (
+            baselineRef.current.photo &&
+            baselineRef.current.photo !== (photo?.awsId || "")
+          ) {
+            await deleteImage(baselineRef.current.photo).catch(() => null);
+          }
+        } else {
+          await addTeam(payload);
+        }
+        savedRef.current = true;
+        sessionUploadsRef.current = new Set();
+        navigate("/teams");
+      } catch (err) {
+        setError(
+          err.response?.data?.message ||
+            (isEdit ? "Could not update team." : "Could not save team."),
+        );
+      } finally {
+        setSubmitting(false);
+      }
+    },
+  });
+
+  useEffect(() => {
+    if (!isEdit) {
+      setLoadingTeam(false);
+      return undefined;
+    }
+
+    let cancelled = false;
+    const load = async () => {
+      setLoadingTeam(true);
+      setError("");
+      try {
+        const row = await getTeam(teamId);
+        if (cancelled) return;
+        const players = Array.isArray(row?.players)
+          ? row.players.filter((player) => player && typeof player === "object")
+          : [];
+        const nextPhoto = normalizeFileRef(row?.photo);
+        baselineRef.current = { photo: nextPhoto.awsId || "" };
+        sessionUploadsRef.current = new Set();
+
+        formik.resetForm({
+          values: {
+            teamName: row?.teamName || "",
+            teamType: row?.teamType || "",
+            sponsor: row?.sponsor || "",
+            region: row?.region || "",
+            council: row?.council || "",
+            contactPersonName: row?.contactPersonName || "",
+            contactPersonNumber: row?.contactPersonNumber || "",
+          },
+        });
+        setPhoto(nextPhoto);
+        setPhotoPreview(nextPhoto.url || "");
+        setPhotoFileName(nextPhoto.name || "");
+        setSelectedPlayers(players);
+        setCaptainId(findPlayerIdByName(players, row?.captain));
+        setViceCaptainId(findPlayerIdByName(players, row?.viceCaptain));
+        setViceCaptainEnabled(Boolean(String(row?.viceCaptain || "").trim()));
+        setAssignMode(null);
+        setCaptainError("");
+        setPlayersError("");
+      } catch (err) {
+        if (!cancelled) {
+          setError(err.response?.data?.message || "Could not load team.");
+        }
+      } finally {
+        if (!cancelled) setLoadingTeam(false);
+      }
+    };
+
+    load();
+    return () => {
+      cancelled = true;
+    };
+    // formik identity is stable enough for this mount/load flow
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isEdit, teamId]);
+
+  const playersValidation = useMemo(
+    () =>
+      validateTeamPlayers(
+        selectedPlayers,
+        formik.values.region,
+        formik.values.council,
+      ),
+    [selectedPlayers, formik.values.region, formik.values.council],
+  );
+
+  const captainValidation = useMemo(
+    () =>
+      validateCaptainSelection({
+        captainId,
+        viceCaptainId,
+        viceCaptainEnabled,
+        players: selectedPlayers,
+      }),
+    [captainId, viceCaptainId, viceCaptainEnabled, selectedPlayers],
+  );
+
+  useEffect(() => {
+    if (!selectedPlayers.length) {
+      setPlayersError("");
+      return;
+    }
+    setPlayersError(playersValidation.message);
+  }, [selectedPlayers.length, playersValidation]);
+
+  useEffect(() => {
+    const ids = new Set(selectedPlayers.map((player) => String(player.id)));
+    if (captainId && !ids.has(String(captainId))) {
+      setCaptainId("");
+    }
+    if (viceCaptainId && !ids.has(String(viceCaptainId))) {
+      setViceCaptainId("");
+    }
+  }, [selectedPlayers, captainId, viceCaptainId]);
+
+  useEffect(() => {
+    if (!selectedPlayers.length) {
+      setCaptainError("");
+      return;
+    }
+    setCaptainError(captainValidation.message);
+  }, [selectedPlayers.length, captainValidation]);
+
+  const captainName = useMemo(() => {
+    const player = selectedPlayers.find(
+      (row) => String(row.id) === String(captainId),
+    );
+    return player ? playerDisplayName(player) : "";
+  }, [selectedPlayers, captainId]);
+
+  const viceCaptainName = useMemo(() => {
+    const player = selectedPlayers.find(
+      (row) => String(row.id) === String(viceCaptainId),
+    );
+    return player ? playerDisplayName(player) : "";
+  }, [selectedPlayers, viceCaptainId]);
+
+  const canSaveTeam =
+    formik.isValid &&
+    playersValidation.valid &&
+    captainValidation.valid &&
+    !uploadingPhoto &&
+    !cropState &&
+    !loadingTeam;
+
+  const openPlayerPicker = () => {
+    setPlayersError("");
+    if (!formik.values.region.trim() || !formik.values.council.trim()) {
+      setPlayersError("Enter region and council before adding players.");
+      return;
+    }
+    setPlayerPickerOpen(true);
+  };
+
+  const resetCaptainSelection = () => {
+    setCaptainId("");
+    setViceCaptainId("");
+    setAssignMode(null);
+    setCaptainError("");
+  };
+
+  useEffect(() => {
+    if (selectedPlayers.length > 1) return;
+    if (viceCaptainEnabled) setViceCaptainEnabled(false);
+    if (viceCaptainId) setViceCaptainId("");
+    if (assignMode === "viceCaptain") setAssignMode(null);
+  }, [selectedPlayers.length, viceCaptainEnabled, viceCaptainId, assignMode]);
+
+  const handleViceCaptainEnabledChange = (enabled) => {
+    if (enabled && selectedPlayers.length < 2) return;
+    setViceCaptainEnabled(enabled);
+    if (!enabled) {
+      setViceCaptainId("");
+      if (assignMode === "viceCaptain") setAssignMode(null);
+    }
+  };
+
+  const handlePlayerAssign = (player) => {
+    if (!assignMode) return;
+    const id = String(player.id);
+    if (assignMode === "captain") {
+      setCaptainId(id);
+      if (String(viceCaptainId) === id) setViceCaptainId("");
+      setAssignMode(null);
+      return;
+    }
+    if (assignMode === "viceCaptain") {
+      if (String(captainId) === id) {
+        setCaptainError("Captain and vice captain must be different players.");
+        return;
+      }
+      setViceCaptainId(id);
+      setAssignMode(null);
+    }
+  };
+
+  const removeSelectedPlayer = (playerId) => {
+    const removedIsCaptain = String(captainId) === String(playerId);
+    const removedIsViceCaptain = String(viceCaptainId) === String(playerId);
+    setSelectedPlayers((prev) =>
+      prev.filter((row) => String(row.id) !== String(playerId)),
+    );
+    if (removedIsCaptain) {
+      setCaptainId("");
+      setAssignMode(null);
+    }
+    if (removedIsViceCaptain) {
+      setViceCaptainId("");
+      if (assignMode === "viceCaptain") setAssignMode(null);
+    }
+  };
+
+  const getPlayerRole = (playerId) => {
+    if (String(captainId) === String(playerId)) return "captain";
+    if (viceCaptainEnabled && String(viceCaptainId) === String(playerId)) {
+      return "viceCaptain";
+    }
+    return null;
+  };
+
+  const replaceAndUpload = async ({ file, previous }) => {
+    setError("");
+    setUploadingPhoto(true);
+
+    const localPreview = file.type?.startsWith("image/")
+      ? URL.createObjectURL(file)
+      : "";
+    if (localPreview) {
+      setPhotoPreview((prev) => {
+        revokePreview(prev);
+        return localPreview;
+      });
+    }
+    setPhotoFileName(file.name || buildTeamFileBase(formik.values));
+
+    try {
+      if (previous?.awsId && sessionUploadsRef.current.has(previous.awsId)) {
+        await deleteImage(previous.awsId).catch(() => null);
+        sessionUploadsRef.current.delete(previous.awsId);
+      }
+
+      const uploaded = await uploadImage(file, {
+        folder: "team_images",
+        filename: buildTeamFileBase(formik.values),
+      });
+      const data = uploaded?.data || emptyFileRef();
+      if (data.awsId) sessionUploadsRef.current.add(data.awsId);
+      setPhoto(data);
+      setPhotoFileName(data.name || buildTeamFileBase(formik.values));
+      if (data.url) {
+        setPhotoPreview((prev) => {
+          revokePreview(prev);
+          return data.url;
+        });
+      }
+    } catch (err) {
+      setPhoto(previous || emptyFileRef());
+      setPhotoPreview((prev) => {
+        revokePreview(prev);
+        return previous?.url || "";
+      });
+      setPhotoFileName(previous?.name || "");
+      setError(err.response?.data?.message || "Could not upload file.");
+    } finally {
+      setUploadingPhoto(false);
+    }
+  };
+
+  const openCropForFile = (file) => {
+    if (!file) return;
+    if (!file.type?.startsWith("image/")) {
+      setError("Please choose an image file.");
+      return;
+    }
+    setError("");
+    const src = URL.createObjectURL(file);
+    setCropState({ src });
+  };
+
+  const handlePhotoSelect = (event) => {
+    const file = event.target.files?.[0] || null;
+    event.target.value = "";
+    openCropForFile(file);
+  };
+
+  const handlePhotoDrop = (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    setDragActive(false);
+    if (uploadingPhoto || formik.isSubmitting || cropState || loadingTeam) {
+      return;
+    }
+    const file = event.dataTransfer?.files?.[0] || null;
+    openCropForFile(file);
+  };
+
+  const handleCropConfirm = async (croppedFile) => {
+    closeCropModal();
+    await replaceAndUpload({
+      file: croppedFile,
+      previous: photoRef.current,
+    });
+  };
+
+  return (
+    <PageShell>
+      <PageHeader
+        title={isEdit ? "Edit team" : "Add team"}
+        description={
+          isEdit ? "Update team record" : "Create a new team record"
+        }
+        leading={
+          <Button
+            variant="secondary"
+            icon={<ArrowBackIcon fontSize="small" />}
+            onClick={goBack}
+            className="!px-3"
+          >
+            Back
+          </Button>
+        }
+      />
+
+      <Card>
+        {loadingTeam ? (
+          <p className="py-10 text-center text-sm text-ink-muted">
+            Loading team...
+          </p>
+        ) : (
+          <form onSubmit={formik.handleSubmit} className="flex flex-col gap-3">
+            {error ? <p className="text-sm text-red-600">{error}</p> : null}
+
+            <div className="flex flex-col items-center gap-2">
+              <p className="w-full text-[13px] font-medium text-ink-muted">
+                Team image
+              </p>
+              <div
+                role="button"
+                tabIndex={0}
+                onClick={() => {
+                  if (uploadingPhoto || formik.isSubmitting || cropState) return;
+                  photoInputRef.current?.click();
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    if (uploadingPhoto || formik.isSubmitting || cropState) {
+                      return;
+                    }
+                    photoInputRef.current?.click();
+                  }
+                }}
+                onDragEnter={(event) => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  if (uploadingPhoto || formik.isSubmitting || cropState) return;
+                  setDragActive(true);
+                }}
+                onDragOver={(event) => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  if (uploadingPhoto || formik.isSubmitting || cropState) return;
+                  setDragActive(true);
+                }}
+                onDragLeave={(event) => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  setDragActive(false);
+                }}
+                onDrop={handlePhotoDrop}
+                className={`relative flex h-[200px] w-[200px] cursor-pointer flex-col items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed transition ${
+                  dragActive
+                    ? "border-primary bg-primary-soft"
+                    : "border-line bg-surface-muted hover:border-primary hover:bg-primary-soft/60"
+                } ${
+                  uploadingPhoto || formik.isSubmitting || cropState
+                    ? "pointer-events-none opacity-60"
+                    : ""
+                }`}
+                aria-label="Upload team image"
+              >
+                {photoPreview ? (
+                  <img
+                    src={photoPreview}
+                    alt="Team preview"
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <div className="flex flex-col items-center gap-2 px-4 text-center">
+                    <CloudUploadOutlinedIcon className="text-primary" />
+                    <p className="text-sm font-semibold text-primary">
+                      Drag & drop
+                    </p>
+                    <p className="text-xs text-ink-muted">
+                      or click to browse
+                      <br />
+                      200 × 200
+                    </p>
+                  </div>
+                )}
+                {uploadingPhoto ? (
+                  <div className="absolute inset-0 flex items-center justify-center bg-white/70 text-sm font-semibold text-primary">
+                    Uploading...
+                  </div>
+                ) : null}
+              </div>
+              <input
+                ref={photoInputRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={handlePhotoSelect}
+              />
+              <p className="text-xs text-ink-muted">
+                {photo.awsId
+                  ? photoFileName || photo.name
+                  : "Square image recommended"}
+              </p>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <CustomInput
+                label="Team name"
+                name="teamName"
+                value={formik.values.teamName}
+                onChange={formik.handleChange}
+                onBlur={formik.handleBlur}
+                error={formik.touched.teamName && formik.errors.teamName}
+                helperText={formik.touched.teamName && formik.errors.teamName}
+                required
+              />
+              <CustomSelect
+                label="Team type"
+                name="teamType"
+                value={formik.values.teamType}
+                onChange={formik.handleChange}
+                onBlur={formik.handleBlur}
+                error={formik.touched.teamType && formik.errors.teamType}
+                helperText={formik.touched.teamType && formik.errors.teamType}
+                options={teamTypeOptions}
+                required
+              />
+              <CustomInput
+                label="Sponsor"
+                name="sponsor"
+                value={formik.values.sponsor}
+                onChange={formik.handleChange}
+                onBlur={formik.handleBlur}
+                error={formik.touched.sponsor && formik.errors.sponsor}
+                helperText={formik.touched.sponsor && formik.errors.sponsor}
+              />
+              <CustomInput
+                label="Region"
+                name="region"
+                value={formik.values.region}
+                onChange={formik.handleChange}
+                onBlur={formik.handleBlur}
+                error={formik.touched.region && formik.errors.region}
+                helperText={formik.touched.region && formik.errors.region}
+                required
+              />
+              <CustomInput
+                label="Council"
+                name="council"
+                value={formik.values.council}
+                onChange={formik.handleChange}
+                onBlur={formik.handleBlur}
+                error={formik.touched.council && formik.errors.council}
+                helperText={formik.touched.council && formik.errors.council}
+                required
+              />
+            </div>
+
+            <div className="flex flex-col gap-3">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[13px] font-medium text-ink-muted">
+                  Players ({selectedPlayers.length})
+                </p>
+              </div>
+
+              <TeamCaptainControls
+                assignMode={assignMode}
+                onAssignModeChange={setAssignMode}
+                viceCaptainEnabled={viceCaptainEnabled}
+                onViceCaptainEnabledChange={handleViceCaptainEnabledChange}
+                canEnableViceCaptain={selectedPlayers.length > 1}
+                captainName={captainName}
+                viceCaptainName={viceCaptainName}
+                onReset={resetCaptainSelection}
+                disabled={
+                  formik.isSubmitting ||
+                  uploadingPhoto ||
+                  !selectedPlayers.length
+                }
+              />
+
+              {selectedPlayers.length ? (
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {selectedPlayers.map((player) => (
+                    <PlayerSelectCard
+                      key={player.id}
+                      player={player}
+                      role={getPlayerRole(player.id)}
+                      assignMode={assignMode}
+                      onAssign={assignMode ? handlePlayerAssign : undefined}
+                      showRemove
+                      onRemove={() => removeSelectedPlayer(player.id)}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <p className="rounded-xl border border-dashed border-line bg-surface-muted px-3 py-4 text-sm text-ink-muted">
+                  No players added yet.
+                </p>
+              )}
+
+              {playersError ? (
+                <p className="text-sm text-error">{playersError}</p>
+              ) : null}
+              {captainError ? (
+                <p className="text-sm text-error">{captainError}</p>
+              ) : null}
+
+              <Button
+                type="button"
+                fullWidth
+                onClick={openPlayerPicker}
+                disabled={formik.isSubmitting || uploadingPhoto}
+              >
+                Add player
+              </Button>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <CustomInput
+                label="Contact person name"
+                name="contactPersonName"
+                value={formik.values.contactPersonName}
+                onChange={formik.handleChange}
+                onBlur={formik.handleBlur}
+                error={
+                  formik.touched.contactPersonName &&
+                  formik.errors.contactPersonName
+                }
+                helperText={
+                  formik.touched.contactPersonName &&
+                  formik.errors.contactPersonName
+                }
+                required
+              />
+              <CustomInput
+                label="Contact person number"
+                name="contactPersonNumber"
+                value={formik.values.contactPersonNumber}
+                onChange={formik.handleChange}
+                onBlur={formik.handleBlur}
+                error={
+                  formik.touched.contactPersonNumber &&
+                  formik.errors.contactPersonNumber
+                }
+                helperText={
+                  formik.touched.contactPersonNumber &&
+                  formik.errors.contactPersonNumber
+                }
+                required
+              />
+            </div>
+
+            <div className="mt-1 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <Button
+                variant="secondary"
+                onClick={goBack}
+                disabled={formik.isSubmitting || uploadingPhoto}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                disabled={!canSaveTeam}
+                loading={formik.isSubmitting}
+              >
+                {isEdit ? "Update team" : "Save team"}
+              </Button>
+            </div>
+          </form>
+        )}
+      </Card>
+
+      <TeamPlayerPickerModal
+        open={playerPickerOpen}
+        onClose={() => setPlayerPickerOpen(false)}
+        region={formik.values.region}
+        council={formik.values.council}
+        selectedPlayers={selectedPlayers}
+        onSave={(players) => {
+          const validation = validateTeamPlayers(
+            players,
+            formik.values.region,
+            formik.values.council,
+          );
+          const ids = new Set(players.map((player) => String(player.id)));
+          setSelectedPlayers(players);
+          setPlayersError(validation.valid ? "" : validation.message);
+          if (captainId && !ids.has(String(captainId))) {
+            setCaptainId("");
+            setAssignMode(null);
+          }
+          if (viceCaptainId && !ids.has(String(viceCaptainId))) {
+            setViceCaptainId("");
+            if (assignMode === "viceCaptain") setAssignMode(null);
+          }
+        }}
+      />
+
+      <ImageCropModal
+        open={Boolean(cropState)}
+        imageSrc={cropState?.src || ""}
+        title="Crop team image"
+        aspect={1}
+        cropShape="rect"
+        confirmLabel="Upload"
+        onCancel={closeCropModal}
+        onConfirm={handleCropConfirm}
+      />
+    </PageShell>
+  );
+};
+
+export default AddTeam;

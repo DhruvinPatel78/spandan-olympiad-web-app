@@ -2,7 +2,7 @@ import CloseIcon from "@mui/icons-material/Close";
 import AppModal from "./AppModal";
 
 /** Displays a labeled read-only detail field inside DetailModal. */
-export function DetailItem({ label, value, fullWidth = false, className = "" }) {
+function DetailItem({ label, value, fullWidth = false, className = "" }) {
   return (
     <div className={`min-w-0 ${fullWidth ? "sm:col-span-2" : ""} ${className}`}>
       <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-muted">
@@ -15,15 +15,18 @@ export function DetailItem({ label, value, fullWidth = false, className = "" }) 
   );
 }
 
-/** Read-only record detail modal matching YuvaDarpan's view dialog style. */
+/** Read-only record detail modal with name on left, close on right, and details in body. */
 export default function DetailModal({
   open,
   onClose,
   title,
-  subtitle,
+  subtitle = "",
   badge,
   items = [],
   maxWidth = "560px",
+  fullScreenOnMobile = false,
+  topContent = null,
+  bottomContent = null,
   children,
 }) {
   return (
@@ -31,7 +34,12 @@ export default function DetailModal({
       open={Boolean(open)}
       onClose={onClose}
       maxWidth={maxWidth}
-      className="max-h-[min(90dvh,90vh)] overflow-auto p-4 pt-6 sm:p-6 sm:pt-7"
+      fullScreenOnMobile={fullScreenOnMobile}
+      className={`${
+        fullScreenOnMobile
+          ? "min-h-0 flex-1 overflow-y-auto overscroll-contain"
+          : "max-h-[min(90dvh,90vh)] overflow-auto"
+      } p-4 pt-6 sm:p-6 sm:pt-7`}
     >
       <button
         type="button"
@@ -41,6 +49,8 @@ export default function DetailModal({
       >
         <CloseIcon fontSize="small" />
       </button>
+
+      {topContent ? <div className="mb-4 pr-8">{topContent}</div> : null}
 
       <div className="min-w-0 pr-8">
         <h2 className="break-words text-lg font-semibold leading-snug text-primary">
@@ -58,7 +68,7 @@ export default function DetailModal({
         ) : null}
       </div>
 
-      <div className="mt-5 grid grid-cols-1 gap-x-8 gap-y-4 border-t border-line pt-5 sm:grid-cols-2">
+      <div className="mt-4 grid grid-cols-1 gap-x-8 gap-y-4 border-t border-line pt-4 sm:grid-cols-2">
         {items.map((item) => (
           <DetailItem
             key={item.label}
@@ -69,7 +79,10 @@ export default function DetailModal({
         ))}
         {children}
       </div>
+
+      {bottomContent ? (
+        <div className="mt-5 border-t border-line pt-5">{bottomContent}</div>
+      ) : null}
     </AppModal>
   );
 }
-

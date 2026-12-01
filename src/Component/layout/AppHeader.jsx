@@ -50,11 +50,6 @@ const AppHeader = () => {
             to={loggedIn ? "/dashboard" : "/login"}
             className="flex min-w-0 items-center gap-3"
           >
-            <img
-              src="/spandan.svg"
-              alt=""
-              className="h-9 w-9 shrink-0 brightness-0 invert"
-            />
             <div className="min-w-0">
               <p className="truncate text-lg font-semibold leading-none tracking-wide">
                 SPANDAN

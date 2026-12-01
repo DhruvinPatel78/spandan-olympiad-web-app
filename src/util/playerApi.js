@@ -5,16 +5,6 @@ export const listPlayers = async (params = {}) => {
   return response.data;
 };
 
-export const getAllPlayers = async () => {
-  const response = await axios.get("/player/get-all-list");
-  return response.data;
-};
-
-export const getPlayer = async (id) => {
-  const response = await axios.get(`/player/getInfo/${id}`);
-  return response.data;
-};
-
 export const addPlayer = async (payload) => {
   const response = await axios.post("/player/add", payload);
   return response.data;
