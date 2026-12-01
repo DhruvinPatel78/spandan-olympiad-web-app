@@ -19,3 +19,5 @@ export { default as PlayerSelectCard } from "./PlayerSelectCard";
 export { default as TeamMobileCard } from "./TeamMobileCard";
 export { default as TeamCaptainControls } from "./TeamCaptainControls";
 export { default as TeamPlayerPickerModal } from "./TeamPlayerPickerModal";
+export { default as SportsModal } from "./SportsModal";
+export { default as EventCheckInModal } from "./EventCheckInModal";
