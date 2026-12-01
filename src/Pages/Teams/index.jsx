@@ -1,77 +1,24 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useSelector } from "react-redux";
-import { useFormik } from "formik";
-import * as Yup from "yup";
 import AddIcon from "@mui/icons-material/Add";
 import CloseIcon from "@mui/icons-material/Close";
-import CloudUploadOutlinedIcon from "@mui/icons-material/CloudUploadOutlined";
 import { PageShell } from "../../Component/layout";
 import {
   Button,
   ConfirmModal,
-  CustomInput,
   DataTable,
   DetailModal,
-  FormModal,
   getDeleteDescription,
-  ImageCropModal,
   PageHeader,
+  PlayerSelectCard,
   SearchToolbar,
   TableActions,
+  TeamMobileCard,
 } from "../../Component/UI";
-import { deleteImage, uploadImage } from "../../util/imageApi";
-import {
-  deleteTeams,
-  listTeams,
-  updateTeam,
-} from "../../util/teamApi";
-
-const emptyForm = {
-  teamName: "",
-  sponsor: "",
-  region: "",
-  council: "",
-  captain: "",
-  viceCaptain: "",
-  contactPersonName: "",
-  contactPersonNumber: "",
-  playersText: "",
-};
-
-const emptyFileRef = () => ({ url: "", name: "", awsId: "" });
-
-const sanitizeNamePart = (value) =>
-  String(value || "")
-    .trim()
-    .replace(/\s+/g, "_")
-    .replace(/[^a-zA-Z0-9._-]/g, "_")
-    .replace(/_+/g, "_")
-    .replace(/^_|_$/g, "");
-
-const buildTeamFileBase = (values) =>
-  [
-    sanitizeNamePart(values.teamName) || "team",
-    sanitizeNamePart(values.region),
-    sanitizeNamePart(values.council),
-  ]
-    .filter(Boolean)
-    .join("_");
-
-const revokePreview = (url) => {
-  if (url && String(url).startsWith("blob:")) {
-    URL.revokeObjectURL(url);
-  }
-};
-
-const normalizeFileRef = (value) => {
-  if (!value || typeof value !== "object") return emptyFileRef();
-  return {
-    url: String(value.url || "").trim(),
-    name: String(value.name || "").trim(),
-    awsId: String(value.awsId || "").trim(),
-  };
-};
+import { deleteTeams, listTeams } from "../../util/teamApi";
+import { findPlayerIdByName } from "../../util/teamCaptain";
+import toPascalCase from "../../util/toPascalCase";
 
 const Teams = () => {
   const navigate = useNavigate();
@@ -80,26 +27,11 @@ const Teams = () => {
   const [rows, setRows] = useState([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
-  const [open, setOpen] = useState(false);
-  const [editingRow, setEditingRow] = useState(null);
   const [viewRow, setViewRow] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [q, setQ] = useState("");
   const [error, setError] = useState("");
-  const [photo, setPhoto] = useState(emptyFileRef);
-  const [photoPreview, setPhotoPreview] = useState("");
-  const [photoFileName, setPhotoFileName] = useState("");
-  const [uploadingPhoto, setUploadingPhoto] = useState(false);
-  const [cropState, setCropState] = useState(null);
   const [previewImage, setPreviewImage] = useState(null);
-  const [dragActive, setDragActive] = useState(false);
-
-  const savedRef = useRef(false);
-  const photoRef = useRef(photo);
-  const photoInputRef = useRef(null);
-  const sessionUploadsRef = useRef(new Set());
-  const baselineRef = useRef({ photo: "" });
-  photoRef.current = photo;
 
   const loadTeams = useCallback(async (search = "") => {
     setLoading(true);
@@ -132,220 +64,6 @@ const Teams = () => {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [previewImage]);
-
-  const closeCropModal = useCallback(() => {
-    setCropState((prev) => {
-      if (prev?.src) revokePreview(prev.src);
-      return null;
-    });
-  }, []);
-
-  const resetUploadState = useCallback(() => {
-    revokePreview(photoPreview);
-    setPhoto(emptyFileRef());
-    setPhotoPreview("");
-    setPhotoFileName("");
-    setUploadingPhoto(false);
-    setDragActive(false);
-    closeCropModal();
-    sessionUploadsRef.current = new Set();
-    baselineRef.current = { photo: "" };
-  }, [closeCropModal, photoPreview]);
-
-  const cleanupUnsavedUploads = useCallback(async () => {
-    const ids = Array.from(sessionUploadsRef.current);
-    if (!ids.length) return;
-    await Promise.all(ids.map((awsId) => deleteImage(awsId).catch(() => null)));
-    sessionUploadsRef.current = new Set();
-  }, []);
-
-  const closeForm = useCallback(
-    async ({ skipCleanup = false } = {}) => {
-      if (!skipCleanup && !savedRef.current) {
-        await cleanupUnsavedUploads();
-      }
-      resetUploadState();
-      savedRef.current = false;
-      setOpen(false);
-      setEditingRow(null);
-      setError("");
-    },
-    [cleanupUnsavedUploads, resetUploadState],
-  );
-
-  const hydrateUploadsFromRow = (row) => {
-    const nextPhoto = normalizeFileRef(row?.photo);
-    baselineRef.current = { photo: nextPhoto.awsId || "" };
-    sessionUploadsRef.current = new Set();
-    setPhoto(nextPhoto);
-    setPhotoPreview(nextPhoto.url || "");
-    setPhotoFileName(nextPhoto.name || "");
-  };
-
-  const formik = useFormik({
-    initialValues: emptyForm,
-    validateOnMount: true,
-    validationSchema: Yup.object({
-      teamName: Yup.string().required("Required"),
-      sponsor: Yup.string().required("Required"),
-      region: Yup.string().required("Required"),
-      council: Yup.string().required("Required"),
-      captain: Yup.string().required("Required"),
-      viceCaptain: Yup.string().required("Required"),
-      contactPersonName: Yup.string().required("Required"),
-      contactPersonNumber: Yup.string()
-        .matches(/^(\+\d{1,3}[- ]?)?\d{10}$/, "Enter a valid mobile number")
-        .required("Required"),
-      playersText: Yup.string().required("Add at least one player"),
-    }),
-    onSubmit: async (values, { resetForm, setSubmitting }) => {
-      if (!isAdmin || !editingRow) {
-        setError("Admin access required.");
-        setSubmitting(false);
-        return;
-      }
-      setError("");
-      try {
-        const players = values.playersText
-          .split(",")
-          .map((name) => name.trim())
-          .filter(Boolean);
-        await updateTeam(editingRow.id, {
-          teamName: values.teamName.trim(),
-          sponsor: values.sponsor.trim(),
-          region: values.region.trim(),
-          council: values.council.trim(),
-          captain: values.captain.trim(),
-          viceCaptain: values.viceCaptain.trim(),
-          contactPersonName: values.contactPersonName.trim(),
-          contactPersonNumber: values.contactPersonNumber.trim(),
-          players,
-          photo,
-        });
-
-        if (
-          baselineRef.current.photo &&
-          baselineRef.current.photo !== (photo?.awsId || "")
-        ) {
-          await deleteImage(baselineRef.current.photo).catch(() => null);
-        }
-
-        savedRef.current = true;
-        sessionUploadsRef.current = new Set();
-        resetForm({ values: emptyForm });
-        await closeForm({ skipCleanup: true });
-        await loadTeams(q);
-      } catch (err) {
-        setError(err.response?.data?.message || "Could not save team.");
-      } finally {
-        setSubmitting(false);
-      }
-    },
-  });
-
-  const openEdit = (row) => {
-    if (!isAdmin) return;
-    setEditingRow(row);
-    formik.resetForm({
-      values: {
-        teamName: row.teamName || "",
-        sponsor: row.sponsor || "",
-        region: row.region || "",
-        council: row.council || "",
-        captain: row.captain || "",
-        viceCaptain: row.viceCaptain || "",
-        contactPersonName: row.contactPersonName || "",
-        contactPersonNumber: row.contactPersonNumber || "",
-        playersText: Array.isArray(row.players) ? row.players.join(", ") : "",
-      },
-    });
-    hydrateUploadsFromRow(row);
-    savedRef.current = false;
-    setError("");
-    setOpen(true);
-  };
-
-  const replaceAndUpload = async ({ file, previous }) => {
-    setError("");
-    setUploadingPhoto(true);
-
-    const localPreview = file.type?.startsWith("image/")
-      ? URL.createObjectURL(file)
-      : "";
-    if (localPreview) {
-      setPhotoPreview((prev) => {
-        revokePreview(prev);
-        return localPreview;
-      });
-    }
-    setPhotoFileName(file.name || buildTeamFileBase(formik.values));
-
-    try {
-      if (previous?.awsId && sessionUploadsRef.current.has(previous.awsId)) {
-        await deleteImage(previous.awsId).catch(() => null);
-        sessionUploadsRef.current.delete(previous.awsId);
-      }
-
-      const uploaded = await uploadImage(file, {
-        folder: "team_images",
-        filename: buildTeamFileBase(formik.values),
-      });
-      const data = uploaded?.data || emptyFileRef();
-      if (data.awsId) sessionUploadsRef.current.add(data.awsId);
-      setPhoto(data);
-      setPhotoFileName(data.name || buildTeamFileBase(formik.values));
-      if (data.url) {
-        setPhotoPreview((prev) => {
-          revokePreview(prev);
-          return data.url;
-        });
-      }
-    } catch (err) {
-      setPhoto(previous || emptyFileRef());
-      setPhotoPreview((prev) => {
-        revokePreview(prev);
-        return previous?.url || "";
-      });
-      setPhotoFileName(previous?.name || "");
-      setError(err.response?.data?.message || "Could not upload file.");
-    } finally {
-      setUploadingPhoto(false);
-    }
-  };
-
-  const openCropForFile = (file) => {
-    if (!file) return;
-    if (!file.type?.startsWith("image/")) {
-      setError("Please choose an image file.");
-      return;
-    }
-    setError("");
-    const src = URL.createObjectURL(file);
-    setCropState({ src });
-  };
-
-  const handlePhotoSelect = (event) => {
-    const file = event.target.files?.[0] || null;
-    event.target.value = "";
-    openCropForFile(file);
-  };
-
-  const handlePhotoDrop = (event) => {
-    event.preventDefault();
-    event.stopPropagation();
-    setDragActive(false);
-    if (uploadingPhoto || formik.isSubmitting || cropState) return;
-    const file = event.dataTransfer?.files?.[0] || null;
-    openCropForFile(file);
-  };
-
-  const handleCropConfirm = async (croppedFile) => {
-    closeCropModal();
-    await replaceAndUpload({
-      file: croppedFile,
-      previous: photoRef.current,
-    });
-  };
 
   const handleDelete = async () => {
     if (!isAdmin || !deleteTarget?.id) return;
@@ -404,6 +122,11 @@ const Teams = () => {
         </button>
       ),
     },
+    {
+      key: "teamType",
+      label: "Type",
+      render: (row) => toPascalCase(row.teamType) || "—",
+    },
     { key: "sponsor", label: "Sponsor" },
     { key: "region", label: "Region" },
     { key: "council", label: "Council" },
@@ -433,15 +156,43 @@ const Teams = () => {
       render: (row) => (
         <TableActions
           onView={() => setViewRow(row)}
-          onEdit={isAdmin ? () => openEdit(row) : undefined}
+          onEdit={
+            isAdmin ? () => navigate(`/teams/${row.id}/edit`) : undefined
+          }
           onDelete={isAdmin ? () => setDeleteTarget(row) : undefined}
         />
       ),
     },
   ];
 
+  const viewPlayers = Array.isArray(viewRow?.players)
+    ? viewRow.players.filter((player) => player && typeof player === "object")
+    : [];
+  const viewCaptainId = findPlayerIdByName(viewPlayers, viewRow?.captain);
+  const viewViceCaptainId = findPlayerIdByName(
+    viewPlayers,
+    viewRow?.viceCaptain,
+  );
+
+  const getViewPlayerRole = (playerId) => {
+    if (viewCaptainId && String(playerId) === String(viewCaptainId)) {
+      return "captain";
+    }
+    if (
+      viewViceCaptainId &&
+      String(playerId) === String(viewViceCaptainId)
+    ) {
+      return "viceCaptain";
+    }
+    return null;
+  };
+
   const viewItems = viewRow
     ? [
+        {
+          label: "Team type",
+          value: toPascalCase(viewRow.teamType) || "—",
+        },
         { label: "Sponsor", value: viewRow.sponsor },
         { label: "Region", value: viewRow.region },
         { label: "Council", value: viewRow.council },
@@ -449,15 +200,29 @@ const Teams = () => {
         { label: "Vice captain", value: viewRow.viceCaptain },
         { label: "Contact person", value: viewRow.contactPersonName },
         { label: "Contact number", value: viewRow.contactPersonNumber },
-        {
-          label: "Players",
-          value: Array.isArray(viewRow.players)
-            ? viewRow.players.join(", ")
-            : "—",
-          fullWidth: true,
-        },
       ]
     : [];
+
+  const viewPlayersContent = (
+    <div>
+      <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-muted">
+        Players ({viewPlayers.length})
+      </p>
+      {viewPlayers.length ? (
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          {viewPlayers.map((player) => (
+            <PlayerSelectCard
+              key={player.id}
+              player={player}
+              role={getViewPlayerRole(player.id)}
+            />
+          ))}
+        </div>
+      ) : (
+        <p className="mt-2 text-sm text-ink-muted">No players added.</p>
+      )}
+    </div>
+  );
 
   const viewPhotoContent = viewRow?.photo?.url ? (
     <button
@@ -508,256 +273,22 @@ const Teams = () => {
         }}
       />
 
-      {error && !open ? (
-        <p className="mb-3 text-sm text-red-600">{error}</p>
-      ) : null}
+      {error ? <p className="mb-3 text-sm text-red-600">{error}</p> : null}
 
       <DataTable
         columns={columns}
         rows={rows}
         emptyText={loading ? "Loading teams..." : "No teams found."}
-      />
-
-      <FormModal
-        open={open}
-        onClose={() => {
-          closeForm();
-        }}
-        title="Edit team"
-        maxWidth="720px"
-      >
-        <form onSubmit={formik.handleSubmit} className="flex flex-col gap-3">
-          {error ? <p className="text-sm text-red-600">{error}</p> : null}
-
-          <div className="flex flex-col items-center gap-2">
-            <p className="w-full text-[13px] font-medium text-ink-muted">
-              Team image
-            </p>
-            <div
-              role="button"
-              tabIndex={0}
-              onClick={() => {
-                if (uploadingPhoto || formik.isSubmitting || cropState) return;
-                photoInputRef.current?.click();
-              }}
-              onKeyDown={(event) => {
-                if (event.key === "Enter" || event.key === " ") {
-                  event.preventDefault();
-                  if (uploadingPhoto || formik.isSubmitting || cropState) return;
-                  photoInputRef.current?.click();
-                }
-              }}
-              onDragEnter={(event) => {
-                event.preventDefault();
-                event.stopPropagation();
-                if (uploadingPhoto || formik.isSubmitting || cropState) return;
-                setDragActive(true);
-              }}
-              onDragOver={(event) => {
-                event.preventDefault();
-                event.stopPropagation();
-                if (uploadingPhoto || formik.isSubmitting || cropState) return;
-                setDragActive(true);
-              }}
-              onDragLeave={(event) => {
-                event.preventDefault();
-                event.stopPropagation();
-                setDragActive(false);
-              }}
-              onDrop={handlePhotoDrop}
-              className={`relative flex h-[200px] w-[200px] cursor-pointer flex-col items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed transition ${
-                dragActive
-                  ? "border-primary bg-primary-soft"
-                  : "border-line bg-surface-muted hover:border-primary hover:bg-primary-soft/60"
-              } ${
-                uploadingPhoto || formik.isSubmitting || cropState
-                  ? "pointer-events-none opacity-60"
-                  : ""
-              }`}
-              aria-label="Upload team image"
-            >
-              {photoPreview ? (
-                <img
-                  src={photoPreview}
-                  alt="Team preview"
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                <div className="flex flex-col items-center gap-2 px-4 text-center">
-                  <CloudUploadOutlinedIcon className="text-primary" />
-                  <p className="text-sm font-semibold text-primary">
-                    Drag & drop
-                  </p>
-                  <p className="text-xs text-ink-muted">
-                    or click to browse
-                    <br />
-                    200 × 200
-                  </p>
-                </div>
-              )}
-              {uploadingPhoto ? (
-                <div className="absolute inset-0 flex items-center justify-center bg-white/70 text-sm font-semibold text-primary">
-                  Uploading...
-                </div>
-              ) : null}
-            </div>
-            <input
-              ref={photoInputRef}
-              type="file"
-              accept="image/*"
-              className="hidden"
-              onChange={handlePhotoSelect}
-            />
-            <p className="text-xs text-ink-muted">
-              {photo.awsId
-                ? photoFileName || photo.name
-                : "Square image recommended"}
-            </p>
-          </div>
-
-          <div className="grid gap-3 sm:grid-cols-2">
-            <CustomInput
-              label="Team name"
-              name="teamName"
-              value={formik.values.teamName}
-              onChange={formik.handleChange}
-              onBlur={formik.handleBlur}
-              error={formik.touched.teamName && formik.errors.teamName}
-              helperText={formik.touched.teamName && formik.errors.teamName}
-              required
-            />
-            <CustomInput
-              label="Sponsor"
-              name="sponsor"
-              value={formik.values.sponsor}
-              onChange={formik.handleChange}
-              onBlur={formik.handleBlur}
-              error={formik.touched.sponsor && formik.errors.sponsor}
-              helperText={formik.touched.sponsor && formik.errors.sponsor}
-              required
-            />
-            <CustomInput
-              label="Region"
-              name="region"
-              value={formik.values.region}
-              onChange={formik.handleChange}
-              onBlur={formik.handleBlur}
-              error={formik.touched.region && formik.errors.region}
-              helperText={formik.touched.region && formik.errors.region}
-              required
-            />
-            <CustomInput
-              label="Council"
-              name="council"
-              value={formik.values.council}
-              onChange={formik.handleChange}
-              onBlur={formik.handleBlur}
-              error={formik.touched.council && formik.errors.council}
-              helperText={formik.touched.council && formik.errors.council}
-              required
-            />
-            <CustomInput
-              label="Captain"
-              name="captain"
-              value={formik.values.captain}
-              onChange={formik.handleChange}
-              onBlur={formik.handleBlur}
-              error={formik.touched.captain && formik.errors.captain}
-              helperText={formik.touched.captain && formik.errors.captain}
-              required
-            />
-            <CustomInput
-              label="Vice captain"
-              name="viceCaptain"
-              value={formik.values.viceCaptain}
-              onChange={formik.handleChange}
-              onBlur={formik.handleBlur}
-              error={formik.touched.viceCaptain && formik.errors.viceCaptain}
-              helperText={
-                formik.touched.viceCaptain && formik.errors.viceCaptain
-              }
-              required
-            />
-            <CustomInput
-              label="Contact person name"
-              name="contactPersonName"
-              value={formik.values.contactPersonName}
-              onChange={formik.handleChange}
-              onBlur={formik.handleBlur}
-              error={
-                formik.touched.contactPersonName &&
-                formik.errors.contactPersonName
-              }
-              helperText={
-                formik.touched.contactPersonName &&
-                formik.errors.contactPersonName
-              }
-              required
-            />
-            <CustomInput
-              label="Contact person number"
-              name="contactPersonNumber"
-              value={formik.values.contactPersonNumber}
-              onChange={formik.handleChange}
-              onBlur={formik.handleBlur}
-              error={
-                formik.touched.contactPersonNumber &&
-                formik.errors.contactPersonNumber
-              }
-              helperText={
-                formik.touched.contactPersonNumber &&
-                formik.errors.contactPersonNumber
-              }
-              required
-            />
-          </div>
-          <CustomInput
-            label="Players"
-            name="playersText"
-            placeholder="Comma separated names"
-            multiline
-            rows={3}
-            value={formik.values.playersText}
-            onChange={formik.handleChange}
-            onBlur={formik.handleBlur}
-            error={formik.touched.playersText && formik.errors.playersText}
-            helperText={
-              (formik.touched.playersText && formik.errors.playersText) ||
-              "Example: Aarav Patel, Rohan Mehta"
-            }
-            required
+        renderMobileCard={(row) => (
+          <TeamMobileCard
+            team={row}
+            isAdmin={isAdmin}
+            onView={() => setViewRow(row)}
+            onEdit={() => navigate(`/teams/${row.id}/edit`)}
+            onDelete={() => setDeleteTarget(row)}
+            onPreviewPhoto={setPreviewImage}
           />
-
-          <div className="mt-1 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-            <Button
-              variant="secondary"
-              onClick={() => closeForm()}
-              disabled={formik.isSubmitting || uploadingPhoto}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              disabled={
-                !formik.isValid || uploadingPhoto || Boolean(cropState)
-              }
-              loading={formik.isSubmitting}
-            >
-              Update team
-            </Button>
-          </div>
-        </form>
-      </FormModal>
-
-      <ImageCropModal
-        open={Boolean(cropState)}
-        imageSrc={cropState?.src || ""}
-        title="Crop team image"
-        aspect={1}
-        cropShape="rect"
-        confirmLabel="Upload"
-        onCancel={closeCropModal}
-        onConfirm={handleCropConfirm}
+        )}
       />
 
       <DetailModal
@@ -772,7 +303,9 @@ const Teams = () => {
         }
         items={viewItems}
         topContent={viewRow ? viewPhotoContent : null}
-        maxWidth="640px"
+        bottomContent={viewRow ? viewPlayersContent : null}
+        maxWidth="720px"
+        fullScreenOnMobile
       />
 
       <ConfirmModal
@@ -785,7 +318,7 @@ const Teams = () => {
 
       {previewImage ? (
         <div
-          className="fixed inset-0 z-[1400] flex items-center justify-center bg-black/80 p-4"
+          className="fixed inset-0 z-[1500] flex items-center justify-center bg-black/80 p-4"
           role="dialog"
           aria-modal="true"
           aria-label="Photo preview"
@@ -801,9 +334,9 @@ const Teams = () => {
           </button>
           <img
             src={previewImage.url}
-            alt={previewImage.alt}
+            alt={previewImage.alt || "Team photo"}
             className="max-h-[90vh] max-w-[92vw] rounded-lg object-contain shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
+            onClick={(event) => event.stopPropagation()}
           />
         </div>
       ) : null}

@@ -87,6 +87,14 @@ function App() {
             </PrivateRoute>
           }
         />
+        <Route
+          path="/teams/:id/edit"
+          element={
+            <PrivateRoute roles={["admin"]}>
+              <AddTeam />
+            </PrivateRoute>
+          }
+        />
         <Route path="*" element={<RootRedirect />} />
       </Routes>
     </ThemeProvider>

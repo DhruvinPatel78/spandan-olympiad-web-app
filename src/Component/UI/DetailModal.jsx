@@ -20,10 +20,11 @@ export default function DetailModal({
   open,
   onClose,
   title,
-  subtitle = '',
+  subtitle = "",
   badge,
   items = [],
   maxWidth = "560px",
+  fullScreenOnMobile = false,
   topContent = null,
   bottomContent = null,
   children,
@@ -33,7 +34,12 @@ export default function DetailModal({
       open={Boolean(open)}
       onClose={onClose}
       maxWidth={maxWidth}
-      className="max-h-[min(90dvh,90vh)] overflow-auto p-4 pt-6 sm:p-6 sm:pt-7"
+      fullScreenOnMobile={fullScreenOnMobile}
+      className={`${
+        fullScreenOnMobile
+          ? "min-h-0 flex-1 overflow-y-auto overscroll-contain"
+          : "max-h-[min(90dvh,90vh)] overflow-auto"
+      } p-4 pt-6 sm:p-6 sm:pt-7`}
     >
       <button
         type="button"
@@ -80,4 +86,3 @@ export default function DetailModal({
     </AppModal>
   );
 }
-
