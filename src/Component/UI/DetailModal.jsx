@@ -20,10 +20,12 @@ export default function DetailModal({
   open,
   onClose,
   title,
-  subtitle,
+  subtitle = '',
   badge,
   items = [],
   maxWidth = "560px",
+  topContent = null,
+  bottomContent = null,
   children,
 }) {
   return (
@@ -41,6 +43,8 @@ export default function DetailModal({
       >
         <CloseIcon fontSize="small" />
       </button>
+
+      {topContent ? <div className="mb-4 pr-8">{topContent}</div> : null}
 
       <div className="min-w-0 pr-8">
         <h2 className="break-words text-lg font-semibold leading-snug text-primary">
@@ -69,6 +73,10 @@ export default function DetailModal({
         ))}
         {children}
       </div>
+
+      {bottomContent ? (
+        <div className="mt-5 border-t border-line pt-5">{bottomContent}</div>
+      ) : null}
     </AppModal>
   );
 }
