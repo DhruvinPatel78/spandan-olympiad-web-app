@@ -10,6 +10,7 @@ import HistoryOutlinedIcon from "@mui/icons-material/HistoryOutlined";
 import { PageShell } from "../../Component/layout";
 import { PageHeader, StatCard } from "../../Component/UI";
 import { listEvents } from "../../util/eventApi";
+import { getActivityLogs } from "../../util/logsApi";
 import { listPlayers } from "../../util/playerApi";
 import { listTeams } from "../../util/teamApi";
 import { listUsers } from "../../util/userApi";
@@ -20,18 +21,19 @@ const formatCount = (value, loading) => {
   return String(value);
 };
 
-
 const Dashboard = () => {
   const navigate = useNavigate();
   const { user } = useSelector((state) => state.auth);
   const role = String(user?.role || "").toLowerCase();
   const canManageUsers = role === "admin" || role === "manager";
+  const isAdmin = role === "admin";
 
   const [counts, setCounts] = useState({
     players: null,
     teams: null,
     events: null,
     users: null,
+    logs: null,
   });
   const [loading, setLoading] = useState(true);
 
@@ -46,8 +48,9 @@ const Dashboard = () => {
           listTeams({ limit: 1 }),
           canManageUsers ? listEvents({ limit: 1 }) : Promise.resolve(null),
           canManageUsers ? listUsers({ limit: 1 }) : Promise.resolve(null),
+          isAdmin ? getActivityLogs({ limit: 1 }) : Promise.resolve(null),
         ];
-        const [playersRes, teamsRes, eventsRes, usersRes] =
+        const [playersRes, teamsRes, eventsRes, usersRes, logsRes] =
           await Promise.all(requests);
         if (cancelled) return;
         setCounts({
@@ -55,6 +58,7 @@ const Dashboard = () => {
           teams: Number(teamsRes?.total) || 0,
           events: canManageUsers ? Number(eventsRes?.total) || 0 : null,
           users: canManageUsers ? Number(usersRes?.total) || 0 : null,
+          logs: isAdmin ? Number(logsRes?.total) || 0 : null,
         });
       } catch {
         if (!cancelled) {
@@ -63,6 +67,7 @@ const Dashboard = () => {
             teams: null,
             events: null,
             users: null,
+            logs: null,
           });
         }
       } finally {
@@ -74,10 +79,10 @@ const Dashboard = () => {
     return () => {
       cancelled = true;
     };
-  }, [canManageUsers]);
+  }, [canManageUsers, isAdmin]);
 
-  const summary = useMemo(
-    () => [
+  const summary = useMemo(() => {
+    const cards = [
       {
         title: "Players",
         value: formatCount(counts.players, loading),
@@ -92,9 +97,7 @@ const Dashboard = () => {
       },
       {
         title: "Events",
-        value: canManageUsers
-          ? formatCount(counts.events, loading)
-          : "—",
+        value: canManageUsers ? formatCount(counts.events, loading) : "—",
         icon: EventOutlinedIcon,
         onClick: canManageUsers ? () => navigate("/events") : undefined,
       },
@@ -105,20 +108,23 @@ const Dashboard = () => {
       },
       {
         title: "Users",
-        value: canManageUsers
-          ? formatCount(counts.users, loading)
-          : "—",
+        value: canManageUsers ? formatCount(counts.users, loading) : "—",
         icon: PeopleAltOutlinedIcon,
         onClick: canManageUsers ? () => navigate("/users") : undefined,
       },
-      {
+    ];
+
+    if (isAdmin) {
+      cards.push({
         title: "Logs",
-        value: "—",
+        value: formatCount(counts.logs, loading),
         icon: HistoryOutlinedIcon,
-      },
-    ],
-    [canManageUsers, counts, loading, navigate],
-  );
+        onClick: () => navigate("/logs"),
+      });
+    }
+
+    return cards;
+  }, [canManageUsers, counts, isAdmin, loading, navigate]);
 
   return (
     <PageShell>
