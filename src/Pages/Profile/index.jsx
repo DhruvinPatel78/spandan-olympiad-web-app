@@ -64,10 +64,14 @@ const Profile = () => {
             value={user?.name}
             icon={PersonOutlinedIcon}
           />
-          <Field label="Email" value={user?.email} icon={EmailOutlinedIcon} />
+          <Field
+            label="Username"
+            value={user?.userName}
+            icon={BadgeOutlinedIcon}
+          />
           <Field
             label="Mobile number"
-            value={user?.mobile || user?.phone}
+            value={user?.mobile}
             icon={PhoneOutlinedIcon}
           />
           <Field
@@ -75,6 +79,9 @@ const Profile = () => {
             value={user?.userType || user?.role}
             icon={BadgeOutlinedIcon}
           />
+          {user?.email ? (
+            <Field label="Email" value={user.email} icon={EmailOutlinedIcon} />
+          ) : null}
         </div>
 
         <div className="flex flex-wrap gap-2 border-t border-line px-5 py-4 sm:px-8">

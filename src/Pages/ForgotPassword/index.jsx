@@ -15,7 +15,7 @@ const STEPS = {
 const stepMeta = {
   [STEPS.IDENTIFIER]: {
     title: "Forgot password",
-    subtitle: "Enter your user ID or mobile number to receive an OTP.",
+    subtitle: "Enter your username or mobile number to receive an OTP.",
   },
   [STEPS.OTP]: {
     title: "Verify OTP",
@@ -42,17 +42,18 @@ const ForgotPassword = () => {
 
   const identifierForm = useFormik({
     initialValues: { identifier: "" },
+    validateOnMount: true,
     validationSchema: Yup.object({
       identifier: Yup.string()
         .required("Required")
         .test(
-          "user-id-or-mobile",
-          "Enter a valid user ID or mobile number.",
+          "username-or-mobile",
+          "Enter a valid username or mobile number.",
           (value) => {
             if (!value) return false;
             const phoneRegex = /^(\+\d{1,3}[- ]?)?\d{10}$/;
-            const userIdRegex = /^[a-zA-Z0-9._@-]{3,}$/;
-            return phoneRegex.test(value) || userIdRegex.test(value);
+            const userNameRegex = /^[a-zA-Z0-9._@-]{3,}$/;
+            return phoneRegex.test(value) || userNameRegex.test(value);
           },
         ),
     }),
@@ -74,6 +75,7 @@ const ForgotPassword = () => {
 
   const passwordForm = useFormik({
     initialValues: { password: "", confirmPassword: "" },
+    validateOnMount: true,
     validationSchema: Yup.object({
       password: Yup.string().min(6, "Min 6 characters").required("Required"),
       confirmPassword: Yup.string()
@@ -135,9 +137,9 @@ const ForgotPassword = () => {
           className="flex flex-col gap-1"
         >
           <CustomInput
-            label="User ID / Mobile Number"
+            label="Username / Mobile Number"
             name="identifier"
-            placeholder="Enter user ID or mobile number"
+            placeholder="Enter username or mobile number"
             value={identifierForm.values.identifier}
             onChange={identifierForm.handleChange}
             onBlur={identifierForm.handleBlur}
@@ -153,6 +155,7 @@ const ForgotPassword = () => {
           <Button
             type="submit"
             fullWidth
+            disabled={!identifierForm.isValid}
             loading={busy || identifierForm.isSubmitting}
             className="mt-1"
           >
@@ -195,7 +198,7 @@ const ForgotPassword = () => {
             className="text-sm font-medium text-primary hover:underline"
             onClick={() => setStep(STEPS.IDENTIFIER)}
           >
-            Change user ID / mobile
+            Change username / mobile
           </button>
         </div>
       ) : null}
@@ -240,6 +243,7 @@ const ForgotPassword = () => {
           <Button
             type="submit"
             fullWidth
+            disabled={!passwordForm.isValid}
             loading={busy || passwordForm.isSubmitting}
             className="mt-1"
           >

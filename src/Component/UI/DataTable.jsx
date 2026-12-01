@@ -18,7 +18,9 @@ const DataTable = ({
       <TableHead>
         <TableRow>
           {columns.map((col) => (
-            <TableCell key={col.key || col.label}>{col.label}</TableCell>
+            <TableCell key={col.key || col.label} align={col.align}>
+              {col.label}
+            </TableCell>
           ))}
         </TableRow>
       </TableHead>
@@ -33,7 +35,7 @@ const DataTable = ({
           rows.map((row) => (
             <TableRow key={getRowId(row)} hover>
               {columns.map((col) => (
-                <TableCell key={col.key || col.label}>
+                <TableCell key={col.key || col.label} align={col.align}>
                   {typeof col.render === "function"
                     ? col.render(row)
                     : row[col.key] ?? "—"}

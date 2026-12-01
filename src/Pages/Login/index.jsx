@@ -15,23 +15,20 @@ const Login = () => {
   const [error, setError] = useState("");
 
   const formik = useFormik({
-    initialValues: { email: "", password: "" },
+    initialValues: { identifier: "", password: "" },
+    validateOnMount: true,
     validationSchema: Yup.object({
-      email: Yup.string()
+      identifier: Yup.string()
         .required("Required")
         .test(
-          "user-id-or-mobile",
-          "Enter a valid user ID, email, or mobile number.",
+          "username-or-mobile",
+          "Enter a valid username or mobile number.",
           (value) => {
-            if (!value) return false;
-            const emailRegex = /^[\w-.]+@([\w-]+\.)+[\w-]{2,4}$/;
+            const trimmed = String(value || "").trim();
+            if (!trimmed) return false;
             const phoneRegex = /^(\+\d{1,3}[- ]?)?\d{10}$/;
-            const userIdRegex = /^[a-zA-Z0-9._@-]{3,}$/;
-            return (
-              emailRegex.test(value) ||
-              phoneRegex.test(value) ||
-              userIdRegex.test(value)
-            );
+            const userNameRegex = /^[a-zA-Z0-9._@-]{3,}$/;
+            return phoneRegex.test(trimmed) || userNameRegex.test(trimmed);
           },
         ),
       password: Yup.string().required("Required"),
@@ -39,7 +36,10 @@ const Login = () => {
     onSubmit: async (values, { setSubmitting }) => {
       setError("");
       try {
-        const result = await signIn(values);
+        const result = await signIn({
+          identifier: String(values.identifier || "").trim(),
+          password: values.password,
+        });
         localStorage.setItem("token", result.token);
         const user = result.user || (await getCurrentUser());
         dispatch(login({ user, token: result.token }));
@@ -59,7 +59,7 @@ const Login = () => {
   return (
     <AuthShell
       title="Sign in"
-      subtitle="Use your user ID or mobile number to continue."
+      subtitle="Use your username or mobile number to continue."
     >
       {error ? (
         <Alert severity="error" className="mb-4">
@@ -69,20 +69,22 @@ const Login = () => {
 
       <form onSubmit={formik.handleSubmit} className="flex flex-col gap-1">
         <CustomInput
-          label="User ID / Mobile Number"
-          name="email"
+          label="Username / Mobile Number"
+          name="identifier"
           type="text"
-          placeholder="Enter user ID or mobile number"
-          value={formik.values.email}
+          autoComplete="username"
+          placeholder="Enter username or mobile number"
+          value={formik.values.identifier}
           onChange={formik.handleChange}
           onBlur={formik.handleBlur}
-          error={formik.touched.email && formik.errors.email}
-          helperText={formik.touched.email && formik.errors.email}
+          error={formik.touched.identifier && formik.errors.identifier}
+          helperText={formik.touched.identifier && formik.errors.identifier}
         />
         <CustomInput
           label="Password"
           name="password"
           type="password"
+          autoComplete="current-password"
           placeholder="Enter your password"
           value={formik.values.password}
           onChange={formik.handleChange}
@@ -100,7 +102,12 @@ const Login = () => {
           </Link>
         </div>
 
-        <Button type="submit" fullWidth loading={formik.isSubmitting}>
+        <Button
+          type="submit"
+          fullWidth
+          disabled={!formik.isValid}
+          loading={formik.isSubmitting}
+        >
           Sign in
         </Button>
       </form>

@@ -19,3 +19,10 @@ export const deleteUsers = async (ids) => {
   const response = await axios.delete("/user/delete", { data: { ids } });
   return response.data;
 };
+
+export const checkUsername = async (userName, excludeId) => {
+  const response = await axios.get("/user/check-username", {
+    params: { userName, excludeId: excludeId || undefined },
+  });
+  return response.data;
+};

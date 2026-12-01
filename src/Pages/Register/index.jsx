@@ -34,6 +34,7 @@ const Register = () => {
 
   const formik = useFormik({
     enableReinitialize: true,
+    validateOnMount: true,
     initialValues: {
       studentName: user?.name || "",
       email: user?.email || "",
@@ -250,7 +251,7 @@ const Register = () => {
             <Button
               type="submit"
               variant="contained"
-              disabled={formik.isSubmitting || !loggedIn}
+              disabled={!formik.isValid || formik.isSubmitting || !loggedIn}
             >
               {formik.isSubmitting ? "Submitting…" : "Submit registration"}
             </Button>
