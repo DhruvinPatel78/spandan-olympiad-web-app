@@ -680,6 +680,7 @@ const Players = () => {
                 }}
                 title={editingRow ? "Edit player" : "Add player"}
                 maxWidth="720px"
+                fullScreenOnMobile
             >
                 <form onSubmit={formik.handleSubmit} className="flex flex-col gap-3">
                     {error ? <p className="text-sm text-red-600">{error}</p> : null}
@@ -926,6 +927,7 @@ const Players = () => {
                 topContent={viewRow ? viewPhotoContent : null}
                 bottomContent={viewRow ? viewAadhaarContent : null}
                 maxWidth="640px"
+                fullScreenOnMobile
             />
 
             <ConfirmModal
