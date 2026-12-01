@@ -15,11 +15,12 @@ const Signup = () => {
   const [error, setError] = useState("");
 
   const formik = useFormik({
-    initialValues: { name: "", email: "", phone: "", password: "" },
+    initialValues: { name: "", email: "", mobile: "", password: "" },
+    validateOnMount: true,
     validationSchema: Yup.object({
       name: Yup.string().required("Required"),
       email: Yup.string().email("Invalid email").required("Required"),
-      phone: Yup.string(),
+      mobile: Yup.string(),
       password: Yup.string().min(6, "Min 6 characters").required("Required"),
     }),
     onSubmit: async (values, { setSubmitting }) => {
@@ -68,8 +69,8 @@ const Signup = () => {
         />
         <CustomInput
           label="Mobile number"
-          name="phone"
-          value={formik.values.phone}
+          name="mobile"
+          value={formik.values.mobile}
           onChange={formik.handleChange}
           onBlur={formik.handleBlur}
         />
@@ -87,7 +88,7 @@ const Signup = () => {
           type="submit"
           variant="contained"
           fullWidth
-          disabled={formik.isSubmitting}
+          disabled={!formik.isValid || formik.isSubmitting}
           sx={{ mt: 1 }}
         >
           {formik.isSubmitting ? "Creating…" : "Create account"}

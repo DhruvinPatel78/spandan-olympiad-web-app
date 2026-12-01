@@ -1,19 +1,29 @@
 import { useCallback, useEffect, useState } from "react";
+import { useSelector } from "react-redux";
 import { useFormik } from "formik";
 import * as Yup from "yup";
 import AddIcon from "@mui/icons-material/Add";
 import { PageShell } from "../../Component/layout";
 import {
   Button,
+  ConfirmModal,
   CustomInput,
   CustomSelect,
   DataTable,
+  DetailModal,
   FormModal,
+  getDeleteDescription,
   PageHeader,
   SearchToolbar,
+  TableActions,
 } from "../../Component/UI";
 import { uploadImage } from "../../util/imageApi";
-import { addPlayer, listPlayers } from "../../util/playerApi";
+import {
+  addPlayer,
+  deletePlayers,
+  listPlayers,
+  updatePlayer,
+} from "../../util/playerApi";
 
 const emptyForm = {
   firstName: "",
@@ -31,10 +41,15 @@ const emptyForm = {
 };
 
 const Players = () => {
+  const { user: currentUser } = useSelector((state) => state.auth);
+  const isAdmin = String(currentUser?.role || "").toLowerCase() === "admin";
   const [rows, setRows] = useState([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState(false);
+  const [editingRow, setEditingRow] = useState(null);
+  const [viewRow, setViewRow] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
   const [q, setQ] = useState("");
   const [error, setError] = useState("");
 
@@ -61,8 +76,45 @@ const Players = () => {
     loadPlayers();
   }, [loadPlayers]);
 
+  const closeForm = () => {
+    setOpen(false);
+    setEditingRow(null);
+    setError("");
+  };
+
+  const openCreate = () => {
+    setEditingRow(null);
+    formik.resetForm({ values: emptyForm });
+    setError("");
+    setOpen(true);
+  };
+
+  const openEdit = (row) => {
+    if (!isAdmin) return;
+    setEditingRow(row);
+    formik.resetForm({
+      values: {
+        firstName: row.firstName || "",
+        lastName: row.lastName || "",
+        mobile: row.mobile || "",
+        dateOfBirth: row.dateOfBirth || "",
+        familyId: row.familyId || "",
+        yskNo: row.yskNo || "",
+        tShirtSize: row.tShirtSize || "M",
+        photoFile: null,
+        aadharFile: null,
+        gender: row.gender || "",
+        region: row.region || "",
+        council: row.council || "",
+      },
+    });
+    setError("");
+    setOpen(true);
+  };
+
   const formik = useFormik({
     initialValues: emptyForm,
+    validateOnMount: true,
     validationSchema: Yup.object({
       firstName: Yup.string().required("Required"),
       lastName: Yup.string().required("Required"),
@@ -78,10 +130,19 @@ const Players = () => {
       council: Yup.string().required("Required"),
     }),
     onSubmit: async (values, { resetForm, setSubmitting }) => {
+      if (editingRow && !isAdmin) {
+        setError("Admin access required.");
+        setSubmitting(false);
+        return;
+      }
       setError("");
       try {
-        let photo = { url: "", name: "", awsId: "" };
-        let aadharCard = { url: "", name: "", awsId: "" };
+        let photo = editingRow?.photo || { url: "", name: "", awsId: "" };
+        let aadharCard = editingRow?.aadharCard || {
+          url: "",
+          name: "",
+          awsId: "",
+        };
 
         if (values.photoFile) {
           const uploaded = await uploadImage(values.photoFile, {
@@ -99,7 +160,7 @@ const Players = () => {
           aadharCard = uploaded.data;
         }
 
-        await addPlayer({
+        const payload = {
           firstName: values.firstName.trim(),
           lastName: values.lastName.trim(),
           mobile: values.mobile.trim(),
@@ -112,10 +173,16 @@ const Players = () => {
           council: values.council.trim(),
           photo,
           aadharCard,
-        });
+        };
+
+        if (editingRow) {
+          await updatePlayer(editingRow.id, payload);
+        } else {
+          await addPlayer(payload);
+        }
 
         resetForm({ values: emptyForm });
-        setOpen(false);
+        closeForm();
         await loadPlayers(q);
       } catch (err) {
         setError(err.response?.data?.message || "Could not save player.");
@@ -124,6 +191,19 @@ const Players = () => {
       }
     },
   });
+
+  const handleDelete = async () => {
+    if (!isAdmin || !deleteTarget?.id) return;
+    setError("");
+    try {
+      await deletePlayers([deleteTarget.id]);
+      setDeleteTarget(null);
+      await loadPlayers(q);
+    } catch (err) {
+      setError(err.response?.data?.message || "Could not delete player.");
+      setDeleteTarget(null);
+    }
+  };
 
   const columns = [
     {
@@ -147,7 +227,72 @@ const Players = () => {
     },
     { key: "region", label: "Region" },
     { key: "council", label: "Council" },
+    {
+      key: "action",
+      label: "Action",
+      align: "right",
+      render: (row) => (
+        <TableActions
+          onView={() => setViewRow(row)}
+          onEdit={isAdmin ? () => openEdit(row) : undefined}
+          onDelete={isAdmin ? () => setDeleteTarget(row) : undefined}
+        />
+      ),
+    },
   ];
+
+  const deleteName =
+    deleteTarget &&
+    `${deleteTarget.firstName || ""} ${deleteTarget.lastName || ""}`.trim();
+
+  const viewName = viewRow
+    ? `${viewRow.firstName || ""} ${viewRow.lastName || ""}`.trim()
+    : "";
+
+  const viewItems = viewRow
+    ? [
+        { label: "First name", value: viewRow.firstName },
+        { label: "Last name", value: viewRow.lastName },
+        { label: "Mobile", value: viewRow.mobile },
+        { label: "Date of birth", value: viewRow.dateOfBirth },
+        { label: "Family ID", value: viewRow.familyId },
+        { label: "YSK No", value: viewRow.yskNo },
+        { label: "T-shirt size", value: viewRow.tShirtSize },
+        { label: "Gender", value: viewRow.gender },
+        { label: "Region", value: viewRow.region },
+        { label: "Council", value: viewRow.council },
+        {
+          label: "Photo",
+          value: viewRow.photo?.url ? (
+            <a
+              href={viewRow.photo.url}
+              target="_blank"
+              rel="noreferrer"
+              className="text-primary underline"
+            >
+              {viewRow.photo.name || "Open photo"}
+            </a>
+          ) : (
+            "—"
+          ),
+        },
+        {
+          label: "Aadhar card",
+          value: viewRow.aadharCard?.url ? (
+            <a
+              href={viewRow.aadharCard.url}
+              target="_blank"
+              rel="noreferrer"
+              className="text-primary underline"
+            >
+              {viewRow.aadharCard.name || "Open aadhar"}
+            </a>
+          ) : (
+            "—"
+          ),
+        },
+      ]
+    : [];
 
   return (
     <PageShell>
@@ -155,14 +300,7 @@ const Players = () => {
         title="Players"
         description={`${total} total players`}
         actions={
-          <Button
-            icon={<AddIcon fontSize="small" />}
-            onClick={() => {
-              formik.resetForm({ values: emptyForm });
-              setError("");
-              setOpen(true);
-            }}
-          >
+          <Button icon={<AddIcon fontSize="small" />} onClick={openCreate}>
             Add player
           </Button>
         }
@@ -190,8 +328,8 @@ const Players = () => {
 
       <FormModal
         open={open}
-        onClose={() => setOpen(false)}
-        title="Add player"
+        onClose={closeForm}
+        title={editingRow ? "Edit player" : "Add player"}
         maxWidth="720px"
       >
         <form onSubmit={formik.handleSubmit} className="flex flex-col gap-3">
@@ -317,6 +455,11 @@ const Players = () => {
               onChange={(e) =>
                 formik.setFieldValue("photoFile", e.target.files?.[0] || null)
               }
+              helperText={
+                editingRow?.photo?.name
+                  ? `Current: ${editingRow.photo.name}`
+                  : ""
+              }
             />
             <CustomInput
               label="Aadhar card"
@@ -326,19 +469,46 @@ const Players = () => {
               onChange={(e) =>
                 formik.setFieldValue("aadharFile", e.target.files?.[0] || null)
               }
+              helperText={
+                editingRow?.aadharCard?.name
+                  ? `Current: ${editingRow.aadharCard.name}`
+                  : ""
+              }
             />
           </div>
 
           <div className="mt-1 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-            <Button variant="secondary" onClick={() => setOpen(false)}>
+            <Button variant="secondary" onClick={closeForm}>
               Cancel
             </Button>
-            <Button type="submit" loading={formik.isSubmitting}>
-              Save player
+            <Button
+              type="submit"
+              disabled={!formik.isValid}
+              loading={formik.isSubmitting}
+            >
+              {editingRow ? "Update player" : "Save player"}
             </Button>
           </div>
         </form>
       </FormModal>
+
+      <DetailModal
+        open={Boolean(viewRow)}
+        onClose={() => setViewRow(null)}
+        title={viewName || "Player details"}
+        subtitle={viewRow?.yskNo}
+        badge={viewRow?.gender}
+        items={viewItems}
+        maxWidth="640px"
+      />
+
+      <ConfirmModal
+        open={Boolean(deleteTarget)}
+        title="Delete player?"
+        description={getDeleteDescription(deleteName)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={handleDelete}
+      />
     </PageShell>
   );
 };

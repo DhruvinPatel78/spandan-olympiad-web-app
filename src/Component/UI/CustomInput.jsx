@@ -39,6 +39,8 @@ const CustomInput = ({
   rows = 3,
   disabled = false,
   required = false,
+  success = false,
+  autoComplete,
 }) => {
   const [showPassword, setShowPassword] = useState(false);
   const isPassword = type === "password";
@@ -98,9 +100,14 @@ const CustomInput = ({
       rows={multiline ? rows : undefined}
       disabled={disabled}
       required={required}
+      autoComplete={autoComplete}
       InputLabelProps={isDate ? { shrink: true } : undefined}
       slotProps={{
         inputLabel: isDate ? { shrink: true } : undefined,
+        formHelperText:
+          success && !error
+            ? { sx: { color: "var(--color-success)", fontWeight: 600 } }
+            : undefined,
         input: isPassword
           ? {
               endAdornment: (

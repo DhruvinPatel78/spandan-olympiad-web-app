@@ -18,12 +18,11 @@ instance.interceptors.request.use(
 instance.interceptors.response.use(
   (res) => res,
   (err) => {
-    if (
-      err.response?.status === 401 &&
-      !["/login", "/forgot-password", "/register"].includes(
-        window.location.pathname,
-      )
-    ) {
+    const authPaths = ["/login", "/signup", "/forgot-password", "/register"];
+    const isAuthRoute = authPaths.some((path) =>
+      window.location.pathname.startsWith(path),
+    );
+    if (err.response?.status === 401 && !isAuthRoute) {
       localStorage.removeItem("user");
       localStorage.removeItem("token");
       window.location.href = "/login";

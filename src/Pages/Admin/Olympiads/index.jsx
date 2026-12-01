@@ -60,6 +60,7 @@ const AdminOlympiads = () => {
 
   const formik = useFormik({
     enableReinitialize: true,
+    validateOnMount: true,
     initialValues: emptyForm,
     validationSchema: Yup.object({
       title: Yup.string().required("Required"),
@@ -261,7 +262,11 @@ const AdminOlympiads = () => {
           </DialogContent>
           <DialogActions>
             <Button onClick={() => setOpen(false)}>Cancel</Button>
-            <Button type="submit" variant="contained" disabled={formik.isSubmitting}>
+            <Button
+              type="submit"
+              variant="contained"
+              disabled={!formik.isValid || formik.isSubmitting}
+            >
               Save
             </Button>
           </DialogActions>

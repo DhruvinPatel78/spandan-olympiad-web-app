@@ -1,17 +1,27 @@
 import { useCallback, useEffect, useState } from "react";
+import { useSelector } from "react-redux";
 import { useFormik } from "formik";
 import * as Yup from "yup";
 import AddIcon from "@mui/icons-material/Add";
 import { PageShell } from "../../Component/layout";
 import {
   Button,
+  ConfirmModal,
   CustomInput,
   DataTable,
+  DetailModal,
   FormModal,
+  getDeleteDescription,
   PageHeader,
   SearchToolbar,
+  TableActions,
 } from "../../Component/UI";
-import { addTeam, listTeams } from "../../util/teamApi";
+import {
+  addTeam,
+  deleteTeams,
+  listTeams,
+  updateTeam,
+} from "../../util/teamApi";
 
 const emptyForm = {
   teamName: "",
@@ -26,10 +36,15 @@ const emptyForm = {
 };
 
 const Teams = () => {
+  const { user: currentUser } = useSelector((state) => state.auth);
+  const isAdmin = String(currentUser?.role || "").toLowerCase() === "admin";
   const [rows, setRows] = useState([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState(false);
+  const [editingRow, setEditingRow] = useState(null);
+  const [viewRow, setViewRow] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
   const [q, setQ] = useState("");
   const [error, setError] = useState("");
 
@@ -56,8 +71,42 @@ const Teams = () => {
     loadTeams();
   }, [loadTeams]);
 
+  const closeForm = () => {
+    setOpen(false);
+    setEditingRow(null);
+    setError("");
+  };
+
+  const openCreate = () => {
+    setEditingRow(null);
+    formik.resetForm({ values: emptyForm });
+    setError("");
+    setOpen(true);
+  };
+
+  const openEdit = (row) => {
+    if (!isAdmin) return;
+    setEditingRow(row);
+    formik.resetForm({
+      values: {
+        teamName: row.teamName || "",
+        sponsor: row.sponsor || "",
+        region: row.region || "",
+        council: row.council || "",
+        captain: row.captain || "",
+        viceCaptain: row.viceCaptain || "",
+        contactPersonName: row.contactPersonName || "",
+        contactPersonNumber: row.contactPersonNumber || "",
+        playersText: Array.isArray(row.players) ? row.players.join(", ") : "",
+      },
+    });
+    setError("");
+    setOpen(true);
+  };
+
   const formik = useFormik({
     initialValues: emptyForm,
+    validateOnMount: true,
     validationSchema: Yup.object({
       teamName: Yup.string().required("Required"),
       sponsor: Yup.string().required("Required"),
@@ -72,13 +121,18 @@ const Teams = () => {
       playersText: Yup.string().required("Add at least one player"),
     }),
     onSubmit: async (values, { resetForm, setSubmitting }) => {
+      if (editingRow && !isAdmin) {
+        setError("Admin access required.");
+        setSubmitting(false);
+        return;
+      }
       setError("");
       try {
         const players = values.playersText
           .split(",")
           .map((name) => name.trim())
           .filter(Boolean);
-        await addTeam({
+        const payload = {
           teamName: values.teamName.trim(),
           sponsor: values.sponsor.trim(),
           region: values.region.trim(),
@@ -88,9 +142,16 @@ const Teams = () => {
           contactPersonName: values.contactPersonName.trim(),
           contactPersonNumber: values.contactPersonNumber.trim(),
           players,
-        });
+        };
+
+        if (editingRow) {
+          await updateTeam(editingRow.id, payload);
+        } else {
+          await addTeam(payload);
+        }
+
         resetForm({ values: emptyForm });
-        setOpen(false);
+        closeForm();
         await loadTeams(q);
       } catch (err) {
         setError(err.response?.data?.message || "Could not save team.");
@@ -99,6 +160,19 @@ const Teams = () => {
       }
     },
   });
+
+  const handleDelete = async () => {
+    if (!isAdmin || !deleteTarget?.id) return;
+    setError("");
+    try {
+      await deleteTeams([deleteTarget.id]);
+      setDeleteTarget(null);
+      await loadTeams(q);
+    } catch (err) {
+      setError(err.response?.data?.message || "Could not delete team.");
+      setDeleteTarget(null);
+    }
+  };
 
   const columns = [
     {
@@ -130,7 +204,39 @@ const Teams = () => {
       label: "Players",
       render: (row) => row.players?.length || 0,
     },
+    {
+      key: "action",
+      label: "Action",
+      align: "right",
+      render: (row) => (
+        <TableActions
+          onView={() => setViewRow(row)}
+          onEdit={isAdmin ? () => openEdit(row) : undefined}
+          onDelete={isAdmin ? () => setDeleteTarget(row) : undefined}
+        />
+      ),
+    },
   ];
+
+  const viewItems = viewRow
+    ? [
+        { label: "Team name", value: viewRow.teamName },
+        { label: "Sponsor", value: viewRow.sponsor },
+        { label: "Region", value: viewRow.region },
+        { label: "Council", value: viewRow.council },
+        { label: "Captain", value: viewRow.captain },
+        { label: "Vice captain", value: viewRow.viceCaptain },
+        { label: "Contact person", value: viewRow.contactPersonName },
+        { label: "Contact number", value: viewRow.contactPersonNumber },
+        {
+          label: "Players",
+          value: Array.isArray(viewRow.players)
+            ? viewRow.players.join(", ")
+            : "—",
+          fullWidth: true,
+        },
+      ]
+    : [];
 
   return (
     <PageShell>
@@ -138,14 +244,7 @@ const Teams = () => {
         title="Teams"
         description={`${total} total teams`}
         actions={
-          <Button
-            icon={<AddIcon fontSize="small" />}
-            onClick={() => {
-              formik.resetForm({ values: emptyForm });
-              setError("");
-              setOpen(true);
-            }}
-          >
+          <Button icon={<AddIcon fontSize="small" />} onClick={openCreate}>
             Add team
           </Button>
         }
@@ -173,8 +272,8 @@ const Teams = () => {
 
       <FormModal
         open={open}
-        onClose={() => setOpen(false)}
-        title="Add team"
+        onClose={closeForm}
+        title={editingRow ? "Edit team" : "Add team"}
         maxWidth="720px"
       >
         <form onSubmit={formik.handleSubmit} className="flex flex-col gap-3">
@@ -293,15 +392,41 @@ const Teams = () => {
           />
 
           <div className="mt-1 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-            <Button variant="secondary" onClick={() => setOpen(false)}>
+            <Button variant="secondary" onClick={closeForm}>
               Cancel
             </Button>
-            <Button type="submit" loading={formik.isSubmitting}>
-              Save team
+            <Button
+              type="submit"
+              disabled={!formik.isValid}
+              loading={formik.isSubmitting}
+            >
+              {editingRow ? "Update team" : "Save team"}
             </Button>
           </div>
         </form>
       </FormModal>
+
+      <DetailModal
+        open={Boolean(viewRow)}
+        onClose={() => setViewRow(null)}
+        title={viewRow?.teamName || "Team details"}
+        subtitle={viewRow?.sponsor}
+        badge={
+          viewRow
+            ? `${Array.isArray(viewRow.players) ? viewRow.players.length : 0} players`
+            : undefined
+        }
+        items={viewItems}
+        maxWidth="640px"
+      />
+
+      <ConfirmModal
+        open={Boolean(deleteTarget)}
+        title="Delete team?"
+        description={getDeleteDescription(deleteTarget?.teamName)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={handleDelete}
+      />
     </PageShell>
   );
 };
