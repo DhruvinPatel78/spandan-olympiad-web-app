@@ -41,6 +41,7 @@ const CustomInput = ({
   required = false,
   success = false,
   autoComplete,
+  inputMode,
 }) => {
   const [showPassword, setShowPassword] = useState(false);
   const isPassword = type === "password";
@@ -108,6 +109,7 @@ const CustomInput = ({
           success && !error
             ? { sx: { color: "var(--color-success)", fontWeight: 600 } }
             : undefined,
+        htmlInput: inputMode ? { inputMode } : undefined,
         input: isPassword
           ? {
               endAdornment: (
