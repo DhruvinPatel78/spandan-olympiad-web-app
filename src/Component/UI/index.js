@@ -14,3 +14,4 @@ export { default as ConfirmModal, getDeleteDescription } from "./ConfirmModal";
 export { default as TableActions } from "./TableActions";
 export { default as DetailModal, DetailItem } from "./DetailModal";
 export { default as ImageCropModal } from "./ImageCropModal";
+export { default as PlayerMobileCard } from "./PlayerMobileCard";

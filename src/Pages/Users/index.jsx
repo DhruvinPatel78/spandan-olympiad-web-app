@@ -174,7 +174,7 @@ const Users = () => {
           setSubmitting(false);
           return;
         }
-        setUsernameStatus({ state: "available", message: "Username success" });
+        setUsernameStatus({ state: "available", message: "Username available" });
 
         const payload = {
           firstName: values.firstName.trim(),
@@ -232,8 +232,8 @@ const Users = () => {
         if (cancelled) return;
         setUsernameStatus(
           res?.exists
-            ? { state: "exists", message: "Username exists" }
-            : { state: "available", message: "Username success" },
+            ? { state: "exists", message: "Username unavailable" }
+            : { state: "available", message: "Username available" },
         );
       } catch {
         if (!cancelled) {

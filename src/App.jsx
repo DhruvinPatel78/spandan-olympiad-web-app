@@ -13,6 +13,7 @@ import Profile from "./Pages/Profile";
 import Users from "./Pages/Users";
 import Players from "./Pages/Players";
 import Teams from "./Pages/Teams";
+import AddTeam from "./Pages/Teams/AddTeam";
 
 const RootRedirect = () => {
   const { loggedIn } = useSelector((state) => state.auth);
@@ -75,6 +76,14 @@ function App() {
           element={
             <PrivateRoute>
               <Teams />
+            </PrivateRoute>
+          }
+        />
+        <Route
+          path="/teams/new"
+          element={
+            <PrivateRoute>
+              <AddTeam />
             </PrivateRoute>
           }
         />

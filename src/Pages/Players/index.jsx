@@ -3,6 +3,7 @@ import { useSelector } from "react-redux";
 import { useFormik } from "formik";
 import * as Yup from "yup";
 import AddIcon from "@mui/icons-material/Add";
+import CloseIcon from "@mui/icons-material/Close";
 import { PageShell } from "../../Component/layout";
 import {
     Button,
@@ -15,6 +16,7 @@ import {
     getDeleteDescription,
     ImageCropModal,
     PageHeader,
+    PlayerMobileCard,
     SearchToolbar,
     TableActions,
 } from "../../Component/UI";
@@ -25,6 +27,7 @@ import {
     listPlayers,
     updatePlayer,
 } from "../../util/playerApi";
+import toPascalCase from "../../util/toPascalCase.js";
 
 const emptyForm = {
     firstName: "",
@@ -111,6 +114,7 @@ const Players = () => {
     const [uploadingPhoto, setUploadingPhoto] = useState(false);
     const [uploadingAadhar, setUploadingAadhar] = useState(false);
     const [cropState, setCropState] = useState(null);
+    const [previewImage, setPreviewImage] = useState(null);
 
     const savedRef = useRef(false);
     const photoRef = useRef(photo);
@@ -142,6 +146,15 @@ const Players = () => {
     useEffect(() => {
         loadPlayers();
     }, [loadPlayers]);
+
+    useEffect(() => {
+        if (!previewImage) return undefined;
+        const onKeyDown = (event) => {
+            if (event.key === "Escape") setPreviewImage(null);
+        };
+        window.addEventListener("keydown", onKeyDown);
+        return () => window.removeEventListener("keydown", onKeyDown);
+    }, [previewImage]);
 
     const closeCropModal = useCallback(() => {
         setCropState((prev) => {
@@ -469,12 +482,51 @@ const Players = () => {
 
     const columns = [
         {
+            key: "photo",
+            label: "Photo",
+            cardMedia: true,
+            render: (row) =>
+                row.photo?.url ? (
+                    <button
+                        type="button"
+                        onClick={() =>
+                            setPreviewImage({
+                                url: row.photo.url,
+                                alt:
+                                    `${row.firstName || ""} ${row.lastName || ""}`.trim() ||
+                                    "Player photo",
+                            })
+                        }
+                        className="block cursor-zoom-in rounded-md border border-line p-0"
+                        aria-label="View photo full screen"
+                    >
+                        <img
+                            src={row.photo.url}
+                            alt={
+                                `${row.firstName || ""} ${row.lastName || ""}`.trim() ||
+                                "Player"
+                            }
+                            className="h-20 w-20 rounded-md object-cover md:h-24 md:w-22"
+                        />
+                    </button>
+                ) : (
+                    <span className="inline-flex h-20 w-20 items-center justify-center rounded-md border border-line bg-surface-muted text-xs text-ink-muted md:h-16 md:w-16">
+                        —
+                    </span>
+                ),
+        },
+        {
             key: "name",
             label: "Name",
+            cardTitle: true,
             render: (row) => (
-                <span className="font-semibold text-primary">
-          {row.firstName} {row.lastName}
-        </span>
+                <button
+                    type="button"
+                    onClick={() => setViewRow(row)}
+                    className="cursor-pointer text-left font-semibold text-primary hover:underline"
+                >
+                    {row.firstName} {row.lastName}
+                </button>
             ),
         },
         { key: "mobile", label: "Mobile" },
@@ -513,8 +565,8 @@ const Players = () => {
 
     const viewItems = viewRow
         ? [
-            { label: "First name", value: viewRow.firstName },
-            { label: "Last name", value: viewRow.lastName },
+            // { label: "First name", value: viewRow.firstName },
+            // { label: "Last name", value: viewRow.lastName },
             { label: "Mobile", value: viewRow.mobile },
             { label: "Date of birth", value: viewRow.dateOfBirth },
             { label: "Family ID", value: viewRow.familyId },
@@ -523,38 +575,61 @@ const Players = () => {
             { label: "Gender", value: viewRow.gender },
             { label: "Region", value: viewRow.region },
             { label: "Council", value: viewRow.council },
-            {
-                label: "Photo",
-                value: viewRow.photo?.url ? (
-                    <a
-                        href={viewRow.photo.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-primary underline"
-                    >
-                        {viewRow.photo.name || "Open photo"}
-                    </a>
-                ) : (
-                    "—"
-                ),
-            },
-            {
-                label: "Aadhaar card",
-                value: viewRow.aadharCard?.url ? (
-                    <a
-                        href={viewRow.aadharCard.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-primary underline"
-                    >
-                        {viewRow.aadharCard.name || "Open Aadhaar"}
-                    </a>
-                ) : (
-                    "—"
-                ),
-            },
         ]
         : [];
+
+    const viewPhotoContent = viewRow?.photo?.url ? (
+        <button
+            type="button"
+            onClick={() =>
+                setPreviewImage({
+                    url: viewRow.photo.url,
+                    alt: viewName || "Player photo",
+                })
+            }
+            className="mx-auto block cursor-zoom-in rounded-xl border border-line p-0"
+            aria-label="View player photo full screen"
+        >
+            <img
+                src={viewRow.photo.url}
+                alt={viewName || "Player photo"}
+                className="h-40 w-40 rounded-xl object-cover"
+            />
+        </button>
+    ) : (
+        <div className="mx-auto flex h-40 w-40 items-center justify-center rounded-xl border border-line bg-surface-muted text-sm text-ink-muted">
+            No photo
+        </div>
+    );
+
+    const viewAadhaarContent = (
+        <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-muted">
+                Aadhaar
+            </p>
+            {viewRow?.aadharCard?.url ? (
+                <button
+                    type="button"
+                    onClick={() =>
+                        setPreviewImage({
+                            url: viewRow.aadharCard.url,
+                            alt: "Aadhaar card",
+                        })
+                    }
+                    className="mt-2 block w-full cursor-zoom-in rounded-xl border border-line p-0"
+                    aria-label="View Aadhaar full screen"
+                >
+                    <img
+                        src={viewRow.aadharCard.url}
+                        alt="Aadhaar card"
+                        className="max-h-56 w-full rounded-xl object-contain bg-surface-muted"
+                    />
+                </button>
+            ) : (
+                <p className="mt-2 text-sm text-ink-muted">No Aadhaar image</p>
+            )}
+        </div>
+    );
 
     return (
         <PageShell>
@@ -586,6 +661,16 @@ const Players = () => {
                 columns={columns}
                 rows={rows}
                 emptyText={loading ? "Loading players..." : "No players found."}
+                renderMobileCard={(row) => (
+                    <PlayerMobileCard
+                        player={row}
+                        isAdmin={isAdmin}
+                        onView={() => setViewRow(row)}
+                        onEdit={() => openEdit(row)}
+                        onDelete={() => setDeleteTarget(row)}
+                        onPreviewPhoto={setPreviewImage}
+                    />
+                )}
             />
 
             <FormModal
@@ -836,9 +921,10 @@ const Players = () => {
                 open={Boolean(viewRow)}
                 onClose={() => setViewRow(null)}
                 title={viewName || "Player details"}
-                subtitle={viewRow?.yskNo}
-                badge={viewRow?.gender}
+                badge={toPascalCase(viewRow?.gender)}
                 items={viewItems}
+                topContent={viewRow ? viewPhotoContent : null}
+                bottomContent={viewRow ? viewAadhaarContent : null}
                 maxWidth="640px"
             />
 
@@ -849,6 +935,31 @@ const Players = () => {
                 onClose={() => setDeleteTarget(null)}
                 onConfirm={handleDelete}
             />
+
+            {previewImage ? (
+                <div
+                    className="fixed inset-0 z-[1400] flex items-center justify-center bg-black/80 p-4"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label="Photo preview"
+                    onClick={() => setPreviewImage(null)}
+                >
+                    <button
+                        type="button"
+                        aria-label="Close photo preview"
+                        className="absolute right-4 top-4 flex h-11 w-11 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25"
+                        onClick={() => setPreviewImage(null)}
+                    >
+                        <CloseIcon />
+                    </button>
+                    <img
+                        src={previewImage.url}
+                        alt={previewImage.alt}
+                        className="max-h-[90vh] max-w-[92vw] rounded-lg object-contain shadow-2xl"
+                        onClick={(e) => e.stopPropagation()}
+                    />
+                </div>
+            ) : null}
         </PageShell>
     );
 };
