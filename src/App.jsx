@@ -16,6 +16,8 @@ import Teams from "./Pages/Teams";
 import AddTeam from "./Pages/Teams/AddTeam";
 import Events from "./Pages/Events";
 import EventForm from "./Pages/Events/EventForm";
+import Logs from "./Pages/Logs";
+import LogDetails from "./Pages/Logs/Details";
 
 const RootRedirect = () => {
   const { loggedIn } = useSelector((state) => state.auth);
@@ -117,6 +119,22 @@ function App() {
           element={
             <PrivateRoute roles={["admin"]}>
               <EventForm />
+            </PrivateRoute>
+          }
+        />
+        <Route
+          path="/logs"
+          element={
+            <PrivateRoute adminOnly>
+              <Logs />
+            </PrivateRoute>
+          }
+        />
+        <Route
+          path="/logs/:id"
+          element={
+            <PrivateRoute adminOnly>
+              <LogDetails />
             </PrivateRoute>
           }
         />
