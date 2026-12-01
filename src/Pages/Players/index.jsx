@@ -1,516 +1,856 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSelector } from "react-redux";
 import { useFormik } from "formik";
 import * as Yup from "yup";
 import AddIcon from "@mui/icons-material/Add";
 import { PageShell } from "../../Component/layout";
 import {
-  Button,
-  ConfirmModal,
-  CustomInput,
-  CustomSelect,
-  DataTable,
-  DetailModal,
-  FormModal,
-  getDeleteDescription,
-  PageHeader,
-  SearchToolbar,
-  TableActions,
+    Button,
+    ConfirmModal,
+    CustomInput,
+    CustomSelect,
+    DataTable,
+    DetailModal,
+    FormModal,
+    getDeleteDescription,
+    ImageCropModal,
+    PageHeader,
+    SearchToolbar,
+    TableActions,
 } from "../../Component/UI";
-import { uploadImage } from "../../util/imageApi";
+import { deleteImage, uploadImage } from "../../util/imageApi";
 import {
-  addPlayer,
-  deletePlayers,
-  listPlayers,
-  updatePlayer,
+    addPlayer,
+    deletePlayers,
+    listPlayers,
+    updatePlayer,
 } from "../../util/playerApi";
 
 const emptyForm = {
-  firstName: "",
-  lastName: "",
-  mobile: "",
-  dateOfBirth: "",
-  familyId: "",
-  yskNo: "",
-  tShirtSize: "M",
-  photoFile: null,
-  aadharFile: null,
-  gender: "",
-  region: "",
-  council: "",
+    firstName: "",
+    lastName: "",
+    mobile: "",
+    dateOfBirth: "",
+    familyId: "",
+    yskNo: "",
+    tShirtSize: "M",
+    gender: "",
+    region: "",
+    council: "",
+};
+
+const emptyFileRef = () => ({ url: "", name: "", awsId: "" });
+
+const sanitizeNamePart = (value) =>
+    String(value || "")
+        .trim()
+        .replace(/\s+/g, "_")
+        .replace(/[^a-zA-Z0-9._-]/g, "_")
+        .replace(/_+/g, "_")
+        .replace(/^_|_$/g, "");
+
+const buildPlayerFileBase = (values) => {
+    const parts = [
+        sanitizeNamePart(values.firstName),
+        sanitizeNamePart(values.lastName),
+        sanitizeNamePart(values.region),
+        sanitizeNamePart(values.familyId),
+        sanitizeNamePart(values.yskNo),
+    ];
+    return parts.join("_");
+};
+
+const areUploadFieldsReady = (values) =>
+    Boolean(
+        String(values.firstName || "").trim() &&
+        String(values.lastName || "").trim() &&
+        String(values.mobile || "").trim() &&
+        String(values.dateOfBirth || "").trim() &&
+        String(values.familyId || "").trim() &&
+        String(values.yskNo || "").trim() &&
+        String(values.tShirtSize || "").trim() &&
+        String(values.gender || "").trim() &&
+        String(values.region || "").trim() &&
+        String(values.council || "").trim(),
+    );
+
+const revokePreview = (url) => {
+    if (url && String(url).startsWith("blob:")) {
+        URL.revokeObjectURL(url);
+    }
+};
+
+const normalizeFileRef = (value) => {
+    if (!value || typeof value !== "object") return emptyFileRef();
+    return {
+        url: String(value.url || "").trim(),
+        name: String(value.name || "").trim(),
+        awsId: String(value.awsId || "").trim(),
+    };
 };
 
 const Players = () => {
-  const { user: currentUser } = useSelector((state) => state.auth);
-  const isAdmin = String(currentUser?.role || "").toLowerCase() === "admin";
-  const [rows, setRows] = useState([]);
-  const [total, setTotal] = useState(0);
-  const [loading, setLoading] = useState(false);
-  const [open, setOpen] = useState(false);
-  const [editingRow, setEditingRow] = useState(null);
-  const [viewRow, setViewRow] = useState(null);
-  const [deleteTarget, setDeleteTarget] = useState(null);
-  const [q, setQ] = useState("");
-  const [error, setError] = useState("");
+    const { user: currentUser } = useSelector((state) => state.auth);
+    const isAdmin = String(currentUser?.role || "").toLowerCase() === "admin";
 
-  const loadPlayers = useCallback(async (search = "") => {
-    setLoading(true);
-    setError("");
-    try {
-      const res = await listPlayers({
-        q: search || undefined,
-        limit: 100,
-      });
-      setRows(res.data || []);
-      setTotal(res.total || 0);
-    } catch (err) {
-      setError(err.response?.data?.message || "Could not load players.");
-      setRows([]);
-      setTotal(0);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+    const [rows, setRows] = useState([]);
+    const [total, setTotal] = useState(0);
+    const [loading, setLoading] = useState(false);
+    const [open, setOpen] = useState(false);
+    const [editingRow, setEditingRow] = useState(null);
+    const [viewRow, setViewRow] = useState(null);
+    const [deleteTarget, setDeleteTarget] = useState(null);
+    const [q, setQ] = useState("");
+    const [error, setError] = useState("");
+    const [photo, setPhoto] = useState(emptyFileRef);
+    const [aadharCard, setAadharCard] = useState(emptyFileRef);
+    const [photoPreview, setPhotoPreview] = useState("");
+    const [aadharPreview, setAadharPreview] = useState("");
+    const [photoFileName, setPhotoFileName] = useState("");
+    const [aadharFileName, setAadharFileName] = useState("");
+    const [uploadingPhoto, setUploadingPhoto] = useState(false);
+    const [uploadingAadhar, setUploadingAadhar] = useState(false);
+    const [cropState, setCropState] = useState(null);
 
-  useEffect(() => {
-    loadPlayers();
-  }, [loadPlayers]);
+    const savedRef = useRef(false);
+    const photoRef = useRef(photo);
+    const aadharRef = useRef(aadharCard);
+    const sessionUploadsRef = useRef(new Set());
+    const baselineRef = useRef({ photo: "", aadhar: "" });
+    photoRef.current = photo;
+    aadharRef.current = aadharCard;
 
-  const closeForm = () => {
-    setOpen(false);
-    setEditingRow(null);
-    setError("");
-  };
+    const loadPlayers = useCallback(async (search = "") => {
+        setLoading(true);
+        setError("");
+        try {
+            const res = await listPlayers({
+                q: search || undefined,
+                limit: 100,
+            });
+            setRows(res.data || []);
+            setTotal(res.total || 0);
+        } catch (err) {
+            setError(err.response?.data?.message || "Could not load players.");
+            setRows([]);
+            setTotal(0);
+        } finally {
+            setLoading(false);
+        }
+    }, []);
 
-  const openCreate = () => {
-    setEditingRow(null);
-    formik.resetForm({ values: emptyForm });
-    setError("");
-    setOpen(true);
-  };
+    useEffect(() => {
+        loadPlayers();
+    }, [loadPlayers]);
 
-  const openEdit = (row) => {
-    if (!isAdmin) return;
-    setEditingRow(row);
-    formik.resetForm({
-      values: {
-        firstName: row.firstName || "",
-        lastName: row.lastName || "",
-        mobile: row.mobile || "",
-        dateOfBirth: row.dateOfBirth || "",
-        familyId: row.familyId || "",
-        yskNo: row.yskNo || "",
-        tShirtSize: row.tShirtSize || "M",
-        photoFile: null,
-        aadharFile: null,
-        gender: row.gender || "",
-        region: row.region || "",
-        council: row.council || "",
-      },
+    const closeCropModal = useCallback(() => {
+        setCropState((prev) => {
+            if (prev?.src) revokePreview(prev.src);
+            return null;
+        });
+    }, []);
+
+    const resetUploadState = useCallback(() => {
+        revokePreview(photoPreview);
+        revokePreview(aadharPreview);
+        setPhoto(emptyFileRef());
+        setAadharCard(emptyFileRef());
+        setPhotoPreview("");
+        setAadharPreview("");
+        setPhotoFileName("");
+        setAadharFileName("");
+        setUploadingPhoto(false);
+        setUploadingAadhar(false);
+        closeCropModal();
+        sessionUploadsRef.current = new Set();
+        baselineRef.current = { photo: "", aadhar: "" };
+    }, [aadharPreview, closeCropModal, photoPreview]);
+
+    const cleanupUnsavedUploads = useCallback(async () => {
+        const ids = Array.from(sessionUploadsRef.current);
+        if (!ids.length) return;
+        await Promise.all(ids.map((awsId) => deleteImage(awsId).catch(() => null)));
+        sessionUploadsRef.current = new Set();
+    }, []);
+
+    const closeForm = useCallback(
+        async ({ skipCleanup = false } = {}) => {
+            if (!skipCleanup && !savedRef.current) {
+                await cleanupUnsavedUploads();
+            }
+            resetUploadState();
+            savedRef.current = false;
+            setOpen(false);
+            setEditingRow(null);
+            setError("");
+        },
+        [cleanupUnsavedUploads, resetUploadState],
+    );
+
+    const hydrateUploadsFromRow = (row) => {
+        const nextPhoto = normalizeFileRef(row?.photo);
+        const nextAadhar = normalizeFileRef(row?.aadharCard);
+        baselineRef.current = {
+            photo: nextPhoto.awsId || "",
+            aadhar: nextAadhar.awsId || "",
+        };
+        sessionUploadsRef.current = new Set();
+        setPhoto(nextPhoto);
+        setAadharCard(nextAadhar);
+        setPhotoPreview(nextPhoto.url || "");
+        setAadharPreview(nextAadhar.url || "");
+        setPhotoFileName(nextPhoto.name || "");
+        setAadharFileName(nextAadhar.name || "");
+    };
+
+    const formik = useFormik({
+        initialValues: emptyForm,
+        validateOnMount: true,
+        validationSchema: Yup.object({
+            firstName: Yup.string().required("Required"),
+            lastName: Yup.string().required("Required"),
+            mobile: Yup.string()
+                .matches(/^(\+\d{1,3}[- ]?)?\d{10}$/, "Enter a valid mobile number")
+                .required("Required"),
+            dateOfBirth: Yup.string().required("Required"),
+            familyId: Yup.string()
+                .matches(/^\d+$/, "Family ID must contain numbers only")
+                .required("Required"),
+            yskNo: Yup.string()
+                .matches(/^\d+$/, "YSK number must contain numbers only")
+                .required("Required"),
+            tShirtSize: Yup.string().required("Required"),
+            gender: Yup.string().required("Required"),
+            region: Yup.string().required("Required"),
+            council: Yup.string().required("Required"),
+        }),
+        onSubmit: async (values, { resetForm, setSubmitting }) => {
+            if (editingRow && !isAdmin) {
+                setError("Admin access required.");
+                setSubmitting(false);
+                return;
+            }
+            setError("");
+            try {
+                const payload = {
+                    firstName: values.firstName.trim(),
+                    lastName: values.lastName.trim(),
+                    mobile: values.mobile.trim(),
+                    dateOfBirth: values.dateOfBirth,
+                    familyId: values.familyId.trim(),
+                    yskNo: values.yskNo.trim(),
+                    tShirtSize: values.tShirtSize,
+                    gender: values.gender,
+                    region: values.region.trim(),
+                    council: values.council.trim(),
+                    photo,
+                    aadharCard,
+                };
+
+                if (editingRow) {
+                    await updatePlayer(editingRow.id, payload);
+                } else {
+                    await addPlayer(payload);
+                }
+
+                // After a successful save, remove replaced baseline files from R2.
+                const replaced = [];
+                if (
+                    baselineRef.current.photo &&
+                    baselineRef.current.photo !== (photo?.awsId || "")
+                ) {
+                    replaced.push(baselineRef.current.photo);
+                }
+                if (
+                    baselineRef.current.aadhar &&
+                    baselineRef.current.aadhar !== (aadharCard?.awsId || "")
+                ) {
+                    replaced.push(baselineRef.current.aadhar);
+                }
+                if (replaced.length) {
+                    await Promise.all(
+                        replaced.map((awsId) => deleteImage(awsId).catch(() => null)),
+                    );
+                }
+
+                savedRef.current = true;
+                sessionUploadsRef.current = new Set();
+                resetForm({ values: emptyForm });
+                await closeForm({ skipCleanup: true });
+                await loadPlayers(q);
+            } catch (err) {
+                setError(err.response?.data?.message || "Could not save player.");
+            } finally {
+                setSubmitting(false);
+            }
+        },
     });
-    setError("");
-    setOpen(true);
-  };
 
-  const formik = useFormik({
-    initialValues: emptyForm,
-    validateOnMount: true,
-    validationSchema: Yup.object({
-      firstName: Yup.string().required("Required"),
-      lastName: Yup.string().required("Required"),
-      mobile: Yup.string()
-        .matches(/^(\+\d{1,3}[- ]?)?\d{10}$/, "Enter a valid mobile number")
-        .required("Required"),
-      dateOfBirth: Yup.string().required("Required"),
-      familyId: Yup.string().required("Required"),
-      yskNo: Yup.string().required("Required"),
-      tShirtSize: Yup.string().required("Required"),
-      gender: Yup.string().required("Required"),
-      region: Yup.string().required("Required"),
-      council: Yup.string().required("Required"),
-    }),
-    onSubmit: async (values, { resetForm, setSubmitting }) => {
-      if (editingRow && !isAdmin) {
-        setError("Admin access required.");
-        setSubmitting(false);
-        return;
-      }
-      setError("");
-      try {
-        let photo = editingRow?.photo || { url: "", name: "", awsId: "" };
-        let aadharCard = editingRow?.aadharCard || {
-          url: "",
-          name: "",
-          awsId: "",
-        };
+    const openCreate = () => {
+        setEditingRow(null);
+        formik.resetForm({ values: emptyForm });
+        resetUploadState();
+        savedRef.current = false;
+        setError("");
+        setOpen(true);
+    };
 
-        if (values.photoFile) {
-          const uploaded = await uploadImage(values.photoFile, {
-            folder: "spandan_images",
-            filename: `${values.firstName}_${values.lastName}_photo`,
-          });
-          photo = uploaded.data;
+    const openEdit = (row) => {
+        if (!isAdmin) return;
+        setEditingRow(row);
+        formik.resetForm({
+            values: {
+                firstName: row.firstName || "",
+                lastName: row.lastName || "",
+                mobile: row.mobile || "",
+                dateOfBirth: row.dateOfBirth || "",
+                familyId: row.familyId || "",
+                yskNo: row.yskNo || "",
+                tShirtSize: row.tShirtSize || "M",
+                gender: row.gender || "",
+                region: row.region || "",
+                council: row.council || "",
+            },
+        });
+        hydrateUploadsFromRow(row);
+        savedRef.current = false;
+        setError("");
+        setOpen(true);
+    };
+
+    const canUploadImages = useMemo(
+        () => areUploadFieldsReady(formik.values),
+        [formik.values],
+    );
+
+    const replaceAndUpload = async ({
+                                        file,
+                                        previous,
+                                        folder,
+                                        filename,
+                                        setFileRef,
+                                        setPreview,
+                                        setDisplayName,
+                                        setUploading,
+                                    }) => {
+        setError("");
+        setUploading(true);
+
+        const localPreview = file.type?.startsWith("image/")
+            ? URL.createObjectURL(file)
+            : "";
+        if (localPreview) {
+            setPreview((prev) => {
+                revokePreview(prev);
+                return localPreview;
+            });
+        }
+        setDisplayName(file.name || filename);
+
+        try {
+            // Only delete previous if it was uploaded in this form session.
+            if (
+                previous?.awsId &&
+                sessionUploadsRef.current.has(previous.awsId)
+            ) {
+                await deleteImage(previous.awsId).catch(() => null);
+                sessionUploadsRef.current.delete(previous.awsId);
+            }
+
+            const uploaded = await uploadImage(file, { folder, filename });
+            const data = uploaded?.data || emptyFileRef();
+            if (data.awsId) {
+                sessionUploadsRef.current.add(data.awsId);
+            }
+            setFileRef(data);
+            setDisplayName(data.name || filename);
+            if (data.url) {
+                setPreview((prev) => {
+                    revokePreview(prev);
+                    return data.url;
+                });
+            }
+        } catch (err) {
+            setFileRef(previous || emptyFileRef());
+            setPreview((prev) => {
+                revokePreview(prev);
+                return previous?.url || "";
+            });
+            setDisplayName(previous?.name || "");
+            setError(err.response?.data?.message || "Could not upload file.");
+        } finally {
+            setUploading(false);
+        }
+    };
+
+    const openCropForFile = (file, kind) => {
+        if (!file?.type?.startsWith("image/")) {
+            setError("Please choose an image file.");
+            return;
+        }
+        const src = URL.createObjectURL(file);
+        setCropState({
+            kind,
+            src,
+            originalName: file.name || "image.jpg",
+        });
+    };
+
+    const handlePhotoSelect = (event) => {
+        const file = event.target.files?.[0] || null;
+        event.target.value = "";
+        if (!file) return;
+
+        if (!canUploadImages) {
+            setError("Fill all fields above before uploading photos.");
+            return;
         }
 
-        if (values.aadharFile) {
-          const uploaded = await uploadImage(values.aadharFile, {
-            folder: "aadhar_docs",
-            filename: `${values.firstName}_${values.lastName}_aadhar`,
-          });
-          aadharCard = uploaded.data;
+        openCropForFile(file, "photo");
+    };
+
+    const handleAadharSelect = (event) => {
+        const file = event.target.files?.[0] || null;
+        event.target.value = "";
+        if (!file) return;
+
+        if (!canUploadImages) {
+            setError("Fill all fields above before uploading photos.");
+            return;
         }
 
-        const payload = {
-          firstName: values.firstName.trim(),
-          lastName: values.lastName.trim(),
-          mobile: values.mobile.trim(),
-          dateOfBirth: values.dateOfBirth,
-          familyId: values.familyId.trim(),
-          yskNo: values.yskNo.trim(),
-          tShirtSize: values.tShirtSize,
-          gender: values.gender,
-          region: values.region.trim(),
-          council: values.council.trim(),
-          photo,
-          aadharCard,
-        };
+        openCropForFile(file, "aadhaar");
+    };
 
-        if (editingRow) {
-          await updatePlayer(editingRow.id, payload);
-        } else {
-          await addPlayer(payload);
+    const handleCropConfirm = async (croppedFile) => {
+        if (!cropState) return;
+
+        const kind = cropState.kind;
+        closeCropModal();
+
+        if (kind === "photo") {
+            await replaceAndUpload({
+                file: croppedFile,
+                previous: photoRef.current,
+                folder: "player_images",
+                filename: buildPlayerFileBase(formik.values),
+                setFileRef: setPhoto,
+                setPreview: setPhotoPreview,
+                setDisplayName: setPhotoFileName,
+                setUploading: setUploadingPhoto,
+            });
+            return;
         }
 
-        resetForm({ values: emptyForm });
-        closeForm();
-        await loadPlayers(q);
-      } catch (err) {
-        setError(err.response?.data?.message || "Could not save player.");
-      } finally {
-        setSubmitting(false);
-      }
-    },
-  });
+        await replaceAndUpload({
+            file: croppedFile,
+            previous: aadharRef.current,
+            folder: "player_aadhaar",
+            filename: `aadhaar_${buildPlayerFileBase(formik.values)}`,
+            setFileRef: setAadharCard,
+            setPreview: setAadharPreview,
+            setDisplayName: setAadharFileName,
+            setUploading: setUploadingAadhar,
+        });
+    };
 
-  const handleDelete = async () => {
-    if (!isAdmin || !deleteTarget?.id) return;
-    setError("");
-    try {
-      await deletePlayers([deleteTarget.id]);
-      setDeleteTarget(null);
-      await loadPlayers(q);
-    } catch (err) {
-      setError(err.response?.data?.message || "Could not delete player.");
-      setDeleteTarget(null);
-    }
-  };
+    const handleDelete = async () => {
+        if (!isAdmin || !deleteTarget?.id) return;
+        setError("");
+        try {
+            await deletePlayers([deleteTarget.id]);
+            setDeleteTarget(null);
+            await loadPlayers(q);
+        } catch (err) {
+            setError(err.response?.data?.message || "Could not delete player.");
+            setDeleteTarget(null);
+        }
+    };
 
-  const columns = [
-    {
-      key: "name",
-      label: "Name",
-      render: (row) => (
-        <span className="font-semibold text-primary">
+    const columns = [
+        {
+            key: "name",
+            label: "Name",
+            render: (row) => (
+                <span className="font-semibold text-primary">
           {row.firstName} {row.lastName}
         </span>
-      ),
-    },
-    { key: "mobile", label: "Mobile" },
-    { key: "dateOfBirth", label: "DOB" },
-    { key: "familyId", label: "Family ID" },
-    { key: "yskNo", label: "YSK No" },
-    { key: "tShirtSize", label: "T-shirt" },
-    {
-      key: "gender",
-      label: "Gender",
-      render: (row) => <span className="capitalize">{row.gender}</span>,
-    },
-    { key: "region", label: "Region" },
-    { key: "council", label: "Council" },
-    {
-      key: "action",
-      label: "Action",
-      align: "right",
-      render: (row) => (
-        <TableActions
-          onView={() => setViewRow(row)}
-          onEdit={isAdmin ? () => openEdit(row) : undefined}
-          onDelete={isAdmin ? () => setDeleteTarget(row) : undefined}
-        />
-      ),
-    },
-  ];
-
-  const deleteName =
-    deleteTarget &&
-    `${deleteTarget.firstName || ""} ${deleteTarget.lastName || ""}`.trim();
-
-  const viewName = viewRow
-    ? `${viewRow.firstName || ""} ${viewRow.lastName || ""}`.trim()
-    : "";
-
-  const viewItems = viewRow
-    ? [
-        { label: "First name", value: viewRow.firstName },
-        { label: "Last name", value: viewRow.lastName },
-        { label: "Mobile", value: viewRow.mobile },
-        { label: "Date of birth", value: viewRow.dateOfBirth },
-        { label: "Family ID", value: viewRow.familyId },
-        { label: "YSK No", value: viewRow.yskNo },
-        { label: "T-shirt size", value: viewRow.tShirtSize },
-        { label: "Gender", value: viewRow.gender },
-        { label: "Region", value: viewRow.region },
-        { label: "Council", value: viewRow.council },
-        {
-          label: "Photo",
-          value: viewRow.photo?.url ? (
-            <a
-              href={viewRow.photo.url}
-              target="_blank"
-              rel="noreferrer"
-              className="text-primary underline"
-            >
-              {viewRow.photo.name || "Open photo"}
-            </a>
-          ) : (
-            "—"
-          ),
+            ),
         },
+        { key: "mobile", label: "Mobile" },
+        { key: "dateOfBirth", label: "DOB" },
+        { key: "familyId", label: "Family ID" },
+        { key: "yskNo", label: "YSK No" },
+        { key: "tShirtSize", label: "T-shirt" },
         {
-          label: "Aadhar card",
-          value: viewRow.aadharCard?.url ? (
-            <a
-              href={viewRow.aadharCard.url}
-              target="_blank"
-              rel="noreferrer"
-              className="text-primary underline"
-            >
-              {viewRow.aadharCard.name || "Open aadhar"}
-            </a>
-          ) : (
-            "—"
-          ),
+            key: "gender",
+            label: "Gender",
+            render: (row) => <span className="capitalize">{row.gender}</span>,
         },
-      ]
-    : [];
+        { key: "region", label: "Region" },
+        { key: "council", label: "Council" },
+        {
+            key: "action",
+            label: "Action",
+            align: "right",
+            render: (row) => (
+                <TableActions
+                    onView={() => setViewRow(row)}
+                    onEdit={isAdmin ? () => openEdit(row) : undefined}
+                    onDelete={isAdmin ? () => setDeleteTarget(row) : undefined}
+                />
+            ),
+        },
+    ];
 
-  return (
-    <PageShell>
-      <PageHeader
-        title="Players"
-        description={`${total} total players`}
-        actions={
-          <Button icon={<AddIcon fontSize="small" />} onClick={openCreate}>
-            Add player
-          </Button>
-        }
-      />
+    const deleteName =
+        deleteTarget &&
+        `${deleteTarget.firstName || ""} ${deleteTarget.lastName || ""}`.trim();
 
-      <SearchToolbar
-        value={q}
-        onChange={(e) => setQ(e.target.value)}
-        onApply={() => loadPlayers(q)}
-        onReset={() => {
-          setQ("");
-          loadPlayers("");
-        }}
-      />
+    const viewName = viewRow
+        ? `${viewRow.firstName || ""} ${viewRow.lastName || ""}`.trim()
+        : "";
 
-      {error && !open ? (
-        <p className="mb-3 text-sm text-red-600">{error}</p>
-      ) : null}
+    const viewItems = viewRow
+        ? [
+            { label: "First name", value: viewRow.firstName },
+            { label: "Last name", value: viewRow.lastName },
+            { label: "Mobile", value: viewRow.mobile },
+            { label: "Date of birth", value: viewRow.dateOfBirth },
+            { label: "Family ID", value: viewRow.familyId },
+            { label: "YSK No", value: viewRow.yskNo },
+            { label: "T-shirt size", value: viewRow.tShirtSize },
+            { label: "Gender", value: viewRow.gender },
+            { label: "Region", value: viewRow.region },
+            { label: "Council", value: viewRow.council },
+            {
+                label: "Photo",
+                value: viewRow.photo?.url ? (
+                    <a
+                        href={viewRow.photo.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-primary underline"
+                    >
+                        {viewRow.photo.name || "Open photo"}
+                    </a>
+                ) : (
+                    "—"
+                ),
+            },
+            {
+                label: "Aadhaar card",
+                value: viewRow.aadharCard?.url ? (
+                    <a
+                        href={viewRow.aadharCard.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-primary underline"
+                    >
+                        {viewRow.aadharCard.name || "Open Aadhaar"}
+                    </a>
+                ) : (
+                    "—"
+                ),
+            },
+        ]
+        : [];
 
-      <DataTable
-        columns={columns}
-        rows={rows}
-        emptyText={loading ? "Loading players..." : "No players found."}
-      />
+    return (
+        <PageShell>
+            <PageHeader
+                title="Players"
+                description={`${total} total players`}
+                actions={
+                    <Button icon={<AddIcon fontSize="small" />} onClick={openCreate}>
+                        Add player
+                    </Button>
+                }
+            />
 
-      <FormModal
-        open={open}
-        onClose={closeForm}
-        title={editingRow ? "Edit player" : "Add player"}
-        maxWidth="720px"
-      >
-        <form onSubmit={formik.handleSubmit} className="flex flex-col gap-3">
-          {error ? <p className="text-sm text-red-600">{error}</p> : null}
-          <div className="grid gap-3 sm:grid-cols-2">
-            <CustomInput
-              label="First name"
-              name="firstName"
-              value={formik.values.firstName}
-              onChange={formik.handleChange}
-              onBlur={formik.handleBlur}
-              error={formik.touched.firstName && formik.errors.firstName}
-              helperText={formik.touched.firstName && formik.errors.firstName}
-              required
+            <SearchToolbar
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                onApply={() => loadPlayers(q)}
+                onReset={() => {
+                    setQ("");
+                    loadPlayers("");
+                }}
             />
-            <CustomInput
-              label="Last name"
-              name="lastName"
-              value={formik.values.lastName}
-              onChange={formik.handleChange}
-              onBlur={formik.handleBlur}
-              error={formik.touched.lastName && formik.errors.lastName}
-              helperText={formik.touched.lastName && formik.errors.lastName}
-              required
-            />
-            <CustomInput
-              label="Mobile number"
-              name="mobile"
-              value={formik.values.mobile}
-              onChange={formik.handleChange}
-              onBlur={formik.handleBlur}
-              error={formik.touched.mobile && formik.errors.mobile}
-              helperText={formik.touched.mobile && formik.errors.mobile}
-              required
-            />
-            <CustomInput
-              label="Date of birth"
-              name="dateOfBirth"
-              type="date"
-              value={formik.values.dateOfBirth}
-              onChange={formik.handleChange}
-              onBlur={formik.handleBlur}
-              error={formik.touched.dateOfBirth && formik.errors.dateOfBirth}
-              helperText={
-                formik.touched.dateOfBirth && formik.errors.dateOfBirth
-              }
-              required
-            />
-            <CustomInput
-              label="Family ID"
-              name="familyId"
-              value={formik.values.familyId}
-              onChange={formik.handleChange}
-              onBlur={formik.handleBlur}
-              error={formik.touched.familyId && formik.errors.familyId}
-              helperText={formik.touched.familyId && formik.errors.familyId}
-              required
-            />
-            <CustomInput
-              label="YSK No"
-              name="yskNo"
-              value={formik.values.yskNo}
-              onChange={formik.handleChange}
-              onBlur={formik.handleBlur}
-              error={formik.touched.yskNo && formik.errors.yskNo}
-              helperText={formik.touched.yskNo && formik.errors.yskNo}
-              required
-            />
-            <CustomSelect
-              label="T-shirt size"
-              name="tShirtSize"
-              value={formik.values.tShirtSize}
-              onChange={formik.handleChange}
-              onBlur={formik.handleBlur}
-              error={formik.touched.tShirtSize && formik.errors.tShirtSize}
-              helperText={formik.touched.tShirtSize && formik.errors.tShirtSize}
-              options={["XS", "S", "M", "L", "XL", "XXL"].map((size) => ({
-                value: size,
-                label: size,
-              }))}
-              required
-            />
-            <CustomSelect
-              label="Gender"
-              name="gender"
-              value={formik.values.gender}
-              onChange={formik.handleChange}
-              onBlur={formik.handleBlur}
-              error={formik.touched.gender && formik.errors.gender}
-              helperText={formik.touched.gender && formik.errors.gender}
-              options={[
-                { value: "male", label: "Male" },
-                { value: "female", label: "Female" },
-                { value: "other", label: "Other" },
-              ]}
-              required
-            />
-            <CustomInput
-              label="Region"
-              name="region"
-              value={formik.values.region}
-              onChange={formik.handleChange}
-              onBlur={formik.handleBlur}
-              error={formik.touched.region && formik.errors.region}
-              helperText={formik.touched.region && formik.errors.region}
-              required
-            />
-            <CustomInput
-              label="Council"
-              name="council"
-              value={formik.values.council}
-              onChange={formik.handleChange}
-              onBlur={formik.handleBlur}
-              error={formik.touched.council && formik.errors.council}
-              helperText={formik.touched.council && formik.errors.council}
-              required
-            />
-            <CustomInput
-              label="Photo"
-              name="photoFile"
-              type="file"
-              value={formik.values.photoFile?.name || ""}
-              onChange={(e) =>
-                formik.setFieldValue("photoFile", e.target.files?.[0] || null)
-              }
-              helperText={
-                editingRow?.photo?.name
-                  ? `Current: ${editingRow.photo.name}`
-                  : ""
-              }
-            />
-            <CustomInput
-              label="Aadhar card"
-              name="aadharFile"
-              type="file"
-              value={formik.values.aadharFile?.name || ""}
-              onChange={(e) =>
-                formik.setFieldValue("aadharFile", e.target.files?.[0] || null)
-              }
-              helperText={
-                editingRow?.aadharCard?.name
-                  ? `Current: ${editingRow.aadharCard.name}`
-                  : ""
-              }
-            />
-          </div>
 
-          <div className="mt-1 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-            <Button variant="secondary" onClick={closeForm}>
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              disabled={!formik.isValid}
-              loading={formik.isSubmitting}
+            {error && !open ? (
+                <p className="mb-3 text-sm text-red-600">{error}</p>
+            ) : null}
+
+            <DataTable
+                columns={columns}
+                rows={rows}
+                emptyText={loading ? "Loading players..." : "No players found."}
+            />
+
+            <FormModal
+                open={open}
+                onClose={() => {
+                    closeForm();
+                }}
+                title={editingRow ? "Edit player" : "Add player"}
+                maxWidth="720px"
             >
-              {editingRow ? "Update player" : "Save player"}
-            </Button>
-          </div>
-        </form>
-      </FormModal>
+                <form onSubmit={formik.handleSubmit} className="flex flex-col gap-3">
+                    {error ? <p className="text-sm text-red-600">{error}</p> : null}
+                    <div className="grid gap-3 sm:grid-cols-2">
+                        <CustomInput
+                            label="First name"
+                            name="firstName"
+                            value={formik.values.firstName}
+                            onChange={formik.handleChange}
+                            onBlur={formik.handleBlur}
+                            error={formik.touched.firstName && formik.errors.firstName}
+                            helperText={formik.touched.firstName && formik.errors.firstName}
+                            required
+                        />
+                        <CustomInput
+                            label="Last name"
+                            name="lastName"
+                            value={formik.values.lastName}
+                            onChange={formik.handleChange}
+                            onBlur={formik.handleBlur}
+                            error={formik.touched.lastName && formik.errors.lastName}
+                            helperText={formik.touched.lastName && formik.errors.lastName}
+                            required
+                        />
+                        <CustomInput
+                            label="Mobile number"
+                            name="mobile"
+                            type="tel"
+                            inputMode="numeric"
+                            value={formik.values.mobile}
+                            onChange={formik.handleChange}
+                            onBlur={formik.handleBlur}
+                            error={formik.touched.mobile && formik.errors.mobile}
+                            helperText={formik.touched.mobile && formik.errors.mobile}
+                            required
+                        />
+                        <CustomInput
+                            label="Date of birth"
+                            name="dateOfBirth"
+                            type="date"
+                            value={formik.values.dateOfBirth}
+                            onChange={formik.handleChange}
+                            onBlur={formik.handleBlur}
+                            error={formik.touched.dateOfBirth && formik.errors.dateOfBirth}
+                            helperText={
+                                formik.touched.dateOfBirth && formik.errors.dateOfBirth
+                            }
+                            required
+                        />
+                        <CustomInput
+                            label="Family ID"
+                            name="familyId"
+                            inputMode="numeric"
+                            value={formik.values.familyId}
+                            onChange={(e) => {
+                                const next = String(e.target.value || "").replace(/\D/g, "");
+                                formik.setFieldValue("familyId", next);
+                            }}
+                            onBlur={formik.handleBlur}
+                            error={formik.touched.familyId && formik.errors.familyId}
+                            helperText={formik.touched.familyId && formik.errors.familyId}
+                            required
+                        />
+                        <CustomInput
+                            label="YSK No"
+                            name="yskNo"
+                            inputMode="numeric"
+                            value={formik.values.yskNo}
+                            onChange={(e) => {
+                                const next = String(e.target.value || "").replace(/\D/g, "");
+                                formik.setFieldValue("yskNo", next);
+                            }}
+                            onBlur={formik.handleBlur}
+                            error={formik.touched.yskNo && formik.errors.yskNo}
+                            helperText={formik.touched.yskNo && formik.errors.yskNo}
+                            required
+                        />
+                        <CustomSelect
+                            label="T-shirt size"
+                            name="tShirtSize"
+                            value={formik.values.tShirtSize}
+                            onChange={formik.handleChange}
+                            onBlur={formik.handleBlur}
+                            error={formik.touched.tShirtSize && formik.errors.tShirtSize}
+                            helperText={formik.touched.tShirtSize && formik.errors.tShirtSize}
+                            options={["XS", "S", "M", "L", "XL", "XXL"].map((size) => ({
+                                value: size,
+                                label: size,
+                            }))}
+                            required
+                        />
+                        <CustomSelect
+                            label="Gender"
+                            name="gender"
+                            value={formik.values.gender}
+                            onChange={formik.handleChange}
+                            onBlur={formik.handleBlur}
+                            error={formik.touched.gender && formik.errors.gender}
+                            helperText={formik.touched.gender && formik.errors.gender}
+                            options={[
+                                { value: "male", label: "Male" },
+                                { value: "female", label: "Female" },
+                                { value: "other", label: "Other" },
+                            ]}
+                            required
+                        />
+                        <CustomInput
+                            label="Region"
+                            name="region"
+                            value={formik.values.region}
+                            onChange={formik.handleChange}
+                            onBlur={formik.handleBlur}
+                            error={formik.touched.region && formik.errors.region}
+                            helperText={formik.touched.region && formik.errors.region}
+                            required
+                        />
+                        <CustomInput
+                            label="Council"
+                            name="council"
+                            value={formik.values.council}
+                            onChange={formik.handleChange}
+                            onBlur={formik.handleBlur}
+                            error={formik.touched.council && formik.errors.council}
+                            helperText={formik.touched.council && formik.errors.council}
+                            required
+                        />
+                    </div>
 
-      <DetailModal
-        open={Boolean(viewRow)}
-        onClose={() => setViewRow(null)}
-        title={viewName || "Player details"}
-        subtitle={viewRow?.yskNo}
-        badge={viewRow?.gender}
-        items={viewItems}
-        maxWidth="640px"
-      />
+                    <div className="grid gap-3 sm:grid-cols-2">
+                        <div>
+                            <CustomInput
+                                label="Photo"
+                                name="photoFile"
+                                type="file"
+                                value={photoFileName}
+                                onChange={handlePhotoSelect}
+                                disabled={
+                                    !canUploadImages ||
+                                    uploadingPhoto ||
+                                    formik.isSubmitting ||
+                                    Boolean(cropState)
+                                }
+                                helperText={
+                                    !canUploadImages
+                                        ? "Fill all fields above to enable photo upload."
+                                        : uploadingPhoto
+                                            ? "Uploading photo..."
+                                            : photo.awsId
+                                                ? photo.name
+                                                : " "
+                                }
+                            />
+                            {photoPreview ? (
+                                <img
+                                    src={photoPreview}
+                                    alt="Player photo preview"
+                                    className="mt-2 h-28 w-28 rounded-lg border border-line object-cover"
+                                />
+                            ) : null}
+                        </div>
 
-      <ConfirmModal
-        open={Boolean(deleteTarget)}
-        title="Delete player?"
-        description={getDeleteDescription(deleteName)}
-        onClose={() => setDeleteTarget(null)}
-        onConfirm={handleDelete}
-      />
-    </PageShell>
-  );
+                        <div>
+                            <CustomInput
+                                label="Aadhaar card"
+                                name="aadharFile"
+                                type="file"
+                                value={aadharFileName}
+                                onChange={handleAadharSelect}
+                                disabled={
+                                    !canUploadImages ||
+                                    uploadingAadhar ||
+                                    formik.isSubmitting ||
+                                    Boolean(cropState)
+                                }
+                                helperText={
+                                    !canUploadImages
+                                        ? "Fill all fields above to enable Aadhaar upload."
+                                        : uploadingAadhar
+                                            ? "Uploading Aadhaar..."
+                                            : aadharCard.awsId
+                                                ? aadharCard.name
+                                                : " "
+                                }
+                            />
+                            {aadharPreview ? (
+                                <img
+                                    src={aadharPreview}
+                                    alt="Aadhaar preview"
+                                    className="mt-2 h-28 w-full max-w-[220px] rounded-lg border border-line object-cover"
+                                />
+                            ) : aadharCard.awsId ? (
+                                <p className="mt-2 text-xs text-ink-muted">
+                                    Uploaded: {aadharCard.name}
+                                </p>
+                            ) : null}
+                        </div>
+                    </div>
+
+                    <div className="mt-1 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                        <Button
+                            variant="secondary"
+                            onClick={() => closeForm()}
+                            disabled={
+                                formik.isSubmitting || uploadingPhoto || uploadingAadhar
+                            }
+                        >
+                            Cancel
+                        </Button>
+                        <Button
+                            type="submit"
+                            disabled={
+                                !formik.isValid ||
+                                uploadingPhoto ||
+                                uploadingAadhar ||
+                                Boolean(cropState)
+                            }
+                            loading={formik.isSubmitting}
+                        >
+                            {editingRow ? "Update player" : "Save player"}
+                        </Button>
+                    </div>
+                </form>
+            </FormModal>
+
+            <ImageCropModal
+                open={Boolean(cropState)}
+                imageSrc={cropState?.src || ""}
+                title={
+                    cropState?.kind === "aadhaar" ? "Crop Aadhaar card" : "Crop photo"
+                }
+                aspect={cropState?.kind === "aadhaar" ? 1.586 : 1}
+                cropShape="rect"
+                confirmLabel="Upload"
+                onCancel={closeCropModal}
+                onConfirm={handleCropConfirm}
+            />
+
+            <DetailModal
+                open={Boolean(viewRow)}
+                onClose={() => setViewRow(null)}
+                title={viewName || "Player details"}
+                subtitle={viewRow?.yskNo}
+                badge={viewRow?.gender}
+                items={viewItems}
+                maxWidth="640px"
+            />
+
+            <ConfirmModal
+                open={Boolean(deleteTarget)}
+                title="Delete player?"
+                description={getDeleteDescription(deleteName)}
+                onClose={() => setDeleteTarget(null)}
+                onConfirm={handleDelete}
+            />
+        </PageShell>
+    );
 };
 
 export default Players;
