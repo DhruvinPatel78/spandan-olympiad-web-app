@@ -6,14 +6,23 @@ import theme from "./theme";
 import PrivateRoute from "./util/PrivateRoute";
 import { getCurrentUser } from "./util/authApi";
 import { logout, setUser } from "./store/authSlice";
-import Landing from "./Pages/Landing";
 import Login from "./Pages/Login";
-import Signup from "./Pages/Signup";
-import Olympiads from "./Pages/Olympiads";
-import Register from "./Pages/Register";
+import ForgotPassword from "./Pages/ForgotPassword";
 import Dashboard from "./Pages/Dashboard";
-import AdminOlympiads from "./Pages/Admin/Olympiads";
-import AdminRegistrations from "./Pages/Admin/Registrations";
+import Profile from "./Pages/Profile";
+import Users from "./Pages/Users";
+import Players from "./Pages/Players";
+import Teams from "./Pages/Teams";
+import AddTeam from "./Pages/Teams/AddTeam";
+import Events from "./Pages/Events";
+import EventForm from "./Pages/Events/EventForm";
+import Logs from "./Pages/Logs";
+import LogDetails from "./Pages/Logs/Details";
+
+const RootRedirect = () => {
+  const { loggedIn } = useSelector((state) => state.auth);
+  return <Navigate to={loggedIn ? "/dashboard" : "/login"} replace />;
+};
 
 function App() {
   const dispatch = useDispatch();
@@ -30,11 +39,9 @@ function App() {
     <ThemeProvider theme={theme}>
       <CssBaseline />
       <Routes>
-        <Route path="/" element={<Landing />} />
+        <Route path="/" element={<RootRedirect />} />
         <Route path="/login" element={<Login />} />
-        <Route path="/signup" element={<Signup />} />
-        <Route path="/olympiads" element={<Olympiads />} />
-        <Route path="/register/:slug" element={<Register />} />
+        <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route
           path="/dashboard"
           element={
@@ -44,22 +51,94 @@ function App() {
           }
         />
         <Route
-          path="/admin/olympiads"
+          path="/profile"
           element={
-            <PrivateRoute adminOnly>
-              <AdminOlympiads />
+            <PrivateRoute>
+              <Profile />
             </PrivateRoute>
           }
         />
         <Route
-          path="/admin/registrations"
+          path="/users"
           element={
-            <PrivateRoute adminOnly>
-              <AdminRegistrations />
+            <PrivateRoute roles={["admin", "manager"]}>
+              <Users />
             </PrivateRoute>
           }
         />
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route
+          path="/players"
+          element={
+            <PrivateRoute>
+              <Players />
+            </PrivateRoute>
+          }
+        />
+        <Route
+          path="/teams"
+          element={
+            <PrivateRoute>
+              <Teams />
+            </PrivateRoute>
+          }
+        />
+        <Route
+          path="/teams/new"
+          element={
+            <PrivateRoute>
+              <AddTeam />
+            </PrivateRoute>
+          }
+        />
+        <Route
+          path="/teams/:id/edit"
+          element={
+            <PrivateRoute roles={["admin"]}>
+              <AddTeam />
+            </PrivateRoute>
+          }
+        />
+        <Route
+          path="/events"
+          element={
+            <PrivateRoute roles={["admin", "manager"]}>
+              <Events />
+            </PrivateRoute>
+          }
+        />
+        <Route
+          path="/events/new"
+          element={
+            <PrivateRoute roles={["admin"]}>
+              <EventForm />
+            </PrivateRoute>
+          }
+        />
+        <Route
+          path="/events/:id/edit"
+          element={
+            <PrivateRoute roles={["admin"]}>
+              <EventForm />
+            </PrivateRoute>
+          }
+        />
+        <Route
+          path="/logs"
+          element={
+            <PrivateRoute adminOnly>
+              <Logs />
+            </PrivateRoute>
+          }
+        />
+        <Route
+          path="/logs/:id"
+          element={
+            <PrivateRoute adminOnly>
+              <LogDetails />
+            </PrivateRoute>
+          }
+        />
+        <Route path="*" element={<RootRedirect />} />
       </Routes>
     </ThemeProvider>
   );

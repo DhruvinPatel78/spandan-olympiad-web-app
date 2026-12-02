@@ -1,0 +1,117 @@
+import { Modal, Paper } from "@mui/material";
+import CloseIcon from "@mui/icons-material/Close";
+
+export default function AppModal({
+  open,
+  onClose,
+  children,
+  className = "",
+  maxWidth = "480px",
+  width,
+  height,
+  fullScreenOnMobile = false,
+  paperClassName = "",
+  disableAutoFocus = false,
+}) {
+  const handleClose = (_event, reason) => {
+    if (reason === "backdropClick") return;
+    onClose?.();
+  };
+
+  return (
+    <Modal
+      open={open}
+      onClose={handleClose}
+      disableAutoFocus={disableAutoFocus}
+      className={`flex justify-center p-0 md:items-center md:p-4 ${
+        fullScreenOnMobile ? "items-stretch" : "items-end"
+      }`}
+      sx={{
+        "& .MuiModal-backdrop": {
+          background: "rgba(107, 26, 120, 0.32) !important",
+          backdropFilter: "blur(4px)",
+        },
+      }}
+    >
+      <Paper
+        elevation={0}
+        className={`app-modal-paper flex w-full flex-col overflow-hidden outline-none md:!rounded-xl ${
+          fullScreenOnMobile
+            ? "!rounded-none !max-h-[100dvh] md:!rounded-xl md:!max-h-none"
+            : `!rounded-t-2xl ${height ? "" : "!max-h-[min(92dvh,92vh)]"}`
+        } ${paperClassName}`}
+        sx={{
+          maxWidth,
+          width: width || undefined,
+          height: height || undefined,
+          maxHeight: height || undefined,
+          boxShadow: "0 16px 48px rgba(107, 26, 120, 0.18)",
+          "@media (max-width: 767.95px)": fullScreenOnMobile
+            ? {
+                maxWidth: "100%",
+                width: "100%",
+                height: "100dvh",
+                maxHeight: "100dvh",
+                borderRadius: 0,
+              }
+            : {
+                maxWidth: width ? width : "100%",
+                width: width || "100%",
+                height: height || undefined,
+                maxHeight: height || undefined,
+              },
+        }}
+      >
+        <div className={`relative flex min-h-0 min-w-0 flex-1 flex-col ${className}`}>
+          {children}
+        </div>
+      </Paper>
+    </Modal>
+  );
+}
+
+export function FormModal({
+  open,
+  onClose,
+  title,
+  children,
+  maxWidth = "600px",
+  width,
+  height,
+  fullScreenOnMobile = false,
+  className = "",
+  contentClassName = "",
+  disableAutoFocus = false,
+}) {
+  return (
+    <AppModal
+      open={Boolean(open)}
+      onClose={onClose}
+      maxWidth={maxWidth}
+      width={width}
+      height={height}
+      fullScreenOnMobile={fullScreenOnMobile}
+      disableAutoFocus={disableAutoFocus}
+      className={`flex min-h-0 flex-1 flex-col overflow-hidden p-4 pb-5 ${className}`}
+    >
+      <div className="flex shrink-0 items-start justify-between gap-3">
+        <h2 className="min-w-0 break-words pr-2 text-lg font-semibold leading-snug text-primary">
+          {title}
+        </h2>
+        <button
+          type="button"
+          aria-label="Close"
+          onClick={onClose}
+          className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-md p-2 text-primary hover:bg-primary-soft md:min-h-0 md:min-w-0 md:p-1"
+        >
+          <CloseIcon fontSize="small" />
+        </button>
+      </div>
+      <div
+        className={`mt-3 pt-3 min-h-0 flex-1 overflow-y-auto overscroll-contain ${contentClassName}`}
+      >
+        {children}
+      </div>
+    </AppModal>
+  );
+}
