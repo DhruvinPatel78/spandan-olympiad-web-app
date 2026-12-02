@@ -6,6 +6,16 @@ import store from "./store";
 import App from "./App.jsx";
 import "./index.css";
 
+const removeNetlifyBadge = () => {
+  document.getElementById("nl-badge-frame")?.remove();
+};
+
+removeNetlifyBadge();
+new MutationObserver(removeNetlifyBadge).observe(document.body, {
+  childList: true,
+  subtree: true,
+});
+
 createRoot(document.getElementById("root")).render(
   <StrictMode>
     <Provider store={store}>
