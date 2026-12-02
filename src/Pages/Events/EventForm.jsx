@@ -15,6 +15,7 @@ import {
 import { addEvent, getEvent, updateEvent } from "../../util/eventApi";
 import { getAllSports } from "../../util/sportApi";
 import { getAllTeams } from "../../util/teamApi";
+import { getRegionLabel } from "../../util/locationOptions";
 
 const emptyForm = {
   eventName: "",
@@ -34,6 +35,7 @@ const emptyForm = {
 const eventTypeOptions = [
   { value: "male", label: "Male" },
   { value: "female", label: "Female" },
+  { value: "mixed", label: "Mixed" },
 ];
 
 const toDateTimeLocal = (value) => {
@@ -89,7 +91,7 @@ const EventForm = () => {
         .required("Required")
         .notOneOf([Yup.ref("team1")], "Team 2 must be different"),
       eventType: Yup.string()
-        .oneOf(["male", "female"], "Select Male or Female")
+        .oneOf(["male", "female", "mixed"], "Select Male, Female, or Mixed")
         .required("Required"),
       sport: Yup.string().required("Required"),
       eventGround: Yup.string().required("Required"),
@@ -214,7 +216,7 @@ const EventForm = () => {
     () =>
       filteredTeams.map((team) => ({
         value: String(team.id),
-        label: `${team.teamName}${team.region ? ` (${team.region})` : ""}`,
+        label: `${team.teamName}${team.region ? ` (${getRegionLabel(team.region)})` : ""}`,
       })),
     [filteredTeams],
   );

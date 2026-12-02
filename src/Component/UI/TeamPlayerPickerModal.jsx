@@ -4,6 +4,7 @@ import { FormModal } from "./AppModal";
 import Button from "./Button";
 import PlayerSelectCard from "./PlayerSelectCard";
 import { listPlayers } from "../../util/playerApi";
+import { getCouncilLabel, getRegionLabel } from "../../util/locationOptions";
 import { validateTeamPlayers } from "../../util/validateTeamPlayers";
 
 export default function TeamPlayerPickerModal({
@@ -116,7 +117,7 @@ export default function TeamPlayerPickerModal({
         <p className="shrink-0 text-sm text-ink-muted">
           Showing players from{" "}
           <span className="font-semibold text-primary">
-            {region || "—"} / {council || "—"}
+            {getRegionLabel(region) || "—"} / {getCouncilLabel(council) || "—"}
           </span>
         </p>
 

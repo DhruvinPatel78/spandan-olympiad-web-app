@@ -8,6 +8,7 @@ import CheckroomOutlinedIcon from "@mui/icons-material/CheckroomOutlined";
 import PersonOutlineOutlinedIcon from "@mui/icons-material/PersonOutlineOutlined";
 import PlaceOutlinedIcon from "@mui/icons-material/PlaceOutlined";
 import CloseIcon from "@mui/icons-material/Close";
+import { getCouncilLabel, getRegionLabel } from "../../util/locationOptions";
 import toPascalCase from "../../util/toPascalCase";
 
 const initialsFromName = (firstName = "", lastName = "") => {
@@ -155,12 +156,15 @@ export default function PlayerSelectCard({
         </button>
 
         <div className="min-w-0 flex-1 p-3 pr-8">
-          <div className="flex items-start justify-between gap-2">
-            <h3 className="min-w-0 truncate text-[15px] font-semibold leading-tight text-ink">
+          <div className="min-w-0">
+            <h3 className="truncate text-[15px] font-semibold leading-tight text-ink">
               {fullName}
             </h3>
             {player?.region ? (
-              <span className="shrink-0 rounded-full bg-primary-soft px-2 py-0.5 text-[10px] font-semibold text-primary">
+              <span
+                title={getRegionLabel(player.region)}
+                className="mt-1 inline-flex rounded-full bg-primary-soft px-2 py-0.5 text-[10px] font-semibold text-primary"
+              >
                 {player.region}
               </span>
             ) : null}
@@ -205,7 +209,7 @@ export default function PlayerSelectCard({
             <MetaItem icon={PersonOutlineOutlinedIcon}>{genderLabel}</MetaItem>
             <Dot />
             <MetaItem icon={PlaceOutlinedIcon}>
-              {player?.council || "—"}
+              {getCouncilLabel(player?.council) || "—"}
             </MetaItem>
           </div>
         </div>

@@ -8,6 +8,7 @@ import SportsScoreOutlinedIcon from "@mui/icons-material/SportsScoreOutlined";
 import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
 import ModeEditOutlineOutlinedIcon from "@mui/icons-material/ModeEditOutlineOutlined";
 import DeleteOutlineOutlinedIcon from "@mui/icons-material/DeleteOutlineOutlined";
+import { getCouncilLabel, getRegionLabel } from "../../util/locationOptions";
 import toPascalCase from "../../util/toPascalCase";
 
 const initialsFromName = (name = "") => {
@@ -85,8 +86,11 @@ export default function TeamMobileCard({
               {teamName}
             </button>
             {team?.region ? (
-              <span className="shrink-0 rounded-full bg-primary-soft px-2.5 py-0.5 text-[11px] font-semibold text-primary">
-                {team.region}
+              <span
+                title={getRegionLabel(team.region)}
+                className="max-w-[46%] shrink truncate rounded-full bg-primary-soft px-2.5 py-0.5 text-[11px] font-semibold text-primary"
+              >
+                {getRegionLabel(team.region)}
               </span>
             ) : null}
           </div>
@@ -130,7 +134,7 @@ export default function TeamMobileCard({
             ) : null}
             <Dot />
             <MetaItem icon={PlaceOutlinedIcon}>
-              {team?.council || "—"}
+              {getCouncilLabel(team?.council) || "—"}
             </MetaItem>
             <Dot />
             <MetaItem icon={BusinessOutlinedIcon}>

@@ -8,6 +8,7 @@ import PlaceOutlinedIcon from "@mui/icons-material/PlaceOutlined";
 import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
 import ModeEditOutlineOutlinedIcon from "@mui/icons-material/ModeEditOutlineOutlined";
 import DeleteOutlineOutlinedIcon from "@mui/icons-material/DeleteOutlineOutlined";
+import { getCouncilLabel, getRegionLabel } from "../../util/locationOptions";
 import toPascalCase from "../../util/toPascalCase";
 
 const initialsFromName = (firstName = "", lastName = "") => {
@@ -84,8 +85,11 @@ export default function PlayerMobileCard({
               {fullName}
             </button>
             {player?.region ? (
-              <span className="shrink-0 rounded-full bg-primary-soft px-2.5 py-0.5 text-[11px] font-semibold text-primary">
-                {player.region}
+              <span
+                title={getRegionLabel(player.region)}
+                className="max-w-[46%] shrink truncate rounded-full bg-primary-soft px-2.5 py-0.5 text-[11px] font-semibold text-primary"
+              >
+                {getRegionLabel(player.region)}
               </span>
             ) : null}
           </div>
@@ -122,7 +126,7 @@ export default function PlayerMobileCard({
             <MetaItem icon={PersonOutlineOutlinedIcon}>{genderLabel}</MetaItem>
             <Dot />
             <MetaItem icon={PlaceOutlinedIcon}>
-              {player?.council || "—"}
+              {getCouncilLabel(player?.council) || "—"}
             </MetaItem>
           </div>
         </div>
