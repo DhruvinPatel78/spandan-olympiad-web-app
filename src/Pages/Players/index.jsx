@@ -33,12 +33,46 @@ import toPascalCase from "../../util/toPascalCase.js";
 import {
     COUNCIL_OPTIONS,
     REGION_OPTIONS,
+    councilsForRegions,
     getCouncilLabel,
-    getRegionCouncil,
     getRegionLabel,
+    regionsForCouncils,
 } from "../../util/locationOptions";
 
 const TODAY_ISO = new Date().toISOString().slice(0, 10);
+
+const T_SHIRT_OPTIONS = [
+    "XXS",
+    "XS",
+    "S",
+    "M",
+    "L",
+    "XL",
+    "XXL",
+    "3XL",
+    "4XL",
+    "5XL",
+    "6XL",
+].map((size) => ({ value: size, label: size }));
+
+const GENDER_OPTIONS = [
+    { value: "male", label: "Male" },
+    { value: "female", label: "Female" },
+    { value: "other", label: "Other" },
+];
+
+const emptyPlayerFilters = {
+    regions: [],
+    councils: [],
+    genders: [],
+    tShirtSizes: [],
+};
+
+const playerFiltersEmpty = (value = emptyPlayerFilters) =>
+    !value.regions.length &&
+    !value.councils.length &&
+    !value.genders.length &&
+    !value.tShirtSizes.length;
 
 const emptyForm = {
     firstName: "",
@@ -115,6 +149,8 @@ const Players = () => {
     const [viewRow, setViewRow] = useState(null);
     const [deleteTarget, setDeleteTarget] = useState(null);
     const [q, setQ] = useState("");
+    const [filters, setFilters] = useState(emptyPlayerFilters);
+    const filtersRef = useRef(emptyPlayerFilters);
     const [error, setError] = useState("");
     const [photo, setPhoto] = useState(emptyFileRef);
     const [aadharCard, setAadharCard] = useState(emptyFileRef);
@@ -135,12 +171,65 @@ const Players = () => {
     photoRef.current = photo;
     aadharRef.current = aadharCard;
 
-    const loadPlayers = useCallback(async (search = "") => {
+    const resetPlayerList = () => {
+        setQ("");
+        filtersRef.current = emptyPlayerFilters;
+        setFilters(emptyPlayerFilters);
+        loadPlayers("", emptyPlayerFilters);
+    };
+
+    const commitPlayerFilters = (previous, next) => {
+        filtersRef.current = next;
+        setFilters(next);
+        if (!playerFiltersEmpty(previous) && playerFiltersEmpty(next)) {
+            resetPlayerList();
+        }
+    };
+
+    const setFilterValues = (key, values) => {
+        const previous = filtersRef.current;
+        commitPlayerFilters(previous, { ...previous, [key]: values });
+    };
+
+    const handleRegionFilter = (regions) => {
+        const previous = filtersRef.current;
+        commitPlayerFilters(previous, {
+            ...previous,
+            regions,
+            councils: regions.length ? councilsForRegions(regions) : [],
+        });
+    };
+
+    const handleCouncilFilter = (councils) => {
+        const previous = filtersRef.current;
+        const allowed = regionsForCouncils(councils);
+        commitPlayerFilters(previous, {
+            ...previous,
+            councils,
+            regions: councils.length
+                ? previous.regions.filter((code) => allowed.has(String(code).toUpperCase()))
+                : previous.regions,
+        });
+    };
+
+    const regionFilterOptions = useMemo(() => {
+        if (!filters.councils.length || filters.regions.length) return REGION_OPTIONS;
+        const allowed = regionsForCouncils(filters.councils);
+        return REGION_OPTIONS.filter((option) => allowed.has(option.value));
+    }, [filters.councils, filters.regions]);
+
+    const loadPlayers = useCallback(async (search = "", activeFilters = filtersRef.current) => {
+        const applied = activeFilters || emptyPlayerFilters;
+        const asList = (items) => (items?.length ? items.join(",") : undefined);
         setLoading(true);
         setError("");
         try {
             const res = await listPlayers({
                 q: search || undefined,
+                region: asList(applied.regions),
+                council: asList(applied.councils),
+                gender: asList(applied.genders),
+                tShirtSize: asList(applied.tShirtSizes),
                 limit: 100,
             });
             setRows(res.data || []);
@@ -669,13 +758,59 @@ const Players = () => {
 
             <SearchToolbar
                 value={q}
-                onChange={(e) => setQ(e.target.value)}
-                onApply={() => loadPlayers(q)}
-                onReset={() => {
-                    setQ("");
-                    loadPlayers("");
+                onChange={(e) => {
+                    const next = e.target.value;
+                    setQ(next);
+                    if (!next.trim() && playerFiltersEmpty(filtersRef.current)) {
+                        loadPlayers("", emptyPlayerFilters);
+                    }
                 }}
-            />
+                onApply={() => {
+                    if (!q.trim() && playerFiltersEmpty(filtersRef.current)) {
+                        resetPlayerList();
+                        return;
+                    }
+                    loadPlayers(q);
+                }}
+                onReset={resetPlayerList}
+            >
+                <CustomAutocomplete
+                    multiple
+                    size="small"
+                    label="Region"
+                    placeholder="All regions"
+                    value={filters.regions}
+                    options={regionFilterOptions}
+                    onChange={handleRegionFilter}
+                />
+                <CustomAutocomplete
+                    multiple
+                    size="small"
+                    label="Council"
+                    placeholder="All councils"
+                    value={filters.councils}
+                    options={COUNCIL_OPTIONS}
+                    onChange={handleCouncilFilter}
+                />
+                <CustomAutocomplete
+                    multiple
+                    size="small"
+                    label="Gender"
+                    placeholder="All genders"
+                    value={filters.genders}
+                    options={GENDER_OPTIONS}
+                    onChange={(next) => setFilterValues("genders", next)}
+                />
+                <CustomAutocomplete
+                    multiple
+                    size="small"
+                    label="T-shirt size"
+                    placeholder="All sizes"
+                    value={filters.tShirtSizes}
+                    options={T_SHIRT_OPTIONS}
+                    onChange={(next) => setFilterValues("tShirtSizes", next)}
+                />
+            </SearchToolbar>
 
             {error && !open ? (
                 <p className="mb-3 text-sm text-red-600">{error}</p>
@@ -769,10 +904,7 @@ const Players = () => {
                                 onBlur={formik.handleBlur}
                                 error={formik.touched.tShirtSize && formik.errors.tShirtSize}
                                 helperText={formik.touched.tShirtSize && formik.errors.tShirtSize}
-                                options={["XXS", "XS", "S", "M", "L", "XL", "XXL", "3XL", "4XL", "5XL", "6XL"].map((size) => ({
-                                    value: size,
-                                    label: size,
-                                }))}
+                                options={T_SHIRT_OPTIONS}
                                 required
                             />
                             <CustomSelect
@@ -783,11 +915,7 @@ const Players = () => {
                                 onBlur={formik.handleBlur}
                                 error={formik.touched.gender && formik.errors.gender}
                                 helperText={formik.touched.gender && formik.errors.gender}
-                                options={[
-                                    { value: "male", label: "Male" },
-                                    { value: "female", label: "Female" },
-                                    { value: "other", label: "Other" },
-                                ]}
+                                options={GENDER_OPTIONS}
                                 required
                             />
                         </div>

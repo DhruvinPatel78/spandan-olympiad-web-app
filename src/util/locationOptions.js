@@ -176,6 +176,13 @@ export const getRegionCouncil = (code) => {
   return councilByRegion[key] || "";
 };
 
+export const councilsForRegions = (regionCodes = []) => [
+  ...new Set(regionCodes.map((code) => getRegionCouncil(code)).filter(Boolean)),
+];
+
+export const regionsForCouncils = (councilNames = []) =>
+  new Set(councilNames.flatMap((name) => getCouncil(name)?.region || []));
+
 export const REGION_OPTIONS = Object.values(REGION_DATA).map((region) => ({
   value: region.code,
   name: region.label,

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useSelector } from "react-redux";
 import AddIcon from "@mui/icons-material/Add";
@@ -7,6 +7,7 @@ import { PageShell } from "../../Component/layout";
 import {
   Button,
   ConfirmModal,
+  CustomAutocomplete,
   DataTable,
   DetailModal,
   getDeleteDescription,
@@ -18,8 +19,35 @@ import {
 } from "../../Component/UI";
 import { deleteTeams, listTeams } from "../../util/teamApi";
 import { findPlayerIdByName } from "../../util/teamCaptain";
-import { getCouncilLabel, getRegionLabel } from "../../util/locationOptions";
+import { getAllSports } from "../../util/sportApi";
+import {
+  COUNCIL_OPTIONS,
+  REGION_OPTIONS,
+  councilsForRegions,
+  getCouncilLabel,
+  getRegionLabel,
+  regionsForCouncils,
+} from "../../util/locationOptions";
 import toPascalCase from "../../util/toPascalCase";
+
+const TEAM_TYPE_OPTIONS = [
+  { value: "male", label: "Male" },
+  { value: "female", label: "Female" },
+  { value: "mixed", label: "Mixed" },
+];
+
+const emptyTeamFilters = {
+  regions: [],
+  councils: [],
+  sports: [],
+  teamTypes: [],
+};
+
+const teamFiltersEmpty = (value = emptyTeamFilters) =>
+  !value.regions.length &&
+  !value.councils.length &&
+  !value.sports.length &&
+  !value.teamTypes.length;
 
 const Teams = () => {
   const navigate = useNavigate();
@@ -31,15 +59,80 @@ const Teams = () => {
   const [viewRow, setViewRow] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [q, setQ] = useState("");
+  const [filters, setFilters] = useState(emptyTeamFilters);
+  const [sports, setSports] = useState([]);
   const [error, setError] = useState("");
   const [previewImage, setPreviewImage] = useState(null);
+  const filtersRef = useRef(emptyTeamFilters);
 
-  const loadTeams = useCallback(async (search = "") => {
+  const resetTeamList = () => {
+    setQ("");
+    filtersRef.current = emptyTeamFilters;
+    setFilters(emptyTeamFilters);
+    loadTeams("", emptyTeamFilters);
+  };
+
+  const commitTeamFilters = (previous, next) => {
+    filtersRef.current = next;
+    setFilters(next);
+    if (!teamFiltersEmpty(previous) && teamFiltersEmpty(next)) {
+      resetTeamList();
+    }
+  };
+
+  const setFilterValues = (key, values) => {
+    const previous = filtersRef.current;
+    commitTeamFilters(previous, { ...previous, [key]: values });
+  };
+
+  const handleRegionFilter = (regions) => {
+    const previous = filtersRef.current;
+    commitTeamFilters(previous, {
+      ...previous,
+      regions,
+      councils: regions.length ? councilsForRegions(regions) : previous.councils,
+    });
+  };
+
+  const handleCouncilFilter = (councils) => {
+    const previous = filtersRef.current;
+    const allowed = regionsForCouncils(councils);
+    commitTeamFilters(previous, {
+      ...previous,
+      councils,
+      regions: councils.length
+        ? previous.regions.filter((code) => allowed.has(String(code).toUpperCase()))
+        : previous.regions,
+    });
+  };
+
+  const regionFilterOptions = useMemo(() => {
+    if (!filters.councils.length || filters.regions.length) return REGION_OPTIONS;
+    const allowed = regionsForCouncils(filters.councils);
+    return REGION_OPTIONS.filter((option) => allowed.has(option.value));
+  }, [filters.councils, filters.regions]);
+
+  const sportOptions = useMemo(
+    () =>
+      sports.map((sport) => ({
+        value: String(sport.id),
+        label: sport.sportName,
+      })),
+    [sports],
+  );
+
+  const loadTeams = useCallback(async (search = "", activeFilters = filtersRef.current) => {
+    const applied = activeFilters || emptyTeamFilters;
+    const asList = (items) => (items?.length ? items.join(",") : undefined);
     setLoading(true);
     setError("");
     try {
       const res = await listTeams({
         q: search || undefined,
+        region: asList(applied.regions),
+        council: asList(applied.councils),
+        sport: asList(applied.sports),
+        teamType: asList(applied.teamTypes),
         limit: 100,
       });
       setRows(res.data || []);
@@ -56,6 +149,23 @@ const Teams = () => {
   useEffect(() => {
     loadTeams();
   }, [loadTeams]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const loadSports = async () => {
+      try {
+        const res = await getAllSports();
+        if (cancelled) return;
+        setSports(Array.isArray(res) ? res : res?.data || []);
+      } catch {
+        if (!cancelled) setSports([]);
+      }
+    };
+    loadSports();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (!previewImage) return undefined;
@@ -283,13 +393,59 @@ const Teams = () => {
 
       <SearchToolbar
         value={q}
-        onChange={(e) => setQ(e.target.value)}
-        onApply={() => loadTeams(q)}
-        onReset={() => {
-          setQ("");
-          loadTeams("");
+        onChange={(e) => {
+          const next = e.target.value;
+          setQ(next);
+          if (!next.trim() && teamFiltersEmpty(filtersRef.current)) {
+            loadTeams("", emptyTeamFilters);
+          }
         }}
-      />
+        onApply={() => {
+          if (!q.trim() && teamFiltersEmpty(filtersRef.current)) {
+            resetTeamList();
+            return;
+          }
+          loadTeams(q);
+        }}
+        onReset={resetTeamList}
+      >
+        <CustomAutocomplete
+          multiple
+          size="small"
+          label="Region"
+          placeholder="All regions"
+          value={filters.regions}
+          options={regionFilterOptions}
+          onChange={handleRegionFilter}
+        />
+        <CustomAutocomplete
+          multiple
+          size="small"
+          label="Council"
+          placeholder="All councils"
+          value={filters.councils}
+          options={COUNCIL_OPTIONS}
+          onChange={handleCouncilFilter}
+        />
+        <CustomAutocomplete
+          multiple
+          size="small"
+          label="Sport"
+          placeholder="All sports"
+          value={filters.sports}
+          options={sportOptions}
+          onChange={(next) => setFilterValues("sports", next)}
+        />
+        <CustomAutocomplete
+          multiple
+          size="small"
+          label="Type"
+          placeholder="All types"
+          value={filters.teamTypes}
+          options={TEAM_TYPE_OPTIONS}
+          onChange={(next) => setFilterValues("teamTypes", next)}
+        />
+      </SearchToolbar>
 
       {error ? <p className="mb-3 text-sm text-red-600">{error}</p> : null}
 
