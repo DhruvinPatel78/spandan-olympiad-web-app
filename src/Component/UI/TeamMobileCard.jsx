@@ -4,6 +4,7 @@ import PlaceOutlinedIcon from "@mui/icons-material/PlaceOutlined";
 import GroupsOutlinedIcon from "@mui/icons-material/GroupsOutlined";
 import BadgeOutlinedIcon from "@mui/icons-material/BadgeOutlined";
 import BusinessOutlinedIcon from "@mui/icons-material/BusinessOutlined";
+import SportsScoreOutlinedIcon from "@mui/icons-material/SportsScoreOutlined";
 import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
 import ModeEditOutlineOutlinedIcon from "@mui/icons-material/ModeEditOutlineOutlined";
 import DeleteOutlineOutlinedIcon from "@mui/icons-material/DeleteOutlineOutlined";
@@ -119,6 +120,14 @@ export default function TeamMobileCard({
 
           <div className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[12px] text-ink-muted">
             <MetaItem icon={PersonOutlineOutlinedIcon}>{typeLabel}</MetaItem>
+            {team?.sport?.sportName ? (
+              <>
+                <Dot />
+                <MetaItem icon={SportsScoreOutlinedIcon}>
+                  {team.sport.sportName}
+                </MetaItem>
+              </>
+            ) : null}
             <Dot />
             <MetaItem icon={PlaceOutlinedIcon}>
               {team?.council || "—"}
