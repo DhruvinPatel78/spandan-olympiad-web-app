@@ -10,6 +10,7 @@ import {
   CustomAutocomplete,
   DataTable,
   DetailModal,
+  ExportMenu,
   getDeleteDescription,
   PageHeader,
   PlayerSelectCard,
@@ -382,12 +383,19 @@ const Teams = () => {
         title="Teams"
         description={`${total} total teams`}
         actions={
-          <Button
-            icon={<AddIcon fontSize="small" />}
-            onClick={() => navigate("/teams/new")}
-          >
-            Add team
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <ExportMenu
+              module="teams"
+              filters={{ q }}
+              onError={setError}
+            />
+            <Button
+              icon={<AddIcon fontSize="small" />}
+              onClick={() => navigate("/teams/new")}
+            >
+              Add team
+            </Button>
+          </div>
         }
       />
 
@@ -472,6 +480,104 @@ const Teams = () => {
         items={viewItems}
         topContent={viewRow ? viewPhotoContent : null}
         bottomContent={viewRow ? viewPlayersContent : null}
+        exportRecordType="team"
+        exportMeta={
+          viewRow
+            ? {
+                team: {
+                  teamName: viewRow.teamName,
+                  teamType: toPascalCase(viewRow.teamType),
+                  sportName: viewRow.sport?.sportName || "",
+                  sponsor: viewRow.sponsor || "",
+                  region: getRegionLabel(viewRow.region),
+                  council: getCouncilLabel(viewRow.council),
+                  captain: viewRow.captain || "",
+                  viceCaptain: viewRow.viceCaptain || "",
+                  contactPersonName: viewRow.contactPersonName || "",
+                  contactPersonNumber: viewRow.contactPersonNumber || "",
+                  photo: viewRow.photo || null,
+                },
+                players: viewPlayers.map((player) => {
+                  const role = getViewPlayerRole(player.id);
+                  return {
+                    id: player.id,
+                    name:
+                      `${player.firstName || ""} ${player.lastName || ""}`.trim() ||
+                      "—",
+                    role:
+                      role === "captain"
+                        ? "CAPTAIN"
+                        : role === "viceCaptain"
+                          ? "VICE CAPTAIN"
+                          : "PLAYER",
+                    roleShort:
+                      role === "captain"
+                        ? "C"
+                        : role === "viceCaptain"
+                          ? "VC"
+                          : "",
+                    mobile: player.mobile || "",
+                    yskNo: player.yskNo || "",
+                    tShirtSize: player.tShirtSize || "",
+                    gender: toPascalCase(player.gender) || "",
+                    photo: player.photo || null,
+                  };
+                }),
+              }
+            : null
+        }
+        exportImages={
+          viewRow?.photo?.url || viewRow?.photo?.awsId
+            ? [
+                {
+                  label: "Team Photo",
+                  url: viewRow.photo.url,
+                  awsId: viewRow.photo.awsId,
+                  placement: "header",
+                },
+              ]
+            : []
+        }
+        exportExtraTables={
+          viewPlayers.length
+            ? [
+                {
+                  title: `Team Players (${viewPlayers.length})`,
+                  sheetName: "Players",
+                  columns: [
+                    { header: "#", key: "srNo", minWidth: 6 },
+                    { header: "Photo", key: "photo", type: "image", minWidth: 12 },
+                    { header: "Player Name", key: "name", minWidth: 20 },
+                    { header: "Role", key: "role", minWidth: 14 },
+                    { header: "YSK No", key: "yskNo", minWidth: 14 },
+                    { header: "Mobile", key: "mobile", minWidth: 14 },
+                    { header: "Gender", key: "gender", minWidth: 10 },
+                    { header: "T-Shirt", key: "tShirtSize", minWidth: 10 },
+                  ],
+                  rows: viewPlayers.map((player, idx) => {
+                    const role = getViewPlayerRole(player.id);
+                    return {
+                      srNo: idx + 1,
+                      photo: player.photo || null,
+                      name:
+                        `${player.firstName || ""} ${player.lastName || ""}`.trim() ||
+                        "—",
+                      role:
+                        role === "captain"
+                          ? "Captain"
+                          : role === "viceCaptain"
+                            ? "Vice Captain"
+                            : "Player",
+                      yskNo: player.yskNo || "—",
+                      mobile: player.mobile || "—",
+                      gender: toPascalCase(player.gender) || "—",
+                      tShirtSize: player.tShirtSize || "—",
+                    };
+                  }),
+                },
+              ]
+            : []
+        }
         maxWidth="720px"
         fullScreenOnMobile
       />

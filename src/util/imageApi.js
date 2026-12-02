@@ -15,3 +15,11 @@ export const deleteImage = async (awsId) => {
   const response = await axios.delete("/image/delete", { data: { awsId } });
   return response.data;
 };
+
+export const fetchImageBlob = async (awsId) => {
+  const response = await axios.get("/image/fetch", {
+    params: { awsId },
+    responseType: "blob",
+  });
+  return response.data;
+};

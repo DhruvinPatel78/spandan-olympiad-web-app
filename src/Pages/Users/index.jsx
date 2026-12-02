@@ -11,6 +11,7 @@ import {
   CustomSelect,
   DataTable,
   DetailModal,
+  ExportMenu,
   FormModal,
   FormSectionHeading,
   getDeleteDescription,
@@ -365,11 +366,18 @@ const Users = () => {
         title="Users"
         description={`${total} total users`}
         actions={
-          isAdmin ? (
-            <Button icon={<AddIcon fontSize="small" />} onClick={openCreate}>
-              Add user
-            </Button>
-          ) : null
+          <div className="flex flex-wrap gap-2">
+            <ExportMenu
+              module="users"
+              filters={{ q }}
+              onError={setError}
+            />
+            {isAdmin ? (
+              <Button icon={<AddIcon fontSize="small" />} onClick={openCreate}>
+                Add user
+              </Button>
+            ) : null}
+          </div>
         }
       />
 

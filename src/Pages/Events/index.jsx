@@ -11,6 +11,7 @@ import {
   DataTable,
   DetailModal,
   EventCheckInModal,
+  ExportMenu,
   SportsModal,
   getDeleteDescription,
   PageHeader,
@@ -18,6 +19,8 @@ import {
   TableActions,
 } from "../../Component/UI";
 import { deleteEvents, listEvents } from "../../util/eventApi";
+import { getTeam } from "../../util/teamApi";
+import { getCouncilLabel, getRegionLabel } from "../../util/locationOptions";
 import { getAllSports } from "../../util/sportApi";
 import toPascalCase from "../../util/toPascalCase";
 
@@ -330,6 +333,11 @@ const Events = () => {
         description={`${total} total events`}
         actions={
           <div className="flex flex-wrap gap-2">
+            <ExportMenu
+              module="events"
+              filters={{ q }}
+              onError={setError}
+            />
             <Button
               variant="secondary"
               icon={<SportsSoccerOutlinedIcon fontSize="small" />}
@@ -426,6 +434,91 @@ const Events = () => {
               : "Scheduled"
         }
         items={viewItems}
+        exportRecordType="event"
+        prepareExport={async () => {
+          if (!viewRow) return null;
+          const t1Id =
+            typeof viewRow.team1 === "string"
+              ? viewRow.team1
+              : viewRow.team1?.id || viewRow.team1?._id || "";
+          const t2Id =
+            typeof viewRow.team2 === "string"
+              ? viewRow.team2
+              : viewRow.team2?.id || viewRow.team2?._id || "";
+
+          const [t1Full, t2Full] = await Promise.all([
+            t1Id ? getTeam(t1Id).catch(() => null) : Promise.resolve(null),
+            t2Id ? getTeam(t2Id).catch(() => null) : Promise.resolve(null),
+          ]);
+
+          const normalizeTeam = (full, fallback) => {
+            const src =
+              (full && typeof full === "object" ? full : null) ||
+              (fallback && typeof fallback === "object" ? fallback : {});
+            const capId = String(src.captainId || src.captain || "").trim().toLowerCase();
+            const vcId = String(src.viceCaptainId || src.viceCaptain || "").trim().toLowerCase();
+            const players = Array.isArray(src.players)
+              ? src.players
+                  .filter((p) => p && typeof p === "object")
+                  .map((p) => {
+                    const fullName =
+                      `${p.firstName || ""} ${p.lastName || ""}`.trim() || "—";
+                    const pId = String(p.id || p._id || "").trim().toLowerCase();
+                    const pNameLower = fullName.toLowerCase();
+                    let roleShort = "";
+                    if ((pId && pId === capId) || (capId && pNameLower === capId)) {
+                      roleShort = "C";
+                    } else if (
+                      (pId && pId === vcId) ||
+                      (vcId && pNameLower === vcId)
+                    ) {
+                      roleShort = "VC";
+                    }
+                    return {
+                      id: p.id || p._id,
+                      name: fullName,
+                      roleShort,
+                      mobile: p.mobile != null ? String(p.mobile) : "",
+                      yskNo: p.yskNo != null ? String(p.yskNo) : "",
+                      tShirtSize: p.tShirtSize != null ? String(p.tShirtSize) : "",
+                      photo: p.photo || null,
+                    };
+                  })
+              : [];
+            return {
+              teamName: String(src.teamName || "—"),
+              region: getRegionLabel(src.region),
+              council: getCouncilLabel(src.council),
+              captain: src.captain != null ? String(src.captain) : "",
+              viceCaptain: src.viceCaptain != null ? String(src.viceCaptain) : "",
+              contactPersonName:
+                src.contactPersonName != null ? String(src.contactPersonName) : "",
+              contactPersonNumber:
+                src.contactPersonNumber != null
+                  ? String(src.contactPersonNumber)
+                  : "",
+              photo: src.photo || null,
+              players,
+            };
+          };
+
+          return {
+            matchData: {
+              eventName: viewRow.eventName || "",
+              eventType: toPascalCase(viewRow.eventType) || "",
+              sportName: sportLabel(viewRow.sport),
+              ground: viewRow.eventGround || "—",
+              startDateTime: formatDateTime(viewRow.eventStartDateTime),
+              isTeam1CheckedIn: Boolean(viewRow.isTeam1CheckedIn),
+              isTeam2CheckedIn: Boolean(viewRow.isTeam2CheckedIn),
+              eventStarted: Boolean(viewRow.eventStarted),
+              eventEnd: Boolean(viewRow.eventEnd),
+              winningTeam: teamLabel(viewRow.winningTeam),
+              team1: normalizeTeam(t1Full, viewRow.team1),
+              team2: normalizeTeam(t2Full, viewRow.team2),
+            },
+          };
+        }}
         maxWidth="640px"
         fullScreenOnMobile
       />

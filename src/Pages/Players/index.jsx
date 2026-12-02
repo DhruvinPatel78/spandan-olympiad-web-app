@@ -13,6 +13,7 @@ import {
     CustomSelect,
     DataTable,
     DetailModal,
+    ExportMenu,
     FormModal,
     FormSectionHeading,
     getDeleteDescription,
@@ -750,9 +751,16 @@ const Players = () => {
                 title="Players"
                 description={`${total} total players`}
                 actions={
-                    <Button icon={<AddIcon fontSize="small" />} onClick={openCreate}>
-                        Add player
-                    </Button>
+                    <div className="flex flex-wrap gap-2">
+                        <ExportMenu
+                            module="players"
+                            filters={{ q }}
+                            onError={setError}
+                        />
+                        <Button icon={<AddIcon fontSize="small" />} onClick={openCreate}>
+                            Add player
+                        </Button>
+                    </div>
                 }
             />
 
@@ -1111,6 +1119,19 @@ const Players = () => {
                 items={viewItems}
                 topContent={viewRow ? viewPhotoContent : null}
                 bottomContent={viewRow ? viewAadhaarContent : null}
+                exportRecordType="player"
+                exportImages={
+                    viewRow?.photo?.url || viewRow?.photo?.awsId
+                        ? [
+                              {
+                                  label: "Player Photo",
+                                  url: viewRow.photo.url,
+                                  awsId: viewRow.photo.awsId,
+                                  placement: "header",
+                              },
+                          ]
+                        : []
+                }
                 maxWidth="640px"
                 fullScreenOnMobile
             />

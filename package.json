@@ -17,11 +17,14 @@
     "@reduxjs/toolkit": "^2.16.0",
     "axios": "^1.21.1",
     "formik": "^2.4.9",
+    "jspdf": "^4.2.1",
+    "jspdf-autotable": "^5.0.9",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-easy-crop": "^6.2.5",
     "react-redux": "^9.3.1",
     "react-router-dom": "^7.18.7",
+    "xlsx-js-style": "^1.2.0",
     "yup": "^1.7.1"
   },
   "devDependencies": {
