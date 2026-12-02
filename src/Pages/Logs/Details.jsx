@@ -132,28 +132,58 @@ const LogDetails = () => {
 
           <Card className="mb-4">
             <h2 className="mb-4 text-base font-semibold text-primary">
-              What changed
+              {log?.action === "create"
+                ? "Created details"
+                : log?.action === "delete"
+                  ? "Deleted details"
+                  : "What changed"}
             </h2>
             {changes.length ? (
               <div className="flex flex-col gap-3">
-                {changes.map((change, index) => (
-                  <p
-                    key={`${change.field || "change"}-${index}`}
-                    className="break-words text-sm text-primary"
-                  >
-                    <span className="font-semibold">
-                      {change.label || labelize(change.field) || "Field"}
-                    </span>
-                    {" from "}
-                    <span className="font-semibold">
-                      {displaySnapshotValue(change.from)}
-                    </span>
-                    {" to "}
-                    <span className="font-semibold">
-                      {displaySnapshotValue(change.to)}
-                    </span>
-                  </p>
-                ))}
+                {changes.map((change, index) => {
+                  const fieldName =
+                    change.label || labelize(change.field) || "Field";
+                  if (log?.action === "create") {
+                    return (
+                      <p
+                        key={`${change.field || "change"}-${index}`}
+                        className="break-words text-sm text-primary"
+                      >
+                        <span className="font-semibold">{fieldName}</span>
+                        {": "}
+                        <span>{displaySnapshotValue(change.to)}</span>
+                      </p>
+                    );
+                  }
+                  if (log?.action === "delete") {
+                    return (
+                      <p
+                        key={`${change.field || "change"}-${index}`}
+                        className="break-words text-sm text-primary"
+                      >
+                        <span className="font-semibold">{fieldName}</span>
+                        {": "}
+                        <span>{displaySnapshotValue(change.from)}</span>
+                      </p>
+                    );
+                  }
+                  return (
+                    <p
+                      key={`${change.field || "change"}-${index}`}
+                      className="break-words text-sm text-primary"
+                    >
+                      <span className="font-semibold">{fieldName}</span>
+                      {" from "}
+                      <span className="font-semibold">
+                        {displaySnapshotValue(change.from)}
+                      </span>
+                      {" to "}
+                      <span className="font-semibold">
+                        {displaySnapshotValue(change.to)}
+                      </span>
+                    </p>
+                  );
+                })}
               </div>
             ) : (
               <p className="text-sm text-ink-muted">
