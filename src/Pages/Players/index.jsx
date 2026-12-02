@@ -8,6 +8,7 @@ import { PageShell } from "../../Component/layout";
 import {
     Button,
     ConfirmModal,
+    CustomAutocomplete,
     CustomInput,
     CustomSelect,
     DataTable,
@@ -29,6 +30,7 @@ import {
     updatePlayer,
 } from "../../util/playerApi";
 import toPascalCase from "../../util/toPascalCase.js";
+import { COUNCIL_OPTIONS, REGION_OPTIONS } from "../../util/locationOptions";
 
 const TODAY_ISO = new Date().toISOString().slice(0, 10);
 
@@ -810,23 +812,31 @@ const Players = () => {
                                 helperText={formik.touched.yskNo && formik.errors.yskNo}
                                 required
                             />
-                            <CustomInput
+                            <CustomAutocomplete
                                 label="Region"
                                 name="region"
-                                placeholder="e.g. DGR"
+                                placeholder="Select region"
                                 value={formik.values.region}
-                                onChange={formik.handleChange}
+                                options={REGION_OPTIONS}
+                                onChange={(next) => {
+                                    formik.setFieldValue("region", next);
+                                    formik.setFieldTouched("region", true, false);
+                                }}
                                 onBlur={formik.handleBlur}
                                 error={formik.touched.region && formik.errors.region}
                                 helperText={formik.touched.region && formik.errors.region}
                                 required
                             />
-                            <CustomInput
+                            <CustomAutocomplete
                                 label="Council"
                                 name="council"
-                                placeholder="e.g. Narmada"
+                                placeholder="Select council"
                                 value={formik.values.council}
-                                onChange={formik.handleChange}
+                                options={COUNCIL_OPTIONS}
+                                onChange={(next) => {
+                                    formik.setFieldValue("council", next);
+                                    formik.setFieldTouched("council", true, false);
+                                }}
                                 onBlur={formik.handleBlur}
                                 error={formik.touched.council && formik.errors.council}
                                 helperText={formik.touched.council && formik.errors.council}

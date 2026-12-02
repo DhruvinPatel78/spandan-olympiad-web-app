@@ -5,6 +5,7 @@ export { FormModal } from "./AppModal";
 export { default as AuthShell } from "./AuthShell";
 export { default as StatCard } from "./StatCard";
 export { default as OTPInput } from "./OTPInput";
+export { default as CustomAutocomplete } from "./CustomAutocomplete";
 export { default as CustomInput } from "./CustomInput";
 export { default as CustomSelect } from "./CustomSelect";
 export { default as SearchToolbar } from "./SearchToolbar";

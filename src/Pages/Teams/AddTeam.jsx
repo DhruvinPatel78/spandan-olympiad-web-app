@@ -8,6 +8,7 @@ import { PageShell } from "../../Component/layout";
 import {
   Button,
   Card,
+  CustomAutocomplete,
   CustomInput,
   CustomSelect,
   ImageCropModal,
@@ -17,6 +18,7 @@ import {
   TeamPlayerPickerModal,
 } from "../../Component/UI";
 import { deleteImage, uploadImage } from "../../util/imageApi";
+import { getAllSports } from "../../util/sportApi";
 import { addTeam, getTeam, updateTeam } from "../../util/teamApi";
 import {
   findPlayerIdByName,
@@ -24,10 +26,12 @@ import {
   validateCaptainSelection,
 } from "../../util/teamCaptain";
 import { validateTeamPlayers } from "../../util/validateTeamPlayers";
+import { COUNCIL_OPTIONS, REGION_OPTIONS } from "../../util/locationOptions";
 
 const emptyForm = {
   teamName: "",
   teamType: "",
+  sport: "",
   sponsor: "",
   region: "",
   council: "",
@@ -38,6 +42,7 @@ const emptyForm = {
 const teamTypeOptions = [
   { value: "male", label: "Male" },
   { value: "female", label: "Female" },
+  { value: "mixed", label: "Mixed" },
 ];
 
 const emptyFileRef = () => ({ url: "", name: "", awsId: "" });
@@ -80,6 +85,7 @@ const AddTeam = () => {
   const isEdit = Boolean(teamId);
 
   const [loadingTeam, setLoadingTeam] = useState(isEdit);
+  const [sports, setSports] = useState([]);
   const [error, setError] = useState("");
   const [photo, setPhoto] = useState(emptyFileRef);
   const [photoPreview, setPhotoPreview] = useState("");
@@ -144,8 +150,9 @@ const AddTeam = () => {
     validationSchema: Yup.object({
       teamName: Yup.string().required("Required"),
       teamType: Yup.string()
-        .oneOf(["male", "female"], "Select Male or Female")
+        .oneOf(["male", "female", "mixed"], "Select Male, Female, or Mixed")
         .required("Required"),
+      sport: Yup.string().required("Required"),
       sponsor: Yup.string(),
       region: Yup.string().required("Required"),
       council: Yup.string().required("Required"),
@@ -192,6 +199,7 @@ const AddTeam = () => {
       const payload = {
         teamName: values.teamName.trim(),
         teamType: values.teamType,
+        sport: values.sport,
         sponsor: values.sponsor.trim(),
         region: values.region.trim(),
         council: values.council.trim(),
@@ -255,6 +263,10 @@ const AddTeam = () => {
           values: {
             teamName: row?.teamName || "",
             teamType: row?.teamType || "",
+            sport:
+              row?.sport && typeof row.sport === "object"
+                ? String(row.sport.id || row.sport._id || "")
+                : String(row?.sport || ""),
             sponsor: row?.sponsor || "",
             region: row?.region || "",
             council: row?.council || "",
@@ -288,6 +300,34 @@ const AddTeam = () => {
     // formik identity is stable enough for this mount/load flow
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isEdit, teamId]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const loadSports = async () => {
+      try {
+        const res = await getAllSports();
+        if (cancelled) return;
+        setSports(Array.isArray(res) ? res : res?.data || []);
+      } catch (err) {
+        if (!cancelled) {
+          setError(err.response?.data?.message || "Could not load sports.");
+        }
+      }
+    };
+    loadSports();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const sportOptions = useMemo(
+    () =>
+      sports.map((sport) => ({
+        value: String(sport.id),
+        label: sport.sportName,
+      })),
+    [sports],
+  );
 
   const playersValidation = useMemo(
     () =>
@@ -655,6 +695,17 @@ const AddTeam = () => {
                 options={teamTypeOptions}
                 required
               />
+              <CustomSelect
+                label="Sport"
+                name="sport"
+                value={formik.values.sport}
+                onChange={formik.handleChange}
+                onBlur={formik.handleBlur}
+                error={formik.touched.sport && formik.errors.sport}
+                helperText={formik.touched.sport && formik.errors.sport}
+                options={sportOptions}
+                required
+              />
               <CustomInput
                 label="Sponsor"
                 name="sponsor"
@@ -664,21 +715,31 @@ const AddTeam = () => {
                 error={formik.touched.sponsor && formik.errors.sponsor}
                 helperText={formik.touched.sponsor && formik.errors.sponsor}
               />
-              <CustomInput
+              <CustomAutocomplete
                 label="Region"
                 name="region"
+                placeholder="Select region"
                 value={formik.values.region}
-                onChange={formik.handleChange}
+                options={REGION_OPTIONS}
+                onChange={(next) => {
+                  formik.setFieldValue("region", next);
+                  formik.setFieldTouched("region", true, false);
+                }}
                 onBlur={formik.handleBlur}
                 error={formik.touched.region && formik.errors.region}
                 helperText={formik.touched.region && formik.errors.region}
                 required
               />
-              <CustomInput
+              <CustomAutocomplete
                 label="Council"
                 name="council"
+                placeholder="Select council"
                 value={formik.values.council}
-                onChange={formik.handleChange}
+                options={COUNCIL_OPTIONS}
+                onChange={(next) => {
+                  formik.setFieldValue("council", next);
+                  formik.setFieldTouched("council", true, false);
+                }}
                 onBlur={formik.handleBlur}
                 error={formik.touched.council && formik.errors.council}
                 helperText={formik.touched.council && formik.errors.council}
