@@ -15,7 +15,65 @@ const CustomAutocomplete = ({
   placeholder = "Select",
   freeSolo = false,
   noOptionsText = "No options",
+  multiple = false,
+  size = "medium",
+  limitTags = 2,
 }) => {
+  if (multiple) {
+    const selectedValues = Array.isArray(value) ? value.map(String) : [];
+    const selectedOptions = selectedValues
+      .map((item) =>
+        options.find(
+          (opt) => String(opt.value || "").toLowerCase() === item.toLowerCase(),
+        ),
+      )
+      .filter(Boolean);
+
+    return (
+      <Autocomplete
+        multiple
+        size={size}
+        limitTags={limitTags}
+        disableCloseOnSelect
+        options={options}
+        value={selectedOptions}
+        disabled={disabled}
+        noOptionsText={noOptionsText}
+        getOptionLabel={(option) => {
+          if (typeof option === "string") return option;
+          return option?.label || option?.name || option?.value || "";
+        }}
+        isOptionEqualToValue={(option, selected) =>
+          String(option?.value || "") === String(selected?.value || "")
+        }
+        onChange={(_event, nextOptions) => {
+          onChange?.(
+            (nextOptions || []).map((option) =>
+              typeof option === "string" ? option : option?.value || "",
+            ),
+          );
+        }}
+        renderInput={(params) => (
+          <TextField
+            {...params}
+            name={name}
+            size={size}
+            label={label}
+            placeholder={selectedOptions.length ? "" : placeholder}
+            required={required}
+            error={Boolean(error)}
+            helperText={helperText || undefined}
+            onBlur={onBlur}
+            slotProps={{
+              ...params.slotProps,
+              inputLabel: { shrink: true },
+            }}
+          />
+        )}
+      />
+    );
+  }
+
   const stringValue = String(value ?? "").trim();
   const matchedOption =
     options.find(

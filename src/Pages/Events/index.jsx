@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useSelector } from "react-redux";
 import AddIcon from "@mui/icons-material/Add";
@@ -7,6 +7,7 @@ import { PageShell } from "../../Component/layout";
 import {
   Button,
   ConfirmModal,
+  CustomAutocomplete,
   DataTable,
   DetailModal,
   EventCheckInModal,
@@ -17,7 +18,47 @@ import {
   TableActions,
 } from "../../Component/UI";
 import { deleteEvents, listEvents } from "../../util/eventApi";
+import { getAllSports } from "../../util/sportApi";
 import toPascalCase from "../../util/toPascalCase";
+
+const EVENT_TYPE_OPTIONS = [
+  { value: "male", label: "Male" },
+  { value: "female", label: "Female" },
+  { value: "mixed", label: "Mixed" },
+];
+
+const STATUS_OPTIONS = [
+  { value: "scheduled", label: "Scheduled" },
+  { value: "started", label: "Started" },
+  { value: "ended", label: "Ended" },
+];
+
+const emptyEventFilters = {
+  eventTypes: [],
+  sports: [],
+  grounds: [],
+  statuses: [],
+};
+
+const eventFiltersEmpty = (value = emptyEventFilters) =>
+  !value.eventTypes.length &&
+  !value.sports.length &&
+  !value.grounds.length &&
+  !value.statuses.length;
+
+const groundsForSports = (sports, sportIds) => {
+  const source = sportIds.length
+    ? sports.filter((sport) => sportIds.includes(String(sport.id)))
+    : sports;
+  return [
+    ...new Set(
+      source
+        .flatMap((sport) => (Array.isArray(sport.grounds) ? sport.grounds : []))
+        .map((ground) => String(ground || "").trim())
+        .filter(Boolean),
+    ),
+  ];
+};
 
 const formatDateTime = (value) => {
   if (!value) return "—";
@@ -52,14 +93,73 @@ const Events = () => {
   const [checkInEvent, setCheckInEvent] = useState(null);
   const [sportsOpen, setSportsOpen] = useState(false);
   const [q, setQ] = useState("");
+  const [filters, setFilters] = useState(emptyEventFilters);
+  const [sports, setSports] = useState([]);
   const [error, setError] = useState("");
+  const filtersRef = useRef(emptyEventFilters);
 
-  const loadEvents = useCallback(async (search = "") => {
+  const resetEventList = () => {
+    setQ("");
+    filtersRef.current = emptyEventFilters;
+    setFilters(emptyEventFilters);
+    loadEvents("", emptyEventFilters);
+  };
+
+  const commitEventFilters = (previous, next) => {
+    filtersRef.current = next;
+    setFilters(next);
+    if (!eventFiltersEmpty(previous) && eventFiltersEmpty(next)) {
+      resetEventList();
+    }
+  };
+
+  const setFilterValues = (key, values) => {
+    const previous = filtersRef.current;
+    commitEventFilters(previous, { ...previous, [key]: values });
+  };
+
+  const handleSportFilter = (nextSports) => {
+    const previous = filtersRef.current;
+    const allowed = new Set(groundsForSports(sports, nextSports));
+    commitEventFilters(previous, {
+      ...previous,
+      sports: nextSports,
+      grounds: nextSports.length
+        ? previous.grounds.filter((ground) => allowed.has(ground))
+        : previous.grounds,
+    });
+  };
+
+  const sportOptions = useMemo(
+    () =>
+      sports.map((sport) => ({
+        value: String(sport.id),
+        label: sport.sportName,
+      })),
+    [sports],
+  );
+
+  const groundOptions = useMemo(
+    () =>
+      groundsForSports(sports, filters.sports).map((ground) => ({
+        value: ground,
+        label: ground,
+      })),
+    [sports, filters.sports],
+  );
+
+  const loadEvents = useCallback(async (search = "", activeFilters = filtersRef.current) => {
+    const applied = activeFilters || emptyEventFilters;
+    const asList = (items) => (items?.length ? items.join(",") : undefined);
     setLoading(true);
     setError("");
     try {
       const res = await listEvents({
         q: search || undefined,
+        eventType: asList(applied.eventTypes),
+        sport: asList(applied.sports),
+        ground: asList(applied.grounds),
+        status: asList(applied.statuses),
         limit: 100,
       });
       setRows(res.data || []);
@@ -76,6 +176,23 @@ const Events = () => {
   useEffect(() => {
     loadEvents();
   }, [loadEvents]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const loadSports = async () => {
+      try {
+        const res = await getAllSports();
+        if (cancelled) return;
+        setSports(Array.isArray(res) ? res : res?.data || []);
+      } catch {
+        if (!cancelled) setSports([]);
+      }
+    };
+    loadSports();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const handleDelete = async () => {
     if (!isAdmin || !deleteTarget?.id) return;
@@ -234,13 +351,59 @@ const Events = () => {
 
       <SearchToolbar
         value={q}
-        onChange={(e) => setQ(e.target.value)}
-        onApply={() => loadEvents(q)}
-        onReset={() => {
-          setQ("");
-          loadEvents("");
+        onChange={(e) => {
+          const next = e.target.value;
+          setQ(next);
+          if (!next.trim() && eventFiltersEmpty(filtersRef.current)) {
+            loadEvents("", emptyEventFilters);
+          }
         }}
-      />
+        onApply={() => {
+          if (!q.trim() && eventFiltersEmpty(filtersRef.current)) {
+            resetEventList();
+            return;
+          }
+          loadEvents(q);
+        }}
+        onReset={resetEventList}
+      >
+        <CustomAutocomplete
+          multiple
+          size="small"
+          label="Type"
+          placeholder="All types"
+          value={filters.eventTypes}
+          options={EVENT_TYPE_OPTIONS}
+          onChange={(next) => setFilterValues("eventTypes", next)}
+        />
+        <CustomAutocomplete
+          multiple
+          size="small"
+          label="Sport"
+          placeholder="All sports"
+          value={filters.sports}
+          options={sportOptions}
+          onChange={handleSportFilter}
+        />
+        <CustomAutocomplete
+          multiple
+          size="small"
+          label="Ground"
+          placeholder="All grounds"
+          value={filters.grounds}
+          options={groundOptions}
+          onChange={(next) => setFilterValues("grounds", next)}
+        />
+        <CustomAutocomplete
+          multiple
+          size="small"
+          label="Status"
+          placeholder="All statuses"
+          value={filters.statuses}
+          options={STATUS_OPTIONS}
+          onChange={(next) => setFilterValues("statuses", next)}
+        />
+      </SearchToolbar>
 
       {error ? <p className="mb-3 text-sm text-red-600">{error}</p> : null}
 
