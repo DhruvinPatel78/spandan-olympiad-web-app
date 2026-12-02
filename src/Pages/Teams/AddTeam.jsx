@@ -26,7 +26,11 @@ import {
   validateCaptainSelection,
 } from "../../util/teamCaptain";
 import { validateTeamPlayers } from "../../util/validateTeamPlayers";
-import { COUNCIL_OPTIONS, REGION_OPTIONS } from "../../util/locationOptions";
+import {
+  COUNCIL_OPTIONS,
+  REGION_OPTIONS,
+  getRegionCouncil,
+} from "../../util/locationOptions";
 
 const emptyForm = {
   teamName: "",
@@ -722,8 +726,14 @@ const AddTeam = () => {
                 value={formik.values.region}
                 options={REGION_OPTIONS}
                 onChange={(next) => {
-                  formik.setFieldValue("region", next);
+                  const council = getRegionCouncil(next);
+                  formik.setValues((values) => ({
+                    ...values,
+                    region: next,
+                    council,
+                  }));
                   formik.setFieldTouched("region", true, false);
+                  formik.setFieldTouched("council", true, false);
                 }}
                 onBlur={formik.handleBlur}
                 error={formik.touched.region && formik.errors.region}
@@ -733,13 +743,11 @@ const AddTeam = () => {
               <CustomAutocomplete
                 label="Council"
                 name="council"
-                placeholder="Select council"
+                placeholder="Set from region"
                 value={formik.values.council}
                 options={COUNCIL_OPTIONS}
-                onChange={(next) => {
-                  formik.setFieldValue("council", next);
-                  formik.setFieldTouched("council", true, false);
-                }}
+                readOnly
+                onChange={() => {}}
                 onBlur={formik.handleBlur}
                 error={formik.touched.council && formik.errors.council}
                 helperText={formik.touched.council && formik.errors.council}

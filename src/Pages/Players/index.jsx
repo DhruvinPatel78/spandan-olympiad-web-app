@@ -30,7 +30,13 @@ import {
     updatePlayer,
 } from "../../util/playerApi";
 import toPascalCase from "../../util/toPascalCase.js";
-import { COUNCIL_OPTIONS, REGION_OPTIONS } from "../../util/locationOptions";
+import {
+    COUNCIL_OPTIONS,
+    REGION_OPTIONS,
+    getCouncilLabel,
+    getRegionCouncil,
+    getRegionLabel,
+} from "../../util/locationOptions";
 
 const TODAY_ISO = new Date().toISOString().slice(0, 10);
 
@@ -551,8 +557,16 @@ const Players = () => {
             label: "Gender",
             render: (row) => <span className="capitalize">{row.gender}</span>,
         },
-        { key: "region", label: "Region" },
-        { key: "council", label: "Council" },
+        {
+            key: "region",
+            label: "Region",
+            render: (row) => getRegionLabel(row.region) || "—",
+        },
+        {
+            key: "council",
+            label: "Council",
+            render: (row) => getCouncilLabel(row.council) || "—",
+        },
         {
             key: "action",
             label: "Action",
@@ -583,8 +597,8 @@ const Players = () => {
             { label: "YSK No", value: viewRow.yskNo },
             { label: "T-shirt size", value: viewRow.tShirtSize },
             { label: "Gender", value: viewRow.gender },
-            { label: "Region", value: viewRow.region },
-            { label: "Council", value: viewRow.council },
+            { label: "Region", value: getRegionLabel(viewRow.region) },
+            { label: "Council", value: getCouncilLabel(viewRow.council) },
         ]
         : [];
 
@@ -819,8 +833,14 @@ const Players = () => {
                                 value={formik.values.region}
                                 options={REGION_OPTIONS}
                                 onChange={(next) => {
-                                    formik.setFieldValue("region", next);
+                                    const council = getRegionCouncil(next);
+                                    formik.setValues((values) => ({
+                                        ...values,
+                                        region: next,
+                                        council,
+                                    }));
                                     formik.setFieldTouched("region", true, false);
+                                    formik.setFieldTouched("council", true, false);
                                 }}
                                 onBlur={formik.handleBlur}
                                 error={formik.touched.region && formik.errors.region}
@@ -830,13 +850,11 @@ const Players = () => {
                             <CustomAutocomplete
                                 label="Council"
                                 name="council"
-                                placeholder="Select council"
+                                placeholder="Set from region"
                                 value={formik.values.council}
                                 options={COUNCIL_OPTIONS}
-                                onChange={(next) => {
-                                    formik.setFieldValue("council", next);
-                                    formik.setFieldTouched("council", true, false);
-                                }}
+                                readOnly
+                                onChange={() => {}}
                                 onBlur={formik.handleBlur}
                                 error={formik.touched.council && formik.errors.council}
                                 helperText={formik.touched.council && formik.errors.council}

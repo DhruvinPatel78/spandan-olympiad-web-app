@@ -18,6 +18,7 @@ import {
 } from "../../Component/UI";
 import { deleteTeams, listTeams } from "../../util/teamApi";
 import { findPlayerIdByName } from "../../util/teamCaptain";
+import { getCouncilLabel, getRegionLabel } from "../../util/locationOptions";
 import toPascalCase from "../../util/toPascalCase";
 
 const Teams = () => {
@@ -133,8 +134,16 @@ const Teams = () => {
       render: (row) => row.sport?.sportName || "—",
     },
     { key: "sponsor", label: "Sponsor" },
-    { key: "region", label: "Region" },
-    { key: "council", label: "Council" },
+    {
+      key: "region",
+      label: "Region",
+      render: (row) => getRegionLabel(row.region) || "—",
+    },
+    {
+      key: "council",
+      label: "Council",
+      render: (row) => getCouncilLabel(row.council) || "—",
+    },
     { key: "captain", label: "Captain" },
     { key: "viceCaptain", label: "Vice captain" },
     {
@@ -197,8 +206,8 @@ const Teams = () => {
         },
         { label: "Sport", value: viewRow.sport?.sportName || "—" },
         { label: "Sponsor", value: viewRow.sponsor },
-        { label: "Region", value: viewRow.region },
-        { label: "Council", value: viewRow.council },
+        { label: "Region", value: getRegionLabel(viewRow.region) },
+        { label: "Council", value: getCouncilLabel(viewRow.council) },
         { label: "Captain", value: viewRow.captain },
         { label: "Vice captain", value: viewRow.viceCaptain },
         { label: "Contact person", value: viewRow.contactPersonName },

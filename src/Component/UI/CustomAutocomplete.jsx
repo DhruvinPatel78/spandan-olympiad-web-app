@@ -10,6 +10,7 @@ const CustomAutocomplete = ({
   helperText,
   options = [],
   disabled = false,
+  readOnly = false,
   required = false,
   placeholder = "Select",
   freeSolo = false,
@@ -37,6 +38,9 @@ const CustomAutocomplete = ({
       options={options}
       value={currentValue}
       disabled={disabled}
+      readOnly={readOnly}
+      open={readOnly ? false : undefined}
+      forcePopupIcon={!readOnly}
       noOptionsText={noOptionsText}
       getOptionLabel={(option) => {
         if (typeof option === "string") return option;
@@ -48,6 +52,7 @@ const CustomAutocomplete = ({
         return String(optVal || "") === String(selVal || "");
       }}
       onChange={(_event, nextOption) => {
+        if (readOnly) return;
         if (typeof nextOption === "string") {
           onChange?.(nextOption);
           return;
