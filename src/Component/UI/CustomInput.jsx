@@ -107,7 +107,6 @@ const CustomInput = ({
       disabled={disabled}
       required={required}
       autoComplete={autoComplete}
-      InputLabelProps={isDate ? { shrink: true } : undefined}
       slotProps={{
         inputLabel: isDate ? { shrink: true } : undefined,
         htmlInput: {

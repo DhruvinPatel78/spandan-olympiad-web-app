@@ -26,6 +26,7 @@ const ENTITY_OPTIONS = [
   { value: "player", label: "Player" },
   { value: "team", label: "Team" },
   { value: "sport", label: "Sport" },
+  { value: "accommodation", label: "Accommodation" },
   { value: "event", label: "Event" },
 ];
 

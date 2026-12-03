@@ -7,8 +7,10 @@ import EventOutlinedIcon from "@mui/icons-material/EventOutlined";
 import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
 import PeopleAltOutlinedIcon from "@mui/icons-material/PeopleAltOutlined";
 import HistoryOutlinedIcon from "@mui/icons-material/HistoryOutlined";
+import HotelOutlinedIcon from "@mui/icons-material/HotelOutlined";
 import { PageShell } from "../../Component/layout";
 import { PageHeader, StatCard } from "../../Component/UI";
+import { listAccommodations } from "../../util/accommodationApi";
 import { listEvents } from "../../util/eventApi";
 import { getActivityLogs } from "../../util/logsApi";
 import { listPlayers } from "../../util/playerApi";
@@ -32,6 +34,7 @@ const Dashboard = () => {
     players: null,
     teams: null,
     events: null,
+    accommodations: null,
     users: null,
     logs: null,
   });
@@ -47,16 +50,22 @@ const Dashboard = () => {
           listPlayers({ limit: 1 }),
           listTeams({ limit: 1 }),
           canManageUsers ? listEvents({ limit: 1 }) : Promise.resolve(null),
+          canManageUsers
+            ? listAccommodations({ limit: 1 })
+            : Promise.resolve(null),
           canManageUsers ? listUsers({ limit: 1 }) : Promise.resolve(null),
           isAdmin ? getActivityLogs({ limit: 1 }) : Promise.resolve(null),
         ];
-        const [playersRes, teamsRes, eventsRes, usersRes, logsRes] =
+        const [playersRes, teamsRes, eventsRes, accommodationsRes, usersRes, logsRes] =
           await Promise.all(requests);
         if (cancelled) return;
         setCounts({
           players: Number(playersRes?.total) || 0,
           teams: Number(teamsRes?.total) || 0,
           events: canManageUsers ? Number(eventsRes?.total) || 0 : null,
+          accommodations: canManageUsers
+            ? Number(accommodationsRes?.total) || 0
+            : null,
           users: canManageUsers ? Number(usersRes?.total) || 0 : null,
           logs: isAdmin ? Number(logsRes?.total) || 0 : null,
         });
@@ -66,6 +75,7 @@ const Dashboard = () => {
             players: null,
             teams: null,
             events: null,
+            accommodations: null,
             users: null,
             logs: null,
           });
@@ -100,6 +110,14 @@ const Dashboard = () => {
         value: canManageUsers ? formatCount(counts.events, loading) : "—",
         icon: EventOutlinedIcon,
         onClick: canManageUsers ? () => navigate("/events") : undefined,
+      },
+      {
+        title: "Accommodations",
+        value: canManageUsers
+          ? formatCount(counts.accommodations, loading)
+          : "—",
+        icon: HotelOutlinedIcon,
+        onClick: canManageUsers ? () => navigate("/accommodations") : undefined,
       },
       {
         title: "Visitors",
