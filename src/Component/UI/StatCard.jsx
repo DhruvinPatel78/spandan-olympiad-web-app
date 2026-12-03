@@ -45,9 +45,11 @@ export default function StatCard({
             <h2 className="break-words text-base font-semibold leading-snug text-primary">
               {title}
             </h2>
-            <p className="mt-0.5 text-2xl font-semibold tabular-nums text-ink">
-              {value}
-            </p>
+            {value != null && value !== "" ? (
+              <p className="mt-0.5 text-2xl font-semibold tabular-nums text-ink">
+                {value}
+              </p>
+            ) : null}
             {description ? (
               <p className="mt-0.5 truncate text-xs text-ink-muted">
                 {description}

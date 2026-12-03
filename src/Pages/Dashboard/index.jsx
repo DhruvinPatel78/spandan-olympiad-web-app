@@ -10,12 +10,7 @@ import HistoryOutlinedIcon from "@mui/icons-material/HistoryOutlined";
 import HotelOutlinedIcon from "@mui/icons-material/HotelOutlined";
 import { PageShell } from "../../Component/layout";
 import { PageHeader, StatCard } from "../../Component/UI";
-import { listAccommodations } from "../../util/accommodationApi";
-import { listEvents } from "../../util/eventApi";
-import { getActivityLogs } from "../../util/logsApi";
-import { listPlayers } from "../../util/playerApi";
-import { listTeams } from "../../util/teamApi";
-import { listUsers } from "../../util/userApi";
+import { getDashboardSummary } from "../../util/dashboardApi";
 
 const formatCount = (value, loading) => {
   if (loading) return "…";
@@ -36,7 +31,6 @@ const Dashboard = () => {
     events: null,
     accommodations: null,
     users: null,
-    logs: null,
   });
   const [loading, setLoading] = useState(true);
 
@@ -46,28 +40,18 @@ const Dashboard = () => {
     const loadCounts = async () => {
       setLoading(true);
       try {
-        const requests = [
-          listPlayers({ limit: 1 }),
-          listTeams({ limit: 1 }),
-          canManageUsers ? listEvents({ limit: 1 }) : Promise.resolve(null),
-          canManageUsers
-            ? listAccommodations({ limit: 1 })
-            : Promise.resolve(null),
-          canManageUsers ? listUsers({ limit: 1 }) : Promise.resolve(null),
-          isAdmin ? getActivityLogs({ limit: 1 }) : Promise.resolve(null),
-        ];
-        const [playersRes, teamsRes, eventsRes, accommodationsRes, usersRes, logsRes] =
-          await Promise.all(requests);
+        const summary = await getDashboardSummary();
         if (cancelled) return;
+        const asCount = (value) => {
+          const count = Number(value);
+          return Number.isFinite(count) ? count : null;
+        };
         setCounts({
-          players: Number(playersRes?.total) || 0,
-          teams: Number(teamsRes?.total) || 0,
-          events: canManageUsers ? Number(eventsRes?.total) || 0 : null,
-          accommodations: canManageUsers
-            ? Number(accommodationsRes?.total) || 0
-            : null,
-          users: canManageUsers ? Number(usersRes?.total) || 0 : null,
-          logs: isAdmin ? Number(logsRes?.total) || 0 : null,
+          players: asCount(summary?.players),
+          teams: asCount(summary?.teams),
+          events: canManageUsers ? asCount(summary?.events) : null,
+          accommodations: canManageUsers ? asCount(summary?.accommodations) : null,
+          users: canManageUsers ? asCount(summary?.users) : null,
         });
       } catch {
         if (!cancelled) {
@@ -77,7 +61,6 @@ const Dashboard = () => {
             events: null,
             accommodations: null,
             users: null,
-            logs: null,
           });
         }
       } finally {
@@ -89,7 +72,7 @@ const Dashboard = () => {
     return () => {
       cancelled = true;
     };
-  }, [canManageUsers, isAdmin]);
+  }, [canManageUsers]);
 
   const summary = useMemo(() => {
     const cards = [
@@ -135,7 +118,6 @@ const Dashboard = () => {
     if (isAdmin) {
       cards.push({
         title: "Logs",
-        value: formatCount(counts.logs, loading),
         icon: HistoryOutlinedIcon,
         onClick: () => navigate("/logs"),
       });
