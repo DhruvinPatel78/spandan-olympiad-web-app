@@ -6,8 +6,10 @@ import {
   getPlayerSilhouetteDataUrl,
   getStadiumBackgroundDataUrl,
   getVsEmblemDataUrl,
+  imageRefKey,
   loadImageAsJpeg,
   loadLogoDataUrl,
+  preloadThumbnails,
 } from "./exportHelpers";
 import { throwIfAborted } from "./exportService";
 
@@ -182,8 +184,10 @@ const drawStadiumHeader = (doc, { title, pillText, logoDataUrl, titleFontSize = 
 
   doc.setFont("helvetica", "bold");
   doc.setFontSize(8.2);
-  const pill = String(pillText || "").toUpperCase();
-  const pillW = Math.max(96, doc.getTextWidth(pill) + 14);
+  const maxPillW = pageWidth - 76;
+  const rawPill = String(pillText || "").toUpperCase();
+  const pill = doc.splitTextToSize(rawPill, maxPillW - 10)[0] || rawPill;
+  const pillW = Math.min(maxPillW, Math.max(88, doc.getTextWidth(pill) + 12));
   drawGoldPill(doc, {
     x: (pageWidth - pillW) / 2,
     y: 30,
@@ -237,7 +241,10 @@ const drawStadiumFooters = (doc) => {
  * TEAM SQUAD POSTER PDF — Follows attached Team Squad Photo-Card Grid Poster
  * (Gemini_Generated_Image_wk4r7kwk4r7kwk4r.png).
  */
-const renderTeamPosterPDF = async (doc, { title, items, headerPhoto, meta, logoDataUrl }) => {
+const renderTeamPosterPDF = async (
+  doc,
+  { title, items, headerPhoto, meta, logoDataUrl, thumbMap = null },
+) => {
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
   const itemMap = new Map(
@@ -260,10 +267,15 @@ const renderTeamPosterPDF = async (doc, { title, items, headerPhoto, meta, logoD
   const players = Array.isArray(meta?.players) ? meta.players : [];
   const silhouetteDataUrl = getPlayerSilhouetteDataUrl(sportName);
 
-  // Preload all player photos in parallel
+  // Reuse preloaded thumbnails when provided, otherwise preload player photos in parallel.
   const loadedPlayers = await Promise.all(
     players.map(async (p) => {
-      const photoInfo = p?.photo ? await loadImageAsJpeg(p.photo) : null;
+      if (!p?.photo) return { ...p, photoInfo: null };
+      const key = imageRefKey(p.photo);
+      const photoInfo =
+        thumbMap && thumbMap.has(key)
+          ? thumbMap.get(key)
+          : await loadImageAsJpeg(p.photo);
       return { ...p, photoInfo };
     }),
   );
@@ -314,13 +326,18 @@ const renderTeamPosterPDF = async (doc, { title, items, headerPhoto, meta, logoD
     doc.setFontSize(8);
     doc.setTextColor(225, 235, 255);
     const locLine = `${region}  |  Council: ${council}`;
-    doc.text(locLine, pageWidth / 2, 31.2, { align: "center" });
+    doc.text(doc.splitTextToSize(locLine, 134)[0] || locLine, pageWidth / 2, 31.2, {
+      align: "center",
+    });
 
     // Gold Sport Committee Pill
-    const pillText = `SPORTS COMMITTEE - ${String(sportName).toUpperCase()}${
+    const rawPillText = `SPORTS COMMITTEE - ${String(sportName).toUpperCase()}${
       teamType ? ` (${String(teamType).toUpperCase()})` : ""
     }${isContinuation ? "  •  SQUAD CONT." : ""}`;
-    const pillW = Math.min(138, Math.max(84, pillText.length * 2.15 + 14));
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(8.2);
+    const pillText = doc.splitTextToSize(rawPillText, 130)[0] || rawPillText;
+    const pillW = Math.min(138, Math.max(84, doc.getTextWidth(pillText) + 14));
     drawGoldPill(doc, {
       x: (pageWidth - pillW) / 2,
       y: 34,
@@ -633,7 +650,8 @@ const renderEventPosterPDF = async (doc, { title, items, meta, logoDataUrl }) =>
     doc.setFont("helvetica", "bold");
     doc.setFontSize(11);
     doc.setTextColor(...PDF_COLORS.white);
-    const tName = doc.splitTextToSize(String(team.teamName || "TEAM").toUpperCase(), panelW - 16)[0] || "TEAM";
+    const maxNameW = team.teamPhoto?.dataUrl ? panelW - 26 : panelW - 10;
+    const tName = doc.splitTextToSize(String(team.teamName || "TEAM").toUpperCase(), maxNameW)[0] || "TEAM";
     doc.text(tName, x + panelW / 2, panelY + 8.6, { align: "center" });
 
     const footerH = 14;
@@ -649,8 +667,8 @@ const renderEventPosterPDF = async (doc, { title, items, meta, logoDataUrl }) =>
         align: "center",
       });
     } else {
-      const maxShown = Math.min(list.length, 15);
-      const rowH = Math.min(12.6, listAvailH / Math.max(maxShown, 1));
+      const maxShown = Math.min(list.length, 16);
+      const rowH = Math.min(12.5, listAvailH / Math.max(maxShown, 1));
       const thumbSize = Math.min(9.5, rowH - 2.2);
 
       for (let i = 0; i < maxShown; i++) {
@@ -837,7 +855,12 @@ const renderPlayerPosterPDF = (doc, { title, badge, items, headerPhoto, generate
 
   autoTable(doc, {
     startY: cardY,
-    margin: { left: rightX, right: 14, top: 20, bottom: 20 },
+    margin: {
+      left: rightX,
+      right: 14,
+      top: STADIUM_COMPACT_TOP,
+      bottom: STADIUM_BOTTOM_MARGIN,
+    },
     tableWidth: rightW,
     head: [["Field", "Player Information"]],
     body: detailRows,
@@ -850,9 +873,15 @@ const renderPlayerPosterPDF = (doc, { title, badge, items, headerPhoto, generate
         textColor: PDF_COLORS.goldBright,
       },
     },
+    willDrawPage: ({ pageNumber }) => {
+      if (pageNumber > 1) {
+        drawStadiumBackground(doc, "team");
+        drawStadiumCompactHeader(doc, { title: title || "PLAYER PROFILE" });
+      }
+    },
   });
 
-  drawStadiumFooter(doc);
+  drawStadiumFooters(doc);
 };
 
 /**
@@ -988,10 +1017,127 @@ export const exportRecordToPDF = async (record) => {
   return fileName;
 };
 
+const renderRowsTable = (
+  doc,
+  {
+    title,
+    pillText,
+    columns,
+    rows,
+    thumbMap,
+    logoDataUrl,
+    onPageDrawn,
+  },
+) => {
+  const margin = 8;
+  const printableWidth = doc.internal.pageSize.getWidth() - margin * 2;
+  const hasImageCol = columns.some((col) => col.type === "image");
+
+  // Name column (first one after "#" / photo) is highlighted like the poster field labels.
+  const columnStyles = {};
+  columns.forEach((col, idx) => {
+    if (col.key === "srNo") {
+      columnStyles[idx] = { cellWidth: 7, halign: "center" };
+      return;
+    }
+    if (col.type === "image") {
+      columnStyles[idx] = {
+        cellWidth: col.pdfWidth || 14,
+        halign: "center",
+      };
+      return;
+    }
+    if (col.pdfWidth) columnStyles[idx] = { cellWidth: col.pdfWidth };
+  });
+  const nameIdx = columns.findIndex(
+    (col) => col.key !== "srNo" && col.type !== "image",
+  );
+  if (nameIdx >= 0) {
+    columnStyles[nameIdx] = {
+      ...columnStyles[nameIdx],
+      fontStyle: "bold",
+      textColor: PDF_COLORS.goldBright,
+    };
+  }
+
+  // Size typography cleanly for A4 Portrait (194mm table width).
+  const bodyFontSize =
+    columns.length <= 6
+      ? 8.5
+      : columns.length <= 10
+        ? 7.2
+        : columns.length <= 12
+          ? 6.2
+          : 5.4;
+  const cellPadding =
+    columns.length <= 6
+      ? 2.6
+      : columns.length <= 10
+        ? 2.0
+        : columns.length <= 12
+          ? 1.5
+          : 1.2;
+
+  autoTable(doc, {
+    startY: STADIUM_CONTENT_TOP,
+    margin: { left: margin, right: margin, top: STADIUM_COMPACT_TOP, bottom: STADIUM_BOTTOM_MARGIN },
+    tableWidth: printableWidth,
+    head: [columns.map((col) => col.header)],
+    body: rows.map((row) =>
+      columns.map((col) => {
+        if (col.type === "image") {
+          const info = thumbMap.get(imageRefKey(row[col.key]));
+          return info?.dataUrl ? "" : "—";
+        }
+        return String(row[col.key] ?? "—") || "—";
+      }),
+    ),
+    showHead: "everyPage",
+    theme: "grid",
+    ...STADIUM_TABLE_STYLES,
+    styles: {
+      ...STADIUM_TABLE_STYLES.styles,
+      fontSize: bodyFontSize,
+      cellPadding,
+      ...(hasImageCol ? { minCellHeight: 14 } : {}),
+    },
+    headStyles: {
+      ...STADIUM_TABLE_STYLES.headStyles,
+      fontSize: Math.min(8.8, bodyFontSize + 0.5),
+      cellPadding: Math.max(1.2, cellPadding),
+    },
+    columnStyles,
+    didDrawCell: (data) => {
+      if (data.section !== "body") return;
+      const col = columns[data.column.index];
+      if (col?.type !== "image") return;
+      const row = rows[data.row.index];
+      const info = thumbMap.get(imageRefKey(row?.[col.key]));
+      if (!info?.dataUrl) return;
+      const pad = 1.2;
+      const boxW = Math.max(4, data.cell.width - pad * 2);
+      const boxH = Math.max(4, data.cell.height - pad * 2);
+      const boxX = data.cell.x + pad;
+      const boxY = data.cell.y + pad;
+      doc.setFillColor(...PDF_COLORS.cream);
+      doc.roundedRect(boxX, boxY, boxW, boxH, 1, 1, "F");
+      drawFittedImage(doc, info, boxX + 0.4, boxY + 0.4, boxW - 0.8, boxH - 0.8);
+    },
+    willDrawPage: ({ pageNumber }) => {
+      drawStadiumBackground(doc, "team");
+      if (pageNumber === 1) {
+        drawStadiumHeader(doc, { title, pillText, logoDataUrl });
+      } else {
+        drawStadiumCompactHeader(doc, { title });
+      }
+      onPageDrawn?.(doc.getNumberOfPages());
+    },
+  });
+};
+
 /**
- * Bulk export (every list page): the same stadium poster frame as the details-card
- * PDFs (background, header, orange table header, gold footer), laid out as a landscape
- * list with one row per record.
+ * Bulk export (every list page): uses A4 Portrait (210 × 297 mm) with the stadium
+ * poster frame, background, orange table header, and gold footer.
  */
 export const exportRowsToPDF = async ({
   title = "Records",
@@ -1007,64 +1153,480 @@ export const exportRowsToPDF = async ({
   if (!rows.length) throw new Error("There are no records to export.");
   throwIfAborted(signal);
 
+  const imageCols = columns.filter((col) => col.type === "image");
+  const thumbMap = imageCols.length
+    ? await preloadThumbnails(
+        rows.flatMap((row) => imageCols.map((col) => row[col.key]).filter(Boolean)),
+        { signal, onProgress },
+      )
+    : new Map();
+  throwIfAborted(signal);
+
   const logoDataUrl = await loadLogoDataUrl();
-  const doc = new jsPDF({
-    orientation: "landscape",
-    unit: "mm",
-    format: "a4",
-    compress: true,
-  });
-  const margin = 14;
+  const doc = newPortraitDoc();
   const pillText = [subtitle, generatedBy ? `Prepared by ${generatedBy}` : ""]
     .filter(Boolean)
     .join(" • ");
 
-  // Name column (first one after the "#") is highlighted like the poster field labels.
-  const columnStyles = {};
-  columns.forEach((col, idx) => {
-    if (col.pdfWidth) columnStyles[idx] = { cellWidth: col.pdfWidth };
-  });
-  const nameIdx = columns.findIndex((col) => col.key !== "srNo");
-  if (nameIdx >= 0) {
-    columnStyles[nameIdx] = {
-      ...columnStyles[nameIdx],
-      fontStyle: "bold",
-      textColor: PDF_COLORS.goldBright,
-    };
-  }
-
-  // Wide lists (teams, events) shrink the text so every column still fits on the page.
-  const bodyFontSize = columns.length <= 9 ? 8.5 : columns.length <= 12 ? 7.5 : 6.5;
-  const cellPadding = columns.length <= 9 ? 2.8 : columns.length <= 12 ? 2.2 : 1.6;
-
-  autoTable(doc, {
-    startY: STADIUM_CONTENT_TOP,
-    margin: { left: margin, right: margin, top: STADIUM_COMPACT_TOP, bottom: STADIUM_BOTTOM_MARGIN },
-    head: [columns.map((col) => col.header)],
-    body: rows.map((row) =>
-      columns.map((col) => String(row[col.key] ?? "—") || "—"),
-    ),
-    showHead: "everyPage",
-    theme: "grid",
-    ...STADIUM_TABLE_STYLES,
-    styles: { ...STADIUM_TABLE_STYLES.styles, fontSize: bodyFontSize, cellPadding },
-    headStyles: {
-      ...STADIUM_TABLE_STYLES.headStyles,
-      fontSize: Math.min(9.5, bodyFontSize + 0.5),
-    },
-    columnStyles,
-    willDrawPage: ({ pageNumber }) => {
-      drawStadiumBackground(doc, "team");
-      if (pageNumber === 1) {
-        drawStadiumHeader(doc, { title, pillText, logoDataUrl });
-      } else {
-        drawStadiumCompactHeader(doc, { title });
-      }
-    },
+  renderRowsTable(doc, {
+    title,
+    pillText,
+    columns,
+    rows,
+    thumbMap,
+    logoDataUrl,
   });
 
   drawStadiumFooters(doc);
   if (typeof onProgress === "function") onProgress(rows.length, rows.length);
+
+  const fileName = buildFileName(fileBase, "pdf", filtered);
+  doc.save(fileName);
+  return fileName;
+};
+
+/**
+ * Teams PDF export divided by sport:
+ * for each sport (e.g. Cricket, Kabaddi, Volleyball), renders that sport's Teams list
+ * table followed immediately by each particular team's Players squad poster.
+ */
+export const exportTeamSectionsToPDF = async ({
+  sections = [],
+  columns = [],
+  fileBase = "Teams",
+  filtered = false,
+  generatedBy = "",
+  onProgress,
+  signal,
+}) => {
+  if (!sections.length) throw new Error("There are no teams to export.");
+  throwIfAborted(signal);
+
+  const allRefs = [];
+  sections.forEach((section) => {
+    (section.rows || []).forEach((row) => {
+      if (row.__photo) allRefs.push(row.__photo);
+    });
+    (section.records || []).forEach((rec) => {
+      (rec.images || []).forEach((img) => allRefs.push(img));
+      (rec.meta?.players || []).forEach((player) => {
+        if (player?.photo) allRefs.push(player.photo);
+      });
+    });
+  });
+
+  const [logoDataUrl, thumbMap] = await Promise.all([
+    loadLogoDataUrl(),
+    allRefs.length
+      ? preloadThumbnails(allRefs, { signal, onProgress })
+      : Promise.resolve(new Map()),
+  ]);
+  throwIfAborted(signal);
+
+  const doc = newPortraitDoc();
+  const listPages = new Set();
+  const totalTeams = sections.reduce((sum, s) => sum + (s.rows?.length || 0), 0);
+  let teamsDone = 0;
+
+  for (let sIdx = 0; sIdx < sections.length; sIdx += 1) {
+    throwIfAborted(signal);
+    const section = sections[sIdx];
+    if (sIdx > 0) doc.addPage();
+
+    const pillText = [
+      `${section.sportName} • ${section.rows.length} ${section.rows.length === 1 ? "Team" : "Teams"}`,
+      generatedBy ? `Prepared by ${generatedBy}` : "",
+    ]
+      .filter(Boolean)
+      .join(" • ");
+
+    renderRowsTable(doc, {
+      title: `${section.sportName} Teams`,
+      pillText,
+      columns,
+      rows: section.rows,
+      thumbMap,
+      logoDataUrl,
+      onPageDrawn: (pageNo) => listPages.add(pageNo),
+    });
+
+    for (let tIdx = 0; tIdx < section.records.length; tIdx += 1) {
+      throwIfAborted(signal);
+      const record = section.records[tIdx];
+      doc.addPage();
+      const headerRef =
+        (record.images || []).find((img) => img.placement === "header") ||
+        record.images?.[0] ||
+        null;
+      const headerPhoto = headerRef
+        ? thumbMap.get(imageRefKey(headerRef)) || null
+        : null;
+
+      await renderTeamPosterPDF(doc, {
+        title: record.title,
+        items: record.items,
+        headerPhoto,
+        meta: record.meta,
+        logoDataUrl,
+        thumbMap,
+      });
+
+      teamsDone += 1;
+      if (typeof onProgress === "function") onProgress(teamsDone, totalTeams);
+    }
+  }
+
+  const totalPages = doc.getNumberOfPages();
+  listPages.forEach((pageNum) => {
+    doc.setPage(pageNum);
+    drawStadiumFooter(doc, totalPages > 1 ? { pageNumber: pageNum, totalPages } : {});
+  });
+
+  const fileName = buildFileName(fileBase, "pdf", filtered);
+  doc.save(fileName);
+  return fileName;
+};
+
+/**
+ * Events Schedule PDF export divided Date-wise, and within each Date divided by Sport.
+ * Preserves the Spandan Stadium visual theme while organizing fixtures in the
+ * schedule format (Time, Event Type, Event Name, Team 1 vs Team 2, Ground, Winner),
+ * excluding Status, Check-in, Started, and Ended columns.
+ */
+export const exportEventSectionsToPDF = async ({
+  sections = [],
+  title = "Events & Fixtures Report",
+  subtitle = "",
+  fileBase = "Events",
+  filtered = false,
+  generatedBy = "",
+  onProgress,
+  signal,
+}) => {
+  if (!sections.length) throw new Error("There are no events to export.");
+  throwIfAborted(signal);
+
+  const logoDataUrl = await loadLogoDataUrl();
+  throwIfAborted(signal);
+
+  const doc = newPortraitDoc();
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
+  const margin = 8;
+  const contentW = pageWidth - margin * 2;
+  const maxY = pageHeight - STADIUM_BOTTOM_MARGIN;
+
+  const totalEvents = sections.reduce((sum, s) => sum + (s.totalEvents || 0), 0);
+  const pillText = [
+    subtitle,
+    generatedBy ? `Prepared by ${generatedBy}` : "",
+  ]
+    .filter(Boolean)
+    .join(" • ");
+
+  drawStadiumBackground(doc, "team");
+  drawStadiumHeader(doc, { title, pillText, logoDataUrl });
+
+  let cursorY = STADIUM_CONTENT_TOP;
+  let doneCount = 0;
+
+  const startContinuationPage = (contLabel = "") => {
+    doc.addPage();
+    drawStadiumBackground(doc, "team");
+    drawStadiumCompactHeader(doc, { title });
+    cursorY = STADIUM_COMPACT_TOP;
+    if (contLabel) {
+      doc.setFillColor(...PDF_COLORS.stadiumDeep);
+      doc.setDrawColor(...PDF_COLORS.gold);
+      doc.setLineWidth(0.35);
+      doc.roundedRect(margin, cursorY, contentW, 6.5, 1.5, 1.5, "FD");
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(7.5);
+      doc.setTextColor(...PDF_COLORS.goldBright);
+      doc.text(
+        doc.splitTextToSize(contLabel.toUpperCase(), contentW - 8)[0] || "",
+        margin + 4,
+        cursorY + 4.4,
+      );
+      cursorY += 8.2;
+    }
+  };
+
+  const drawDateBanner = (section) => {
+    const h = 9;
+    doc.setFillColor(...PDF_COLORS.stadiumDeep);
+    doc.setDrawColor(...PDF_COLORS.goldBright);
+    doc.setLineWidth(0.55);
+    doc.roundedRect(margin, cursorY, contentW, h, 2, 2, "FD");
+
+    doc.setFillColor(...PDF_COLORS.goldBright);
+    doc.roundedRect(margin, cursorY, 2.8, h, 1, 1, "F");
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(9.5);
+    doc.setTextColor(...PDF_COLORS.goldBright);
+    doc.text(
+      String(section.dateHeaderLabel || section.dateTabLabel || "").toUpperCase(),
+      margin + 6,
+      cursorY + 6.1,
+    );
+
+    const countText = `${section.totalEvents} ${section.totalEvents === 1 ? "EVENT" : "EVENTS"}`;
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(7.8);
+    doc.setTextColor(...PDF_COLORS.white);
+    doc.text(countText, margin + contentW - 4, cursorY + 6, { align: "right" });
+
+    cursorY += h + 2.4;
+  };
+
+  const colGap = 4;
+  const colW = (contentW - colGap) / 2;
+  const bannerH = 7.2;
+  const bannerGap = 1.4;
+  const matchH = 19.5;
+  const matchGap = 1.4;
+
+  const drawSportBanner = (sportGroup, x, y, w, isCont = false) => {
+    doc.setFillColor(...PDF_COLORS.orange);
+    doc.setDrawColor(...PDF_COLORS.goldBright);
+    doc.setLineWidth(0.45);
+    doc.roundedRect(x, y, w, bannerH, 1.5, 1.5, "FD");
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(8.4);
+    doc.setTextColor(...PDF_COLORS.white);
+    const label = `${String(sportGroup.sportName || "OTHER").toUpperCase()}${
+      isCont ? " (CONT.)" : ""
+    }`;
+    doc.text(doc.splitTextToSize(label, w - 28)[0] || label, x + 3.2, y + 4.9);
+
+    const matchCount = sportGroup.rows.length;
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(7.1);
+    doc.setTextColor(...PDF_COLORS.goldLight);
+    doc.text(
+      `${matchCount} ${matchCount === 1 ? "MATCH" : "MATCHES"}`,
+      x + w - 3.2,
+      y + 4.9,
+      { align: "right" },
+    );
+  };
+
+  const drawFixtureCard = (row, index, x, y, w) => {
+    const fill = index % 2 === 0 ? PDF_COLORS.stadiumCard : PDF_COLORS.stadiumCardAlt;
+    doc.setFillColor(...fill);
+    doc.setDrawColor(58, 86, 150);
+    doc.setLineWidth(0.28);
+    doc.roundedRect(x, y, w, matchH, 1.4, 1.4, "FD");
+
+    // Top row: # + Time (left) | Event Name (center) | Event Type (right)
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(6.6);
+    doc.setTextColor(...PDF_COLORS.goldBright);
+    const leftMeta = `#${row.srNo} • ${String(row.time || "—")}`;
+    doc.text(doc.splitTextToSize(leftMeta, 28)[0] || leftMeta, x + 2.5, y + 4.2);
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(6.4);
+    doc.setTextColor(215, 226, 248);
+    doc.text(
+      doc.splitTextToSize(String(row.eventType || "—").toUpperCase(), 16)[0] || "—",
+      x + w - 2.5,
+      y + 4.2,
+      { align: "right" },
+    );
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(6.7);
+    doc.setTextColor(230, 238, 255);
+    doc.text(
+      doc.splitTextToSize(String(row.eventName || "—"), w - 48)[0] || "—",
+      x + w / 2,
+      y + 4.2,
+      { align: "center" },
+    );
+
+    doc.setDrawColor(45, 70, 125);
+    doc.setLineWidth(0.2);
+    doc.line(x + 2, y + 6.1, x + w - 2, y + 6.1);
+
+    // Middle row: Team 1 [VS] Team 2
+    const vsW = 7.4;
+    const vsH = 4.6;
+    const vsCenterX = x + w / 2;
+    const vsY = y + 7.7;
+    doc.setFillColor(...PDF_COLORS.orange);
+    doc.setDrawColor(...PDF_COLORS.goldBright);
+    doc.setLineWidth(0.35);
+    doc.roundedRect(vsCenterX - vsW / 2, vsY, vsW, vsH, 1.6, 1.6, "FD");
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(6.2);
+    doc.setTextColor(...PDF_COLORS.white);
+    doc.text("VS", vsCenterX, vsY + 3.25, { align: "center" });
+
+    const teamMaxW = (w - vsW) / 2 - 4.5;
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(7.6);
+    doc.setTextColor(...PDF_COLORS.white);
+    doc.text(
+      doc.splitTextToSize(String(row.team1 || "—"), teamMaxW)[0] || "—",
+      vsCenterX - vsW / 2 - 2.2,
+      y + 10.9,
+      { align: "right" },
+    );
+    doc.text(
+      doc.splitTextToSize(String(row.team2 || "—"), teamMaxW)[0] || "—",
+      vsCenterX + vsW / 2 + 2.2,
+      y + 10.9,
+      { align: "left" },
+    );
+
+    // Bottom row: Ground (left) | Winner (right)
+    doc.setDrawColor(45, 70, 125);
+    doc.setLineWidth(0.2);
+    doc.line(x + 2, y + 13.7, x + w - 2, y + 13.7);
+
+    const hasWinner = row.winningTeam && row.winningTeam !== "—";
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(6.1);
+    doc.setTextColor(...PDF_COLORS.goldBright);
+    doc.text("GROUND:", x + 2.5, y + 17.3);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(...PDF_COLORS.white);
+    doc.text(
+      doc.splitTextToSize(String(row.ground || "—"), w / 2 - 14.5)[0] || "—",
+      x + 13.8,
+      y + 17.3,
+    );
+
+    const winnerVal = String(row.winningTeam || "—");
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(6.1);
+    const valW = doc.getTextWidth(
+      doc.splitTextToSize(winnerVal, w / 2 - 15)[0] || "—",
+    );
+    doc.setTextColor(...PDF_COLORS.goldBright);
+    doc.text("WINNER:", x + w - 2.5 - valW - 1.2, y + 17.3, { align: "right" });
+    doc.setFont("helvetica", hasWinner ? "bold" : "normal");
+    doc.setTextColor(...(hasWinner ? PDF_COLORS.goldBright : [175, 192, 225]));
+    doc.text(
+      doc.splitTextToSize(winnerVal, w / 2 - 15)[0] || "—",
+      x + w - 2.5,
+      y + 17.3,
+      { align: "right" },
+    );
+  };
+
+  for (let dIdx = 0; dIdx < sections.length; dIdx += 1) {
+    throwIfAborted(signal);
+    const dateSection = sections[dIdx];
+    if (dIdx > 0) cursorY += 3.5;
+
+    // Ensure room for Date banner + first Sport row (banner + 1 card)
+    if (cursorY + 9 + 2.4 + bannerH + bannerGap + matchH > maxY) {
+      startContinuationPage();
+    }
+    drawDateBanner(dateSection);
+
+    const dateSports = dateSection.sports || [];
+    for (let sIdx = 0; sIdx < dateSports.length; sIdx += 2) {
+      throwIfAborted(signal);
+      const leftSport = dateSports[sIdx];
+      const rightSport = dateSports[sIdx + 1] || null;
+      if (sIdx > 0) cursorY += 2.6;
+
+      let lIdx = 0;
+      let rIdx = 0;
+      let isContRow = false;
+
+      while (
+        lIdx < leftSport.rows.length ||
+        (rightSport && rIdx < rightSport.rows.length)
+      ) {
+        throwIfAborted(signal);
+        if (cursorY + bannerH + bannerGap + matchH > maxY) {
+          startContinuationPage(
+            `${dateSection.dateHeaderLabel}${isContRow ? " (Cont.)" : ""}`,
+          );
+        }
+
+        const startY = cursorY;
+        const leftHas = lIdx < leftSport.rows.length;
+        const rightHas = Boolean(rightSport && rIdx < rightSport.rows.length);
+
+        if (leftHas) {
+          drawSportBanner(leftSport, margin, startY, colW, lIdx > 0);
+        }
+        if (rightHas) {
+          drawSportBanner(
+            rightSport,
+            margin + colW + colGap,
+            startY,
+            colW,
+            rIdx > 0,
+          );
+        }
+
+        const cardsTopY = startY + bannerH + bannerGap;
+        const availH = maxY - cardsTopY;
+        const perPageCount = Math.max(
+          1,
+          Math.floor((availH + matchGap) / (matchH + matchGap)),
+        );
+
+        const leftSlice = leftHas
+          ? leftSport.rows.slice(lIdx, lIdx + perPageCount)
+          : [];
+        const rightSlice = rightHas
+          ? rightSport.rows.slice(rIdx, rIdx + perPageCount)
+          : [];
+
+        leftSlice.forEach((row, offset) => {
+          drawFixtureCard(
+            row,
+            lIdx + offset,
+            margin,
+            cardsTopY + offset * (matchH + matchGap),
+            colW,
+          );
+          doneCount += 1;
+          if (typeof onProgress === "function") onProgress(doneCount, totalEvents);
+        });
+
+        rightSlice.forEach((row, offset) => {
+          drawFixtureCard(
+            row,
+            rIdx + offset,
+            margin + colW + colGap,
+            cardsTopY + offset * (matchH + matchGap),
+            colW,
+          );
+          doneCount += 1;
+          if (typeof onProgress === "function") onProgress(doneCount, totalEvents);
+        });
+
+        lIdx += leftSlice.length;
+        rIdx += rightSlice.length;
+
+        const maxCards = Math.max(leftSlice.length, rightSlice.length);
+        cursorY =
+          cardsTopY +
+          maxCards * matchH +
+          Math.max(0, maxCards - 1) * matchGap;
+
+        if (
+          lIdx < leftSport.rows.length ||
+          (rightSport && rIdx < rightSport.rows.length)
+        ) {
+          isContRow = true;
+          startContinuationPage(`${dateSection.dateHeaderLabel} (Cont.)`);
+        }
+      }
+    }
+  }
+
+  drawStadiumFooters(doc);
 
   const fileName = buildFileName(fileBase, "pdf", filtered);
   doc.save(fileName);

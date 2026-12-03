@@ -1,256 +1,332 @@
-import XLSX from "xlsx-js-style";
+import ExcelJS from "exceljs";
 import { EXCEL_COLORS, EXPORT_BRAND } from "./exportConfig";
-import { buildFileName, formatDateTime } from "./exportHelpers";
+import {
+  buildFileName,
+  formatDateTime,
+  imageRefKey,
+  preloadThumbnails,
+} from "./exportHelpers";
 import { throwIfAborted } from "./exportService";
 
-const THIN_BORDER = {
-  top: { style: "thin", color: { rgb: EXCEL_COLORS.border } },
-  bottom: { style: "thin", color: { rgb: EXCEL_COLORS.border } },
-  left: { style: "thin", color: { rgb: EXCEL_COLORS.border } },
-  right: { style: "thin", color: { rgb: EXCEL_COLORS.border } },
+const ExcelWorkbook = ExcelJS?.Workbook || ExcelJS?.default?.Workbook;
+
+const argb = (hex) => {
+  const clean = String(hex || "").replace(/^#/, "").toUpperCase();
+  return clean.length === 8 ? clean : `FF${clean}`;
 };
+
+const THIN_BORDER = {
+  top: { style: "thin", color: { argb: argb(EXCEL_COLORS.border) } },
+  bottom: { style: "thin", color: { argb: argb(EXCEL_COLORS.border) } },
+  left: { style: "thin", color: { argb: argb(EXCEL_COLORS.border) } },
+  right: { style: "thin", color: { argb: argb(EXCEL_COLORS.border) } },
+};
+
+const solidFill = (hex) => ({
+  type: "pattern",
+  pattern: "solid",
+  fgColor: { argb: argb(hex) },
+});
 
 const STYLES = {
   titleBanner: {
-    font: { bold: true, sz: 15, color: { rgb: EXCEL_COLORS.white }, name: "Calibri" },
-    fill: { fgColor: { rgb: EXCEL_COLORS.maroon } },
-    alignment: { horizontal: "center", vertical: "center" },
+    font: { bold: true, size: 15, color: { argb: argb(EXCEL_COLORS.white) }, name: "Calibri" },
+    fill: solidFill(EXCEL_COLORS.maroon),
+    alignment: { horizontal: "center", vertical: "middle" },
   },
   subBanner: {
-    font: { bold: true, sz: 10.5, color: { rgb: EXCEL_COLORS.maroonDark }, name: "Calibri" },
-    fill: { fgColor: { rgb: EXCEL_COLORS.goldSoft } },
-    alignment: { horizontal: "center", vertical: "center" },
+    font: { bold: true, size: 10.5, color: { argb: argb(EXCEL_COLORS.maroonDark) }, name: "Calibri" },
+    fill: solidFill(EXCEL_COLORS.goldSoft),
+    alignment: { horizontal: "center", vertical: "middle" },
     border: {
-      bottom: { style: "medium", color: { rgb: EXCEL_COLORS.gold } },
+      bottom: { style: "medium", color: { argb: argb(EXCEL_COLORS.gold) } },
     },
   },
-  sectionHeading: {
-    font: { bold: true, sz: 11.5, color: { rgb: EXCEL_COLORS.maroon }, name: "Calibri" },
-    fill: { fgColor: { rgb: EXCEL_COLORS.goldSoft } },
-    alignment: { horizontal: "left", vertical: "center" },
-    border: THIN_BORDER,
+  sectionBanner: {
+    font: { bold: true, size: 10.5, color: { argb: argb(EXCEL_COLORS.maroonDark) }, name: "Calibri" },
+    fill: solidFill(EXCEL_COLORS.goldSoft),
+    alignment: { horizontal: "left", vertical: "middle" },
+    border: {
+      top: { style: "thin", color: { argb: argb(EXCEL_COLORS.gold) } },
+      bottom: { style: "thin", color: { argb: argb(EXCEL_COLORS.gold) } },
+      left: THIN_BORDER.left,
+      right: THIN_BORDER.right,
+    },
   },
   tableHeader: {
-    font: { bold: true, sz: 10.5, color: { rgb: EXCEL_COLORS.white }, name: "Calibri" },
-    fill: { fgColor: { rgb: EXCEL_COLORS.maroon } },
-    alignment: { horizontal: "center", vertical: "center", wrapText: true },
+    font: { bold: true, size: 10.5, color: { argb: argb(EXCEL_COLORS.white) }, name: "Calibri" },
+    fill: solidFill(EXCEL_COLORS.maroon),
+    alignment: { horizontal: "center", vertical: "middle", wrapText: true },
     border: THIN_BORDER,
   },
   cell: {
-    font: { sz: 10, color: { rgb: EXCEL_COLORS.ink }, name: "Calibri" },
-    alignment: { horizontal: "left", vertical: "center", wrapText: true },
+    font: { size: 10, color: { argb: argb(EXCEL_COLORS.ink) }, name: "Calibri" },
+    alignment: { horizontal: "left", vertical: "middle", wrapText: true },
     border: THIN_BORDER,
   },
   cellAlt: {
-    font: { sz: 10, color: { rgb: EXCEL_COLORS.ink }, name: "Calibri" },
-    fill: { fgColor: { rgb: EXCEL_COLORS.rowAlt } },
-    alignment: { horizontal: "left", vertical: "center", wrapText: true },
+    font: { size: 10, color: { argb: argb(EXCEL_COLORS.ink) }, name: "Calibri" },
+    fill: solidFill(EXCEL_COLORS.rowAlt),
+    alignment: { horizontal: "left", vertical: "middle", wrapText: true },
     border: THIN_BORDER,
   },
   cellCenter: {
-    font: { sz: 10, color: { rgb: EXCEL_COLORS.ink }, name: "Calibri" },
-    alignment: { horizontal: "center", vertical: "center", wrapText: true },
+    font: { size: 10, color: { argb: argb(EXCEL_COLORS.ink) }, name: "Calibri" },
+    alignment: { horizontal: "center", vertical: "middle", wrapText: true },
     border: THIN_BORDER,
   },
   cellCenterAlt: {
-    font: { sz: 10, color: { rgb: EXCEL_COLORS.ink }, name: "Calibri" },
-    fill: { fgColor: { rgb: EXCEL_COLORS.rowAlt } },
-    alignment: { horizontal: "center", vertical: "center", wrapText: true },
+    font: { size: 10, color: { argb: argb(EXCEL_COLORS.ink) }, name: "Calibri" },
+    fill: solidFill(EXCEL_COLORS.rowAlt),
+    alignment: { horizontal: "center", vertical: "middle", wrapText: true },
     border: THIN_BORDER,
   },
   totalRow: {
-    font: { bold: true, sz: 10.5, color: { rgb: EXCEL_COLORS.maroonDark }, name: "Calibri" },
-    fill: { fgColor: { rgb: EXCEL_COLORS.goldSoft } },
-    alignment: { horizontal: "center", vertical: "center" },
+    font: { bold: true, size: 10.5, color: { argb: argb(EXCEL_COLORS.maroonDark) }, name: "Calibri" },
+    fill: solidFill(EXCEL_COLORS.goldSoft),
+    alignment: { horizontal: "center", vertical: "middle" },
     border: {
-      top: { style: "medium", color: { rgb: EXCEL_COLORS.gold } },
-      bottom: { style: "medium", color: { rgb: EXCEL_COLORS.maroon } },
-      left: { style: "thin", color: { rgb: EXCEL_COLORS.border } },
-      right: { style: "thin", color: { rgb: EXCEL_COLORS.border } },
+      top: { style: "medium", color: { argb: argb(EXCEL_COLORS.gold) } },
+      bottom: { style: "medium", color: { argb: argb(EXCEL_COLORS.maroon) } },
+      left: THIN_BORDER.left,
+      right: THIN_BORDER.right,
     },
-  },
-  metaLabel: {
-    font: { bold: true, sz: 10, color: { rgb: EXCEL_COLORS.maroonDark }, name: "Calibri" },
-    fill: { fgColor: { rgb: EXCEL_COLORS.rowAlt } },
-    alignment: { horizontal: "left", vertical: "center" },
-    border: THIN_BORDER,
-  },
-  metaValue: {
-    font: { sz: 10, color: { rgb: EXCEL_COLORS.ink }, name: "Calibri" },
-    alignment: { horizontal: "left", vertical: "center", wrapText: true },
-    border: THIN_BORDER,
-  },
-  kpiValue: {
-    font: { bold: true, sz: 12, color: { rgb: EXCEL_COLORS.maroon }, name: "Calibri" },
-    alignment: { horizontal: "center", vertical: "center" },
-    border: THIN_BORDER,
   },
 };
 
-const computeColWidths = (headers, rows, minWidths = []) =>
+const IMAGE_CELL_WIDTH_CHARS = 11.5;
+const IMAGE_BOX_PX = 52;
+const IMAGE_ROW_PT = 46;
+
+const applyStyle = (cell, style) => {
+  if (style.font) cell.font = style.font;
+  if (style.fill) cell.fill = style.fill;
+  if (style.alignment) cell.alignment = style.alignment;
+  if (style.border) cell.border = style.border;
+};
+
+const longestLineLength = (value) =>
+  String(value ?? "")
+    .split("\n")
+    .reduce((max, line) => Math.max(max, line.length), 0);
+
+const computeColWidths = (headers, rows, columns = []) =>
   headers.map((header, colIdx) => {
-    let maxLen = String(header || "").length;
+    if (columns[colIdx]?.type === "image") {
+      return IMAGE_CELL_WIDTH_CHARS;
+    }
+    let maxLen = longestLineLength(header);
     rows.forEach((row) => {
-      const len = String(row[colIdx] ?? "").length;
+      const len = longestLineLength(row[colIdx]);
       if (len > maxLen) maxLen = len;
     });
-    const minW = minWidths[colIdx] || 10;
-    return { wch: Math.min(42, Math.max(minW, maxLen + 4)) };
+    const minW = columns[colIdx]?.minWidth || 10;
+    return Math.min(42, Math.max(minW, maxLen + 4));
   });
 
+const collectSheetImageRefs = (sheets = []) => {
+  const refs = [];
+  sheets.forEach((sheet) => {
+    const imgCols = (sheet.columns || []).filter((col) => col.type === "image");
+    if (!imgCols.length) return;
+    (sheet.rows || []).forEach((row) => {
+      imgCols.forEach((col) => {
+        if (row?.[col.key]) refs.push(row[col.key]);
+      });
+    });
+  });
+  return refs;
+};
+
+const addImageToCell = (wb, ws, imageIdCache, imgInfo, rowIdxZeroBased, colIdxZeroBased) => {
+  if (!imgInfo?.dataUrl) return;
+  const base64 = imgInfo.dataUrl.replace(/^data:image\/\w+;base64,/, "");
+  if (!base64) return;
+
+  let imageId = imageIdCache.get(imgInfo.dataUrl);
+  if (imageId === undefined) {
+    imageId = wb.addImage({ base64, extension: "jpeg" });
+    imageIdCache.set(imgInfo.dataUrl, imageId);
+  }
+
+  const iw = imgInfo.width || IMAGE_BOX_PX;
+  const ih = imgInfo.height || IMAGE_BOX_PX;
+  const ratio = Math.min(IMAGE_BOX_PX / iw, IMAGE_BOX_PX / ih);
+  const width = Math.max(12, Math.round(iw * ratio));
+  const height = Math.max(12, Math.round(ih * ratio));
+
+  ws.addImage(imageId, {
+    tl: { col: colIdxZeroBased + 0.16, row: rowIdxZeroBased + 0.08 },
+    ext: { width, height },
+    editAs: "oneCell",
+  });
+};
+
 /**
- * Builds a styled data worksheet with maroon/gold title banner, frozen header row,
- * Excel AutoFilter, alternating rows, and optional totals footer.
+ * Builds a styled ExcelJS worksheet with maroon/gold title banner, frozen header row,
+ * AutoFilter, alternating rows, embedded images, and optional totals footer.
  */
 const buildDataSheet = ({
+  wb,
+  sheetName,
   sheetTitle,
   subtitle,
   columns,
   rows,
   centerCols = new Set([0]),
   totalsRow = null,
+  thumbMap = new Map(),
+  imageIdCache = new Map(),
 }) => {
   const colCount = columns.length;
   const headers = columns.map((c) => c.header);
-  const dataMatrix = rows.length
-    ? rows.map((row) => columns.map((c) => row[c.key] ?? "—"))
+  const hasImageColumn = columns.some((c) => c.type === "image");
+
+  const hasDataRows = rows.some((row) => !row?.__sectionTitle);
+  const dataMatrix = hasDataRows
+    ? rows.map((row) => {
+        if (row?.__sectionTitle) {
+          return [row.__sectionTitle, ...Array(Math.max(0, colCount - 1)).fill("")];
+        }
+        return columns.map((c) => {
+          if (c.type === "image") {
+            const info = thumbMap.get(imageRefKey(row?.[c.key]));
+            return info?.dataUrl ? "" : "—";
+          }
+          if (row?._imageRef && c.key === "value") {
+            const info = thumbMap.get(imageRefKey(row._imageRef));
+            return info?.dataUrl ? "" : "—";
+          }
+          return row?.[c.key] ?? "—";
+        });
+      })
     : [columns.map((_, idx) => (idx === 1 ? "No records available" : "—"))];
 
-  const aoa = [
-    [EXPORT_BRAND.eventTitle, ...Array(colCount - 1).fill("")],
-    [subtitle || sheetTitle, ...Array(colCount - 1).fill("")],
-    headers,
-    ...dataMatrix,
-  ];
-  if (totalsRow && rows.length) {
-    aoa.push(totalsRow);
+  const ws = wb.addWorksheet(sheetName, {
+    views: [{ state: "frozen", ySplit: 3 }],
+  });
+
+  // 1-2. Title & subtitle banners merged across all columns
+  const titleRow = ws.addRow([EXPORT_BRAND.eventTitle]);
+  titleRow.height = 28;
+  ws.mergeCells(1, 1, 1, colCount);
+
+  const subRow = ws.addRow([subtitle || sheetTitle]);
+  subRow.height = 21;
+  ws.mergeCells(2, 1, 2, colCount);
+
+  // 3. Column headers
+  const headRow = ws.addRow(headers);
+  headRow.height = 24;
+
+  for (let c = 1; c <= colCount; c += 1) {
+    applyStyle(titleRow.getCell(c), STYLES.titleBanner);
+    applyStyle(subRow.getCell(c), STYLES.subBanner);
+    applyStyle(headRow.getCell(c), STYLES.tableHeader);
   }
 
-  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  // 4. Data rows + section dividers + embedded images
+  let dataRowParity = 0;
+  dataMatrix.forEach((matrixRow, idx) => {
+    const excelRow = ws.addRow(matrixRow);
+    const sourceRow = rows[idx];
 
-  // Merge banner rows across all columns
-  ws["!merges"] = [
-    { s: { r: 0, c: 0 }, e: { r: 0, c: colCount - 1 } },
-    { s: { r: 1, c: 0 }, e: { r: 1, c: colCount - 1 } },
-  ];
+    if (sourceRow?.__sectionTitle) {
+      excelRow.height = 22;
+      if (colCount > 1) ws.mergeCells(excelRow.number, 1, excelRow.number, colCount);
+      for (let c = 1; c <= colCount; c += 1) {
+        applyStyle(excelRow.getCell(c), STYLES.sectionBanner);
+      }
+      dataRowParity = 0;
+      return;
+    }
 
-  // Style banner & header rows
-  for (let c = 0; c < colCount; c += 1) {
-    const titleCell = XLSX.utils.encode_cell({ r: 0, c });
-    const subCell = XLSX.utils.encode_cell({ r: 1, c });
-    const headCell = XLSX.utils.encode_cell({ r: 2, c });
-    if (ws[titleCell]) ws[titleCell].s = STYLES.titleBanner;
-    if (ws[subCell]) ws[subCell].s = STYLES.subBanner;
-    if (ws[headCell]) ws[headCell].s = STYLES.tableHeader;
-  }
+    const isAlt = dataRowParity % 2 === 1;
+    dataRowParity += 1;
+    const rowHasInlineRef = Boolean(
+      sourceRow?._imageRef && thumbMap.get(imageRefKey(sourceRow._imageRef))?.dataUrl,
+    );
 
-  // Style data rows
-  const dataEndRow = 3 + dataMatrix.length;
-  for (let r = 3; r < dataEndRow; r += 1) {
-    const isAlt = (r - 3) % 2 === 1;
+    const maxLines = matrixRow.reduce(
+      (max, cellVal) => Math.max(max, String(cellVal ?? "").split("\n").length),
+      1,
+    );
+    const minHeight = hasImageColumn || rowHasInlineRef ? IMAGE_ROW_PT : 20;
+    excelRow.height = Math.max(minHeight, maxLines * 14 + 8);
+
     for (let c = 0; c < colCount; c += 1) {
-      const ref = XLSX.utils.encode_cell({ r, c });
-      if (!ws[ref]) continue;
-      if (centerCols.has(c)) {
-        ws[ref].s = isAlt ? STYLES.cellCenterAlt : STYLES.cellCenter;
-      } else {
-        ws[ref].s = isAlt ? STYLES.cellAlt : STYLES.cell;
+      const cell = excelRow.getCell(c + 1);
+      const isCentered = centerCols.has(c) || columns[c]?.type === "image";
+      applyStyle(
+        cell,
+        isCentered
+          ? isAlt
+            ? STYLES.cellCenterAlt
+            : STYLES.cellCenter
+          : isAlt
+            ? STYLES.cellAlt
+            : STYLES.cell,
+      );
+
+      if (columns[c]?.type === "image" && sourceRow) {
+        const info = thumbMap.get(imageRefKey(sourceRow[columns[c].key]));
+        addImageToCell(wb, ws, imageIdCache, info, excelRow.number - 1, c);
+      } else if (columns[c]?.key === "value" && sourceRow?._imageRef) {
+        const info = thumbMap.get(imageRefKey(sourceRow._imageRef));
+        addImageToCell(wb, ws, imageIdCache, info, excelRow.number - 1, c);
       }
     }
-  }
+  });
 
-  // Style optional totals row
-  if (totalsRow && rows.length) {
-    const totalRowIdx = dataEndRow;
-    for (let c = 0; c < colCount; c += 1) {
-      const ref = XLSX.utils.encode_cell({ r: totalRowIdx, c });
-      if (ws[ref]) ws[ref].s = STYLES.totalRow;
+  const dataEndRow = 3 + dataMatrix.length;
+
+  // 5. Optional totals footer
+  if (totalsRow && hasDataRows) {
+    const totalExcelRow = ws.addRow(totalsRow);
+    totalExcelRow.height = 23;
+    for (let c = 1; c <= colCount; c += 1) {
+      applyStyle(totalExcelRow.getCell(c), STYLES.totalRow);
     }
   }
 
-  ws["!cols"] = computeColWidths(
+  const widthMatrix = dataMatrix.filter((_, idx) => !rows[idx]?.__sectionTitle);
+  const colWidths = computeColWidths(
     headers,
-    dataMatrix,
-    columns.map((c) => c.minWidth || 10),
+    totalsRow && hasDataRows ? [...widthMatrix, totalsRow] : widthMatrix,
+    columns,
   );
-  ws["!rows"] = [
-    { hpt: 28 },
-    { hpt: 21 },
-    { hpt: 24 },
-    ...dataMatrix.map(() => ({ hpt: 20 })),
-    ...(totalsRow && rows.length ? [{ hpt: 23 }] : []),
-  ];
+  colWidths.forEach((width, idx) => {
+    ws.getColumn(idx + 1).width = width;
+  });
 
-  // Enable AutoFilter on the table header + data rows
-  const lastColLetter = XLSX.utils.encode_col(colCount - 1);
-  ws["!autofilter"] = { ref: `A3:${lastColLetter}${dataEndRow}` };
-
-  // Freeze top 3 rows (banners + column headers)
-  ws["!views"] = [{ state: "frozen", ySplit: 3 }];
+  ws.autoFilter = {
+    from: { row: 3, column: 1 },
+    to: { row: dataEndRow, column: colCount },
+  };
 
   return ws;
 };
 
-/**
- * Generates and downloads a styled single-record Excel workbook from any DetailModal.
- */
-export const exportRecordToExcel = ({
-  title = "Record Details",
-  subtitle = "",
-  badge = "",
-  items = [],
-  extraTables = [],
-  generatedBy = "",
-}) => {
-  const wb = XLSX.utils.book_new();
-  const generatedAt = formatDateTime(new Date());
-
-  const detailRows = items.map((item) => ({
-    field: String(item.label || "—"),
-    value: String(item.value ?? "—") || "—",
-  }));
-  if (badge) {
-    detailRows.unshift({ field: "Status", value: String(badge) });
-  }
-  if (subtitle) {
-    detailRows.unshift({ field: "Summary", value: String(subtitle) });
-  }
-  detailRows.unshift({ field: "Record", value: String(title || "—") });
-  if (generatedBy) {
-    detailRows.push({ field: "Prepared By", value: generatedBy });
-  }
-  detailRows.push({ field: "Generated On", value: generatedAt });
-
-  const detailsWs = buildDataSheet({
-    sheetTitle: "Details",
-    subtitle: `${title} • Generated ${generatedAt}`,
-    columns: [
-      { header: "Field", key: "field", minWidth: 24 },
-      { header: "Details", key: "value", minWidth: 42 },
-    ],
-    rows: detailRows,
-    centerCols: new Set([]),
-  });
-  XLSX.utils.book_append_sheet(wb, detailsWs, "Details");
-
-  extraTables.forEach((tbl, idx) => {
-    const safeName = String(tbl.sheetName || tbl.title || `Sheet ${idx + 2}`)
-      .replace(/[\\/?*[\]:]/g, "")
-      .slice(0, 31);
-    const excelColumns = tbl.columns.filter((c) => c.type !== "image");
-    const ws = buildDataSheet({
-      sheetTitle: safeName,
-      subtitle: `${title} — ${tbl.title || safeName} • Generated ${generatedAt}`,
-      columns: excelColumns,
-      rows: tbl.rows,
-      centerCols: new Set([0]),
+const downloadWorkbook = async (wb, fileName) => {
+  const buffer = await wb.xlsx.writeBuffer();
+  if (typeof document !== "undefined" && typeof URL?.createObjectURL === "function") {
+    const blob = new Blob([buffer], {
+      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     });
-    XLSX.utils.book_append_sheet(wb, ws, safeName);
-  });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = fileName;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  return { fileName, buffer };
+};
 
-  const fileName = buildFileName(title || "Details", "xlsx", false);
-  XLSX.writeFile(wb, fileName);
-  return fileName;
+export const exportWorkbookWriter = {
+  write: downloadWorkbook,
 };
 
 const uniqueSheetName = (name, used) => {
@@ -270,18 +346,111 @@ const uniqueSheetName = (name, used) => {
 };
 
 /**
- * Bulk export: builds one styled workbook (same maroon/gold design as the single
- * details-card Excel) from any number of record sheets.
- *
- * sheets: [{ name, title, columns: [{ header, key, minWidth }], rows: [{...}],
- *            centerCols?: number[], totalLabel?: string }]
+ * Generates and downloads a styled single-record Excel workbook from any DetailModal,
+ * embedding any non-Aadhaar photo and extra table images cleanly.
  */
-export const exportSheetsToExcel = ({
+export const exportRecordToExcel = async ({
+  recordType = "default",
+  title = "Record Details",
+  subtitle = "",
+  badge = "",
+  items = [],
+  images = [],
+  extraTables = [],
+  generatedBy = "",
+}) => {
+  const wb = new ExcelWorkbook();
+  const generatedAt = formatDateTime(new Date());
+  const usedNames = new Set();
+  const imageIdCache = new Map();
+
+  const headerImage =
+    (Array.isArray(images) ? images : []).find(
+      (img) =>
+        !(recordType === "player" && /aadhaa?r/i.test(String(img?.label || ""))) &&
+        (img?.url || img?.awsId),
+    ) || null;
+
+  const extraSheets = extraTables.map((tbl, idx) => ({
+    name: uniqueSheetName(tbl.sheetName || tbl.title || `Sheet ${idx + 2}`, usedNames),
+    title: `${title} — ${tbl.title || tbl.sheetName || `Sheet ${idx + 2}`}`,
+    columns: tbl.columns || [],
+    rows: tbl.rows || [],
+    centerCols: [0],
+  }));
+
+  const refs = [
+    ...(headerImage ? [headerImage] : []),
+    ...collectSheetImageRefs(extraSheets),
+  ];
+  const thumbMap = refs.length ? await preloadThumbnails(refs) : new Map();
+
+  const detailRows = items.map((item) => ({
+    field: String(item.label || "—"),
+    value: String(item.value ?? "—") || "—",
+  }));
+  if (badge) {
+    detailRows.unshift({ field: "Status", value: String(badge) });
+  }
+  if (subtitle) {
+    detailRows.unshift({ field: "Summary", value: String(subtitle) });
+  }
+  if (headerImage) {
+    detailRows.unshift({
+      field: headerImage.label || "Photo",
+      value: "",
+      _imageRef: headerImage,
+    });
+  }
+  detailRows.unshift({ field: "Record", value: String(title || "—") });
+  if (generatedBy) {
+    detailRows.push({ field: "Prepared By", value: generatedBy });
+  }
+  detailRows.push({ field: "Generated On", value: generatedAt });
+
+  const detailsName = uniqueSheetName("Details", usedNames);
+  buildDataSheet({
+    wb,
+    sheetName: detailsName,
+    sheetTitle: "Details",
+    subtitle: `${title}`,
+    columns: [
+      { header: "Field", key: "field", minWidth: 24 },
+      { header: "Details", key: "value", minWidth: 42 },
+    ],
+    rows: detailRows,
+    centerCols: new Set([]),
+    thumbMap,
+    imageIdCache,
+  });
+
+  extraSheets.forEach((sheet) => {
+    buildDataSheet({
+      wb,
+      sheetName: sheet.name,
+      sheetTitle: sheet.name,
+      subtitle: `${sheet.name} Records - [Total - ${sheet.rows.length}]`,
+      columns: sheet.columns,
+      rows: sheet.rows,
+      centerCols: new Set(sheet.centerCols || [0]),
+      thumbMap,
+      imageIdCache,
+    });
+  });
+
+  const fileName = buildFileName(title || "Details", "xlsx", false);
+  await exportWorkbookWriter.write(wb, fileName);
+  return fileName;
+};
+
+/**
+ * Bulk export: builds one styled workbook (embedding photos for any image columns)
+ * from any number of record sheets.
+ */
+export const exportSheetsToExcel = async ({
   sheets = [],
   fileBase = "Records",
   filtered = false,
-  generatedBy = "",
-  scopeLabel = "",
   onProgress,
   signal,
 }) => {
@@ -290,41 +459,52 @@ export const exportSheetsToExcel = ({
   }
   throwIfAborted(signal);
 
-  const wb = XLSX.utils.book_new();
-  const generatedAt = formatDateTime(new Date());
+  const refs = collectSheetImageRefs(sheets);
+  const thumbMap = refs.length
+    ? await preloadThumbnails(refs, { signal, onProgress })
+    : new Map();
+  throwIfAborted(signal);
+
+  const wb = new ExcelWorkbook();
   const usedNames = new Set();
+  const imageIdCache = new Map();
 
   sheets.forEach((sheet) => {
     const sheetName = uniqueSheetName(sheet.name || sheet.title, usedNames);
+    const labelBase = sheet.name || sheetName;
     const columns = sheet.columns || [];
     const rows = sheet.rows || [];
+    const rowCount =
+      typeof sheet.totalCount === "number"
+        ? sheet.totalCount
+        : rows.filter((row) => !row?.__sectionTitle).length;
+    const totalColIdx = Math.max(
+      1,
+      columns.findIndex((c) => c.key !== "srNo" && c.type !== "image"),
+    );
     const totalsRow =
-      sheet.totalLabel && rows.length
+      sheet.totalLabel && rowCount
         ? columns.map((_, idx) =>
-            idx === 1 ? `${sheet.totalLabel}: ${rows.length}` : "",
+            idx === totalColIdx ? `${sheet.totalLabel}: ${rowCount}` : "",
           )
         : null;
 
-    const ws = buildDataSheet({
+    buildDataSheet({
+      wb,
+      sheetName,
       sheetTitle: sheetName,
-      subtitle: [
-        sheet.title || sheetName,
-        scopeLabel,
-        `Generated ${generatedAt}`,
-        generatedBy ? `By ${generatedBy}` : "",
-      ]
-        .filter(Boolean)
-        .join(" • "),
+      subtitle: sheet.subtitle || `${labelBase} Records - [Total - ${rowCount}]`,
       columns,
       rows,
       centerCols: new Set(sheet.centerCols || [0]),
       totalsRow,
+      thumbMap,
+      imageIdCache,
     });
-    XLSX.utils.book_append_sheet(wb, ws, sheetName);
   });
 
   const fileName = buildFileName(fileBase, "xlsx", filtered);
-  XLSX.writeFile(wb, fileName);
+  await exportWorkbookWriter.write(wb, fileName);
   if (typeof onProgress === "function") {
     const total = sheets[0]?.rows?.length || 0;
     onProgress(total, total);

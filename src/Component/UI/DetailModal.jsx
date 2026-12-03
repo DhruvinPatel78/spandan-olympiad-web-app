@@ -73,7 +73,7 @@ export default function DetailModal({
         const { exportRecordToExcel } = await import(
           "../../util/export/exportExcel"
         );
-        exportRecordToExcel(payload);
+        await exportRecordToExcel(payload);
       }
     } catch (err) {
       console.error("record-export-failed", err);
@@ -91,11 +91,10 @@ export default function DetailModal({
       onClose={onClose}
       maxWidth={maxWidth}
       fullScreenOnMobile={fullScreenOnMobile}
-      className={`${
-        fullScreenOnMobile
+      className={`${fullScreenOnMobile
           ? "min-h-0 flex-1 overflow-y-auto overscroll-contain"
           : "max-h-[min(90dvh,90vh)] overflow-auto"
-      } p-4 pt-6 sm:p-6 sm:pt-7`}
+        } p-4 pt-6 sm:p-6 sm:pt-7`}
     >
       <button
         type="button"

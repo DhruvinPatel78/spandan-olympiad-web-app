@@ -5,11 +5,14 @@ import { listTeams } from "../teamApi";
 import { listUsers } from "../userApi";
 import {
   ACCOMMODATION_EXPORT_COLUMNS,
+  TEAM_EXPORT_COLUMNS,
   USER_EXPORT_COLUMNS,
   buildAccommodationRow,
-  buildEventRecord,
+  buildEventScheduleSections,
+  buildEventSheets,
   buildPlayerRecord,
-  buildTeamRecord,
+  buildTeamSheets,
+  buildTeamSportSections,
   buildUserRow,
   recordsToSheets,
 } from "./exportRecords";
@@ -43,34 +46,24 @@ const EXPORT_MODULES = {
       nameHeader: "Player Name",
       totalLabel: "Total Players",
       badgeHeader: null,
+      includePhoto: true,
     },
   },
   teams: {
     label: "Teams",
-    kind: "cards",
+    kind: "teamSections",
     listFn: listTeams,
     maxRecords: 5000,
-    buildRecords: async (rows) => rows.map(buildTeamRecord),
-    excel: {
-      sheetName: "Teams",
-      title: "Teams Report",
-      nameHeader: "Team Name",
-      totalLabel: "Total Teams",
-      childSheetName: "Players",
-    },
+    buildSections: async (rows) => buildTeamSportSections(rows),
+    buildSheets: async (rows) => buildTeamSheets(rows),
   },
   events: {
     label: "Events",
-    kind: "cards",
+    kind: "eventSections",
     listFn: listEvents,
     maxRecords: 5000,
-    buildRecords: async (rows) => rows.map((row) => buildEventRecord(row, {})),
-    excel: {
-      sheetName: "Events",
-      title: "Events & Fixtures Report",
-      nameHeader: "Event Name",
-      totalLabel: "Total Events",
-    },
+    buildSections: async (rows) => buildEventScheduleSections(rows),
+    buildSheets: async (rows) => buildEventSheets(rows),
   },
   users: {
     label: "Users",
@@ -197,8 +190,45 @@ export const runBulkExport = async ({
 
   // One sheet definition drives both formats: the PDF lists the main sheet's rows,
   // the Excel gets every sheet (e.g. the teams' "Players" child sheet as well).
+  if (config.kind === "teamSections" && isPdf) {
+    const sections = await config.buildSections(rows);
+    const { exportTeamSectionsToPDF } = await import("./exportPDF");
+    const fileName = await exportTeamSectionsToPDF({
+      sections,
+      columns: TEAM_EXPORT_COLUMNS,
+      fileBase,
+      filtered,
+      generatedBy,
+      signal,
+      onProgress: (done, total) => report("Building PDF", done, total),
+    });
+    return { fileName, count: rows.length };
+  }
+
+  if (config.kind === "eventSections" && isPdf) {
+    const sections = await config.buildSections(rows);
+    const { exportEventSectionsToPDF } = await import("./exportPDF");
+    const fileName = await exportEventSectionsToPDF({
+      sections,
+      title: "Events & Fixtures Report",
+      subtitle: `${scopeLabel} • ${rows.length} ${rows.length === 1 ? "Event" : "Events"}`,
+      fileBase,
+      filtered,
+      generatedBy,
+      signal,
+      onProgress: (done, total) => report("Building PDF", done, total),
+    });
+    return { fileName, count: rows.length };
+  }
+
   let sheets;
-  if (config.kind === "cards") {
+  if (
+    config.kind === "teamSections" ||
+    config.kind === "eventSections" ||
+    config.kind === "sheets"
+  ) {
+    sheets = await config.buildSheets(rows);
+  } else if (config.kind === "cards") {
     const records = await config.buildRecords(rows);
     sheets = recordsToSheets({ records, ...config.excel });
   } else {
@@ -214,7 +244,7 @@ export const runBulkExport = async ({
     ];
   }
   const mainSheet = sheets[0];
-  const count = mainSheet.rows.length;
+  const count = rows.length;
 
   if (isPdf) {
     const { exportRowsToPDF } = await import("./exportPDF");
@@ -233,13 +263,14 @@ export const runBulkExport = async ({
   }
 
   const { exportSheetsToExcel } = await import("./exportExcel");
-  const fileName = exportSheetsToExcel({
+  const fileName = await exportSheetsToExcel({
     sheets,
     fileBase,
     filtered,
     generatedBy,
     scopeLabel,
     signal,
+    onProgress: (done, total) => report("Loading photos", done, total),
   });
   return { fileName, count };
 };

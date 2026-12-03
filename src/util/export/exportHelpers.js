@@ -48,6 +48,7 @@ export const loadLogoDataUrl = async () => {
 };
 
 const DEFAULT_IMAGE_PROFILE = { maxSide: 1200, quality: 0.9 };
+const THUMB_IMAGE_PROFILE = { maxSide: 220, quality: 0.84 };
 
 const blobToJpegInfo = (blob, profile = DEFAULT_IMAGE_PROFILE) =>
   new Promise((resolve, reject) => {
@@ -71,6 +72,7 @@ const blobToJpegInfo = (blob, profile = DEFAULT_IMAGE_PROFILE) =>
         canvas.width = w;
         canvas.height = h;
         const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
         ctx.fillStyle = "#ffffff";
         ctx.fillRect(0, 0, w, h);
         ctx.drawImage(img, 0, 0, w, h);
@@ -115,11 +117,20 @@ const extractAwsIdFromUrl = (url = "") => {
   return "";
 };
 
+export const imageRefKey = (fileRef) => {
+  if (!fileRef) return "";
+  const url = String(fileRef.url || "").trim();
+  const awsId =
+    String(fileRef.awsId || "").trim().replace(/^\//, "") ||
+    extractAwsIdFromUrl(url);
+  return awsId || url;
+};
+
 /**
  * Loads an image reference ({ awsId, url }) and converts it to a JPEG DataURL
- * (handles WebP -> JPEG for jsPDF and avoids R2 CORS via authenticated proxy).
+ * (handles WebP -> JPEG for jsPDF/Excel and avoids R2 CORS via authenticated proxy).
  */
-export const loadImageAsJpeg = async (fileRef) => {
+export const loadImageAsJpeg = async (fileRef, profile = DEFAULT_IMAGE_PROFILE) => {
   if (!fileRef) return null;
   const url = String(fileRef.url || "").trim();
   const awsId =
@@ -127,7 +138,47 @@ export const loadImageAsJpeg = async (fileRef) => {
     extractAwsIdFromUrl(url);
   if (!awsId && !url) return null;
 
-  return loadImageUncached(awsId, url, DEFAULT_IMAGE_PROFILE);
+  return loadImageUncached(awsId, url, profile);
+};
+
+/**
+ * Preloads unique image references in bounded concurrent batches for list PDF/Excel exports.
+ * Returns a Map keyed by `imageRefKey(ref)` -> `{ dataUrl, width, height } | null`.
+ */
+export const preloadThumbnails = async (
+  fileRefs = [],
+  { concurrency = 6, onProgress, signal } = {},
+) => {
+  const unique = new Map();
+  (fileRefs || []).forEach((ref) => {
+    const key = imageRefKey(ref);
+    if (key && !unique.has(key)) unique.set(key, ref);
+  });
+
+  const entries = Array.from(unique.entries());
+  const results = new Map();
+  const total = entries.length;
+  if (!total) return results;
+
+  let done = 0;
+  for (let i = 0; i < entries.length; i += concurrency) {
+    if (signal?.aborted) {
+      const err = new Error("Export cancelled.");
+      err.name = "AbortError";
+      throw err;
+    }
+    const batch = entries.slice(i, i + concurrency);
+    const loaded = await Promise.all(
+      batch.map(async ([key, ref]) => [
+        key,
+        await loadImageAsJpeg(ref, THUMB_IMAGE_PROFILE).catch(() => null),
+      ]),
+    );
+    loaded.forEach(([key, info]) => results.set(key, info));
+    done += batch.length;
+    if (typeof onProgress === "function") onProgress(done, total);
+  }
+  return results;
 };
 
 const loadImageUncached = async (awsId, url, profile) => {
@@ -178,6 +229,7 @@ export const getStadiumBackgroundDataUrl = (variant = "team", orientation = "por
   canvas.width = w;
   canvas.height = h;
   const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
 
   // 1. Rich royal-navy vertical gradient base
   const bg = ctx.createLinearGradient(0, 0, 0, h);
@@ -343,6 +395,7 @@ export const getPlayerSilhouetteDataUrl = (sportName = "cricket") => {
   canvas.width = w;
   canvas.height = h;
   const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
 
   // Cream card backdrop
   const bg = ctx.createLinearGradient(0, 0, 0, h);
@@ -466,6 +519,7 @@ export const getVsEmblemDataUrl = () => {
   canvas.width = w;
   canvas.height = h;
   const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
 
   // Deep navy matching match background
   ctx.fillStyle = "#0B1E54";

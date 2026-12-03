@@ -1,5 +1,5 @@
 import toPascalCase from "../toPascalCase";
-import { getCouncilLabel, getRegionLabel } from "../locationOptions";
+import { getCouncilLabel, getRegionCode, getRegionLabel } from "../locationOptions";
 import { findPlayerIdByName } from "../teamCaptain";
 
 /**
@@ -56,7 +56,7 @@ export const buildPlayerRecord = (player) => {
       { label: "Family ID", value: player?.familyId },
       { label: "YSK No", value: player?.yskNo },
       { label: "T-shirt size", value: player?.tShirtSize },
-      { label: "Gender", value: player?.gender },
+      { label: "Gender", value: toPascalCase(player?.gender) || "—" },
       { label: "Region", value: getRegionLabel(player?.region) },
       { label: "Council", value: getCouncilLabel(player?.council) },
     ],
@@ -100,7 +100,7 @@ export const buildTeamRecord = (team) => {
     { label: "Sponsor", value: team?.sponsor },
     {
       label: "Accommodation",
-      value: team?.hasAccommodation ? team?.accommodation?.name || "Yes" : "No",
+      value: team?.hasAccommodation ? team?.accommodation?.name || "Yes" : "—",
     },
     ...(team?.hasAccommodation && team?.accommodation?.address
       ? [
@@ -320,6 +320,219 @@ export const buildEventRecord = (event, teamsById = {}) => {
   };
 };
 
+const WEEKDAY_NAMES = [
+  "Sunday",
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+];
+const MONTH_NAMES_SHORT = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+const MONTH_NAMES_LONG = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
+const parseEventDateParts = (value) => {
+  if (!value) {
+    return {
+      timestamp: Number.POSITIVE_INFINITY,
+      dateKey: "9999-99-99",
+      dateTabLabel: "Date TBA",
+      dateHeaderLabel: "Date To Be Announced",
+      timeLabel: "—",
+    };
+  }
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return {
+      timestamp: Number.POSITIVE_INFINITY,
+      dateKey: "9999-99-99",
+      dateTabLabel: "Date TBA",
+      dateHeaderLabel: "Date To Be Announced",
+      timeLabel: "—",
+    };
+  }
+  const pad2 = (n) => String(n).padStart(2, "0");
+  const yyyy = date.getFullYear();
+  const mm = pad2(date.getMonth() + 1);
+  const dd = pad2(date.getDate());
+  const weekday = WEEKDAY_NAMES[date.getDay()];
+  const monthShort = MONTH_NAMES_SHORT[date.getMonth()];
+  const monthLong = MONTH_NAMES_LONG[date.getMonth()];
+  const hours24 = date.getHours();
+  const hours12 = hours24 % 12 || 12;
+  const mins = pad2(date.getMinutes());
+  const ampm = hours24 >= 12 ? "PM" : "AM";
+
+  return {
+    timestamp: date.getTime(),
+    dateKey: `${yyyy}-${mm}-${dd}`,
+    dateTabLabel: `${dd} ${monthShort} ${yyyy}`,
+    dateHeaderLabel: `${weekday}, ${dd} ${monthLong} ${yyyy}`,
+    timeLabel: `${pad2(hours12)}:${mins} ${ampm}`,
+  };
+};
+
+/**
+ * Columns for Event bulk Excel & list exports
+ * (excludes Status, Team 1 checked in, Team 2 checked in, Event started, Event ended).
+ */
+export const EVENT_EXPORT_COLUMNS = [
+  { header: "#", key: "srNo", minWidth: 6, pdfWidth: 8 },
+  { header: "Event Name", key: "eventName", minWidth: 20 },
+  { header: "Summary", key: "summary", minWidth: 26 },
+  { header: "Start", key: "start", minWidth: 20 },
+  { header: "Event type", key: "eventType", minWidth: 12 },
+  { header: "Sport", key: "sport", minWidth: 14 },
+  { header: "Ground", key: "ground", minWidth: 16 },
+  { header: "Team 1", key: "team1", minWidth: 18 },
+  { header: "Team 2", key: "team2", minWidth: 18 },
+  { header: "Winning team", key: "winningTeam", minWidth: 18 },
+];
+
+const buildEventListRow = (event, index) => {
+  const team1Name = teamLabel(event?.team1);
+  const team2Name = teamLabel(event?.team2);
+  const dateParts = parseEventDateParts(event?.eventStartDateTime);
+  return {
+    srNo: index + 1,
+    eventName: cellText(event?.eventName),
+    summary: `${team1Name} vs ${team2Name}`,
+    start: formatEventDateTime(event?.eventStartDateTime),
+    time: dateParts.timeLabel,
+    eventType: toPascalCase(event?.eventType) || "—",
+    sport: sportLabel(event?.sport),
+    ground: cellText(event?.eventGround),
+    team1: team1Name,
+    team2: team2Name,
+    winningTeam: teamLabel(event?.winningTeam),
+  };
+};
+
+/**
+ * Divides events chronologically by Date, and within each Date divides by Sport
+ * (sorted alphabetically by sport name, "Other" last), preserving chronological
+ * time ordering within each sport.
+ */
+export const buildEventScheduleSections = (events = []) => {
+  const enriched = events.map((event) => {
+    const parts = parseEventDateParts(event?.eventStartDateTime);
+    const rawSport = String(event?.sport?.sportName || "").trim();
+    const sportName = rawSport || "Other";
+    return { event, parts, sportName };
+  });
+
+  enriched.sort((a, b) => {
+    if (a.parts.timestamp !== b.parts.timestamp) {
+      return a.parts.timestamp - b.parts.timestamp;
+    }
+    return String(a.event?.eventName || "").localeCompare(
+      String(b.event?.eventName || ""),
+    );
+  });
+
+  const dateMap = new Map();
+  enriched.forEach((entry) => {
+    const { parts, sportName, event } = entry;
+    if (!dateMap.has(parts.dateKey)) {
+      dateMap.set(parts.dateKey, {
+        dateKey: parts.dateKey,
+        dateTabLabel: parts.dateTabLabel,
+        dateHeaderLabel: parts.dateHeaderLabel,
+        sportsMap: new Map(),
+      });
+    }
+    const dateBucket = dateMap.get(parts.dateKey);
+    const sportKey = sportName.toLowerCase();
+    if (!dateBucket.sportsMap.has(sportKey)) {
+      dateBucket.sportsMap.set(sportKey, { sportName, events: [] });
+    }
+    dateBucket.sportsMap.get(sportKey).events.push(event);
+  });
+
+  return Array.from(dateMap.values())
+    .sort((a, b) => a.dateKey.localeCompare(b.dateKey))
+    .map(({ dateKey, dateTabLabel, dateHeaderLabel, sportsMap }) => {
+      const sports = Array.from(sportsMap.values())
+        .sort((a, b) => {
+          const aOther = a.sportName.toLowerCase() === "other";
+          const bOther = b.sportName.toLowerCase() === "other";
+          if (aOther !== bOther) return aOther ? 1 : -1;
+          return a.sportName.localeCompare(b.sportName);
+        })
+        .map(({ sportName, events: sportEvents }) => ({
+          sportName,
+          events: sportEvents,
+          rows: sportEvents.map(buildEventListRow),
+        }));
+
+      const totalEvents = sports.reduce((sum, s) => sum + s.rows.length, 0);
+      return {
+        dateKey,
+        dateTabLabel,
+        dateHeaderLabel,
+        totalEvents,
+        sports,
+      };
+    });
+};
+
+/**
+ * Builds the Events Excel workbook divided by Date (one tab per Date), and
+ * within each Date tab divided into Sport sections.
+ */
+export const buildEventSheets = (events = []) => {
+  const dateSections = buildEventScheduleSections(events);
+  return dateSections.map(({ dateTabLabel, totalEvents, sports }) => {
+    const rows = [];
+    sports.forEach(({ sportName, rows: sportRows }) => {
+      rows.push({
+        __sectionTitle: `${sportName.toUpperCase()}  —  ${sportRows.length} ${
+          sportRows.length === 1 ? "Event" : "Events"
+        }`,
+      });
+      sportRows.forEach((row) => rows.push(row));
+    });
+
+    return {
+      name: dateTabLabel,
+      title: `Events & Fixtures Report - ${dateTabLabel}`,
+      subtitle: `${dateTabLabel} Events Records - [Total - ${totalEvents}]`,
+      columns: EVENT_EXPORT_COLUMNS,
+      rows,
+      totalCount: totalEvents,
+      totalLabel: "Total Events",
+      centerCols: [0, 4],
+    };
+  });
+};
+
 /* ----------------------- tabular modules (users, etc.) --------------------- */
 
 const formatDateOnly = (value) => {
@@ -371,6 +584,152 @@ export const buildAccommodationRow = (accommodation, index) => ({
   contactPersonNumber: accommodation?.contactPersonNumber || "—",
 });
 
+export const TEAM_EXPORT_COLUMNS = [
+  { header: "#", key: "srNo", minWidth: 6, pdfWidth: 7 },
+  { header: "Photo", key: "__photo", type: "image", minWidth: 11, pdfWidth: 14 },
+  { header: "Team Name", key: "teamName", minWidth: 20 },
+  { header: "Team type", key: "teamType", minWidth: 11 },
+  { header: "Sport", key: "sport", minWidth: 13 },
+  { header: "Region", key: "region", minWidth: 10, pdfWidth: 11 },
+  { header: "Sponsor / Council / Captain / VC", key: "teamMeta", minWidth: 28 },
+  { header: "Contact person", key: "contactPersonName", minWidth: 16 },
+  { header: "Contact number", key: "contactPersonNumber", minWidth: 14 },
+  { header: "Total players", key: "totalPlayers", minWidth: 12, pdfWidth: 11 },
+  { header: "Accommodation", key: "accommodation", minWidth: 15 },
+  { header: "Accommodation note", key: "accommodationNote", minWidth: 18 },
+];
+
+/**
+ * Groups teams by sport (sorted alphabetically by sport name, "Other" last)
+ * while preserving team ordering within each sport.
+ */
+export const groupTeamsBySport = (teams = []) => {
+  const map = new Map();
+  teams.forEach((team) => {
+    const rawSport = String(team?.sport?.sportName || "").trim();
+    const sportName = rawSport || "Other";
+    const key = sportName.toLowerCase();
+    if (!map.has(key)) {
+      map.set(key, { sportName, teams: [] });
+    }
+    map.get(key).teams.push(team);
+  });
+
+  return Array.from(map.values()).sort((a, b) => {
+    const aOther = a.sportName.toLowerCase() === "other";
+    const bOther = b.sportName.toLowerCase() === "other";
+    if (aOther !== bOther) return aOther ? 1 : -1;
+    return a.sportName.localeCompare(b.sportName);
+  });
+};
+
+const buildTeamListRow = (team, index) => {
+  const players = Array.isArray(team?.players)
+    ? team.players.filter((player) => player && typeof player === "object")
+    : [];
+  const mergedDetails = [
+    `Sponsor: ${cellText(team?.sponsor)}`,
+    `Council: ${cellText(getCouncilLabel(team?.council))}`,
+    `Captain: ${cellText(team?.captain)}`,
+    `Vice captain: ${cellText(team?.viceCaptain)}`,
+  ].join("\n");
+
+  return {
+    srNo: index + 1,
+    __photo:
+      team?.photo?.url || team?.photo?.awsId
+        ? { url: team.photo.url || "", awsId: team.photo.awsId || "" }
+        : null,
+    teamName: cellText(team?.teamName),
+    teamType: toPascalCase(team?.teamType) || "—",
+    sport: cellText(team?.sport?.sportName),
+    region: cellText(getRegionCode(team?.region)),
+    teamMeta: mergedDetails,
+    contactPersonName: cellText(team?.contactPersonName),
+    contactPersonNumber: cellText(team?.contactPersonNumber),
+    totalPlayers: String(players.length),
+    accommodation: team?.hasAccommodation
+      ? cellText(team?.accommodation?.name || "Yes")
+      : "—",
+    accommodationNote: team?.hasAccommodation
+      ? cellText(team?.accommodationNote)
+      : "—",
+  };
+};
+
+/**
+ * Builds sport-grouped Teams data used by both PDF (per-sport Teams table followed
+ * by each particular team's Players poster) and Excel (per-sport Teams + Players tabs).
+ */
+export const buildTeamSportSections = (teams = []) =>
+  groupTeamsBySport(teams).map(({ sportName, teams: sportTeams }) => ({
+    sportName,
+    teams: sportTeams,
+    records: sportTeams.map(buildTeamRecord),
+    rows: sportTeams.map(buildTeamListRow),
+  }));
+
+/**
+ * Builds the Teams Excel workbook sheets divided by sport:
+ * for each sport, first `<Sport> - Teams` list, then `<Sport> - Players` for those teams.
+ */
+export const buildTeamSheets = (teams = []) => {
+  const sections = buildTeamSportSections(teams);
+  const sheets = [];
+
+  sections.forEach(({ sportName, records, rows }) => {
+    sheets.push({
+      name: `${sportName} - Teams`,
+      title: `${sportName} Teams Report`,
+      subtitle: `${sportName} Teams Records - [Total - ${rows.length}]`,
+      columns: TEAM_EXPORT_COLUMNS,
+      rows,
+      totalLabel: "Total Teams",
+      centerCols: [0, 9],
+    });
+
+    const childTables = records
+      .map((record) =>
+        (record.extraTables || []).find((table) => table.sheetName === "Players"),
+      )
+      .filter(Boolean);
+    const template = childTables[0];
+    if (template) {
+      const childColumns = [
+        { header: "#", key: "__srNo", minWidth: 6 },
+        { header: "Team Name", key: "__parent", minWidth: 24 },
+        ...template.columns.filter((col) => col.key !== "srNo"),
+      ];
+      const childRows = [];
+      records.forEach((record) => {
+        const table = (record.extraTables || []).find(
+          (entry) => entry.sheetName === "Players",
+        );
+        (table?.rows || []).forEach((row) => {
+          childRows.push({
+            ...row,
+            __srNo: childRows.length + 1,
+            __parent: cellText(record.title),
+          });
+        });
+      });
+      if (childRows.length) {
+        sheets.push({
+          name: `${sportName} - Players`,
+          title: `${sportName} Team Players`,
+          subtitle: `${sportName} Players Records - [Total - ${childRows.length}]`,
+          columns: childColumns,
+          rows: childRows,
+          totalLabel: "Total Players",
+          centerCols: [0],
+        });
+      }
+    }
+  });
+
+  return sheets;
+};
+
 /* ------------------------- records -> Excel sheets ------------------------- */
 
 const cellText = (value) => {
@@ -390,6 +749,7 @@ export const recordsToSheets = ({
   nameHeader,
   totalLabel,
   childSheetName,
+  includePhoto = false,
   // Header for the card badge column; `null` omits it (e.g. players, where the
   // badge only repeats the Gender column).
   badgeHeader = "Status",
@@ -404,7 +764,10 @@ export const recordsToSheets = ({
   const hasBadge = badgeHeader !== null && records.some((record) => record.badge);
 
   const columns = [
-    { header: "#", key: "srNo", minWidth: 6, pdfWidth: 10 },
+    { header: "#", key: "srNo", minWidth: 6, pdfWidth: 7 },
+    ...(includePhoto
+      ? [{ header: "Photo", key: "__photo", type: "image", minWidth: 11, pdfWidth: 14 }]
+      : []),
     { header: nameHeader, key: "__name", minWidth: 24 },
     ...(hasSubtitle ? [{ header: "Summary", key: "__subtitle", minWidth: 28 }] : []),
     ...(hasBadge ? [{ header: badgeHeader, key: "__badge", minWidth: 12 }] : []),
@@ -416,8 +779,20 @@ export const recordsToSheets = ({
   ];
 
   const rows = records.map((record, index) => {
+    const headerImage = includePhoto
+      ? (record.images || []).find((img) => img.placement === "header") ||
+        record.images?.[0] ||
+        null
+      : null;
     const row = {
       srNo: index + 1,
+      ...(includePhoto
+        ? {
+            __photo: headerImage
+              ? { url: headerImage.url || "", awsId: headerImage.awsId || "" }
+              : null,
+          }
+        : {}),
       __name: cellText(record.title),
       __subtitle: cellText(record.subtitle),
       __badge: cellText(record.badge),
@@ -451,9 +826,7 @@ export const recordsToSheets = ({
       const childColumns = [
         { header: "#", key: "__srNo", minWidth: 6 },
         { header: nameHeader, key: "__parent", minWidth: 24 },
-        ...template.columns.filter(
-          (col) => col.type !== "image" && col.key !== "srNo",
-        ),
+        ...template.columns.filter((col) => col.key !== "srNo"),
       ];
       const childRows = [];
       records.forEach((record) => {

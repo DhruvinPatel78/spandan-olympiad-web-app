@@ -172,6 +172,9 @@ export const getRegion = (code) => {
 export const getRegionLabel = (code) =>
   getRegion(code)?.label || String(code || "").trim();
 
+export const getRegionCode = (code) =>
+  getRegion(code)?.code || String(code || "").trim();
+
 export const getCouncil = (name) => {
   const key = String(name || "").trim().toUpperCase();
   return COUNCIL_DATA[key] || null;
