@@ -43,6 +43,9 @@ import {
 
 const TODAY_ISO = new Date().toISOString().slice(0, 10);
 
+// Standard passport photo, 35mm wide by 45mm tall.
+const PASSPORT_PHOTO_ASPECT = 35 / 45;
+
 const T_SHIRT_OPTIONS = [
     "XS",
     "S",
@@ -1066,7 +1069,7 @@ const Players = () => {
                                 <img
                                     src={photoPreview}
                                     alt="Player photo preview"
-                                    className="mt-2 h-28 w-28 rounded-lg border border-line object-cover"
+                                    className="mt-2 aspect-[35/45] w-28 rounded-lg border border-line object-cover"
                                 />
                             ) : null}
                         </div>
@@ -1143,7 +1146,9 @@ const Players = () => {
                 title={
                     cropState?.kind === "aadhaar" ? "Crop Aadhaar card" : "Crop photo"
                 }
-                aspect={cropState?.kind === "aadhaar" ? 1.586 : 1}
+                aspect={
+                    cropState?.kind === "aadhaar" ? 1.586 : PASSPORT_PHOTO_ASPECT
+                }
                 cropShape="rect"
                 confirmLabel="Upload"
                 onCancel={closeCropModal}
