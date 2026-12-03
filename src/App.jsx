@@ -14,6 +14,7 @@ import Users from "./Pages/Users";
 import Players from "./Pages/Players";
 import Teams from "./Pages/Teams";
 import AddTeam from "./Pages/Teams/AddTeam";
+import Accommodations from "./Pages/Accommodations";
 import Events from "./Pages/Events";
 import EventForm from "./Pages/Events/EventForm";
 import Logs from "./Pages/Logs";
@@ -95,6 +96,14 @@ function App() {
           element={
             <PrivateRoute roles={["admin"]}>
               <AddTeam />
+            </PrivateRoute>
+          }
+        />
+        <Route
+          path="/accommodations"
+          element={
+            <PrivateRoute roles={["admin", "manager"]}>
+              <Accommodations />
             </PrivateRoute>
           }
         />

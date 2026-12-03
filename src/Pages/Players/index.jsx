@@ -26,6 +26,7 @@ import {
 import { deleteImage, uploadImage } from "../../util/imageApi";
 import {
     addPlayer,
+    checkYskNo,
     deletePlayers,
     listPlayers,
     updatePlayer,
@@ -106,7 +107,7 @@ const buildPlayerFileBase = (values) => {
         sanitizeNamePart(values.familyId),
         sanitizeNamePart(values.yskNo),
     ];
-    return parts.join("_");
+    return parts.filter(Boolean).join("_");
 };
 
 const areUploadFieldsReady = (values) =>
@@ -116,7 +117,6 @@ const areUploadFieldsReady = (values) =>
         String(values.mobile || "").trim() &&
         String(values.dateOfBirth || "").trim() &&
         String(values.familyId || "").trim() &&
-        String(values.yskNo || "").trim() &&
         String(values.tShirtSize || "").trim() &&
         String(values.gender || "").trim() &&
         String(values.region || "").trim() &&
@@ -330,9 +330,10 @@ const Players = () => {
             familyId: Yup.string()
                 .matches(/^\d+$/, "Family ID must contain numbers only")
                 .required("Required"),
-            yskNo: Yup.string()
-                .matches(/^\d+$/, "YSK number must contain numbers only")
-                .required("Required"),
+            yskNo: Yup.string().matches(
+                /^\d*$/,
+                "YSK number must contain numbers only",
+            ),
             tShirtSize: Yup.string().required("Required"),
             gender: Yup.string().required("Required"),
             region: Yup.string().required("Required"),
@@ -399,6 +400,36 @@ const Players = () => {
             }
         },
     });
+
+    // Live duplicate check for the YSK number: "idle" | "checking" | "taken" | "available"
+    const [yskStatus, setYskStatus] = useState("idle");
+    const yskValue = formik.values.yskNo;
+    const editingId = editingRow?.id || "";
+
+    useEffect(() => {
+        const value = String(yskValue || "").trim();
+        if (!open || !value) {
+            setYskStatus("idle");
+            return undefined;
+        }
+        let cancelled = false;
+        setYskStatus("checking");
+        const timer = setTimeout(async () => {
+            try {
+                const res = await checkYskNo(value, editingId);
+                if (!cancelled) {
+                    setYskStatus(res?.available === false ? "taken" : "available");
+                }
+            } catch {
+                // The server re-checks on save, so don't block the user here.
+                if (!cancelled) setYskStatus("idle");
+            }
+        }, 400);
+        return () => {
+            cancelled = true;
+            clearTimeout(timer);
+        };
+    }, [open, yskValue, editingId]);
 
     const validatePlayerForm = formik.validateForm;
     useEffect(() => {
@@ -958,9 +989,16 @@ const Players = () => {
                                     formik.setFieldValue("yskNo", next);
                                 }}
                                 onBlur={formik.handleBlur}
-                                error={formik.touched.yskNo && formik.errors.yskNo}
-                                helperText={formik.touched.yskNo && formik.errors.yskNo}
-                                required
+                                error={
+                                    (formik.touched.yskNo && formik.errors.yskNo) ||
+                                    (yskStatus === "taken" &&
+                                        "YSK number already exists")
+                                }
+                                helperText={
+                                    (formik.touched.yskNo && formik.errors.yskNo) ||
+                                    (yskStatus === "taken" &&
+                                        "YSK number already exists")
+                                }
                             />
                             <CustomAutocomplete
                                 label="Region"
@@ -1086,6 +1124,8 @@ const Players = () => {
                             type="submit"
                             disabled={
                                 !formik.isValid ||
+                                yskStatus === "taken" ||
+                                yskStatus === "checking" ||
                                 uploadingPhoto ||
                                 uploadingAadhar ||
                                 Boolean(cropState)

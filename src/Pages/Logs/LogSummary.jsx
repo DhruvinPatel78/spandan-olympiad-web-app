@@ -5,6 +5,7 @@ export const ENTITY_PATHS = {
   player: () => "/players",
   team: (id) => (id ? `/teams/${id}/edit` : "/teams"),
   sport: () => "/events",
+  accommodation: () => "/accommodations",
   event: (id) => (id ? `/events/${id}/edit` : "/events"),
 };
 
