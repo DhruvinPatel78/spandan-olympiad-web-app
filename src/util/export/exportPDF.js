@@ -1201,7 +1201,7 @@ const renderTeamPosterPDF = async (doc, { title, items, headerPhoto, meta, logoD
  * EVENT / MATCH DAY VS POSTER PDF — Follows attached Match Day VS Poster
  * (Gemini_Generated_Image_jl1afkjl1afkjl1a.png).
  */
-const renderEventPosterPDF = async (doc, { title, badge, items, meta, logoDataUrl }) => {
+const renderEventPosterPDF = async (doc, { title, items, meta, logoDataUrl }) => {
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
   const itemMap = new Map(
@@ -1214,23 +1214,6 @@ const renderEventPosterPDF = async (doc, { title, badge, items, meta, logoDataUr
   const eventType = match.eventType || getField("event type", "");
   const ground = match.ground || getField("ground", "—");
   const startDateTime = match.startDateTime || getField("start", "—");
-  const eventStarted =
-    typeof match.eventStarted === "boolean"
-      ? match.eventStarted ? "Yes" : "No"
-      : getField("event started", "No");
-  const eventEnded =
-    typeof match.eventEnd === "boolean"
-      ? match.eventEnd ? "Yes" : "No"
-      : getField("event ended", "No");
-  const t1CheckedIn =
-    typeof match.isTeam1CheckedIn === "boolean"
-      ? match.isTeam1CheckedIn ? "Yes" : "No"
-      : getField("team 1 checked in", "No");
-  const t2CheckedIn =
-    typeof match.isTeam2CheckedIn === "boolean"
-      ? match.isTeam2CheckedIn ? "Yes" : "No"
-      : getField("team 2 checked in", "No");
-  const winningTeam = match.winningTeam || getField("winning team", "—");
 
   const team1 = match.team1 || { teamName: getField("team 1", "Team 1"), players: [] };
   const team2 = match.team2 || { teamName: getField("team 2", "Team 2"), players: [] };
@@ -1307,55 +1290,9 @@ const renderEventPosterPDF = async (doc, { title, badge, items, meta, logoDataUr
     fontSize: 8,
   });
 
-  // Compact Event Status & Check-In Bar (Event Started & Event Ended aligned on same right block)
-  const barY = 43;
-  const barH = 14.5;
-  const barW = pageWidth - 20;
-  doc.setFillColor(...PDF_COLORS.stadiumCard);
-  doc.setDrawColor(...PDF_COLORS.goldBright);
-  doc.setLineWidth(0.5);
-  doc.roundedRect(10, barY, barW, barH, 2.2, 2.2, "FD");
-
-  doc.setDrawColor(...PDF_COLORS.goldDeep);
-  doc.setLineWidth(0.35);
-  doc.line(pageWidth / 2, barY + 2, pageWidth / 2, barY + barH - 2);
-
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(7.4);
-  doc.setTextColor(...PDF_COLORS.goldBright);
-  doc.text("STATUS:", 13.5, barY + 5.6);
-  doc.setTextColor(...PDF_COLORS.white);
-  doc.text(String(badge || "Scheduled").toUpperCase(), 29, barY + 5.6);
-
-  doc.setTextColor(...PDF_COLORS.goldBright);
-  doc.text("WINNER:", 13.5, barY + 11.2);
-  doc.setTextColor(...PDF_COLORS.white);
-  doc.text(doc.splitTextToSize(String(winningTeam || "—"), 68)[0] || "—", 29, barY + 11.2);
-
-  const rx = pageWidth / 2 + 4;
-  doc.setTextColor(...PDF_COLORS.goldBright);
-  doc.text("EVENT STARTED:", rx, barY + 5.6);
-  doc.setTextColor(...PDF_COLORS.white);
-  doc.text(eventStarted, rx + 26.5, barY + 5.6);
-
-  doc.setTextColor(...PDF_COLORS.goldBright);
-  doc.text("EVENT ENDED:", rx + 42, barY + 5.6);
-  doc.setTextColor(...PDF_COLORS.white);
-  doc.text(eventEnded, rx + 65.5, barY + 5.6);
-
-  doc.setTextColor(...PDF_COLORS.goldBright);
-  doc.text("TEAM 1 CHECK-IN:", rx, barY + 11.2);
-  doc.setTextColor(...PDF_COLORS.white);
-  doc.text(t1CheckedIn, rx + 28.5, barY + 11.2);
-
-  doc.setTextColor(...PDF_COLORS.goldBright);
-  doc.text("TEAM 2 CHECK-IN:", rx + 42, barY + 11.2);
-  doc.setTextColor(...PDF_COLORS.white);
-  doc.text(t2CheckedIn, rx + 70.5, barY + 11.2);
-
-  // Side-by-Side VS Roster Panels
-  const panelY = 61;
-  const panelH = 218;
+  // Side-by-Side VS Roster Panels (status/winner card removed; panels start higher)
+  const panelY = 44;
+  const panelH = 232;
   const panelW = 87.5;
   const leftPanelX = 10;
   const rightPanelX = pageWidth - 10 - panelW;
