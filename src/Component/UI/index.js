@@ -22,4 +22,3 @@ export { default as TeamCaptainControls } from "./TeamCaptainControls";
 export { default as TeamPlayerPickerModal } from "./TeamPlayerPickerModal";
 export { default as SportsModal } from "./SportsModal";
 export { default as EventCheckInModal } from "./EventCheckInModal";
-export { default as ExportMenu } from "./ExportMenu";

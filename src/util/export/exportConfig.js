@@ -51,12 +51,3 @@ export const EXCEL_COLORS = {
   successBg: "E8F5E9",
   successText: "1B5E20",
 };
-
-export const MODULE_TITLES = {
-  all: "Comprehensive Event Report",
-  players: "Players Report",
-  teams: "Teams Report",
-  events: "Events & Fixtures Report",
-  sports: "Sports & Grounds Report",
-  users: "Portal Users Report",
-};

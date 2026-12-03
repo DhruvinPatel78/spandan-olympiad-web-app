@@ -3,13 +3,6 @@ import { fetchImageBlob } from "../imageApi";
 
 const pad = (n) => String(n).padStart(2, "0");
 
-export const formatDate = (value) => {
-  if (!value) return "—";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return String(value);
-  return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()}`;
-};
-
 export const formatDateTime = (value) => {
   if (!value) return "—";
   const date = new Date(value);
@@ -20,27 +13,6 @@ export const formatDateTime = (value) => {
   return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()} ${pad(hours12)}:${pad(date.getMinutes())} ${ampm}`;
 };
 
-export const titleCase = (value) => {
-  const str = String(value || "").trim();
-  if (!str) return "—";
-  return str
-    .split(/\s+/)
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
-    .join(" ");
-};
-
-export const safeText = (value, fallback = "—") => {
-  if (value === undefined || value === null) return fallback;
-  const text = String(value).trim();
-  return text || fallback;
-};
-
-export const idOf = (value) => {
-  if (!value) return "";
-  if (typeof value === "object") return String(value.id || value._id || "");
-  return String(value);
-};
-
 export const buildFileName = (moduleKey, extension, filtered = false) => {
   const now = new Date();
   const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}`;
@@ -49,259 +21,6 @@ export const buildFileName = (moduleKey, extension, filtered = false) => {
     .replace(/[^a-z0-9]+/gi, "_")
     .replace(/^_|_$/g, "");
   return `${EXPORT_BRAND.filePrefix}_${label}${scope}_${stamp}.${extension}`;
-};
-
-export const eventStatusLabel = (event) => {
-  if (!event) return "—";
-  if (event.eventEnd) return "Ended";
-  if (event.eventStarted) return "Started";
-  return "Scheduled";
-};
-
-export const teamNameOf = (team) => {
-  if (!team) return "—";
-  if (typeof team === "object") return safeText(team.teamName);
-  return safeText(team);
-};
-
-export const sportNameOf = (sport) => {
-  if (!sport) return "—";
-  if (typeof sport === "object") return safeText(sport.sportName);
-  return safeText(sport);
-};
-
-export const playerFullName = (player) => {
-  if (!player) return "—";
-  if (typeof player === "string") return player;
-  const full = `${player.firstName || ""} ${player.lastName || ""}`.trim();
-  return full || safeText(player.name);
-};
-
-/**
- * Derive date range & locations from actual events/teams/players so the cover page
- * always reflects live database records rather than hardcoded dates.
- */
-export const deriveEventMetadata = ({ events = [], teams = [], sports = [] }) => {
-  const dates = events
-    .map((ev) => new Date(ev.eventStartDateTime))
-    .filter((d) => !Number.isNaN(d.getTime()))
-    .sort((a, b) => a - b);
-
-  let dateRange = "Scheduled per Portal";
-  if (dates.length === 1) {
-    dateRange = formatDate(dates[0]);
-  } else if (dates.length > 1) {
-    const first = formatDate(dates[0]);
-    const last = formatDate(dates[dates.length - 1]);
-    dateRange = first === last ? first : `${first} – ${last}`;
-  }
-
-  const grounds = [
-    ...new Set(
-      [
-        ...events.map((ev) => String(ev.eventGround || "").trim()),
-        ...sports.flatMap((s) => (Array.isArray(s.grounds) ? s.grounds : [])),
-      ].filter(Boolean),
-    ),
-  ];
-
-  const regions = [
-    ...new Set(
-      teams.map((t) => String(t.region || "").trim()).filter(Boolean),
-    ),
-  ];
-
-  const location =
-    grounds.length > 0
-      ? `${EXPORT_BRAND.region} (${grounds.slice(0, 4).join(", ")}${grounds.length > 4 ? ` +${grounds.length - 4}` : ""})`
-      : regions.length > 0
-        ? regions.join(", ")
-        : EXPORT_BRAND.region;
-
-  return { dateRange, location, grounds };
-};
-
-/**
- * Build cross-module lookup maps so Players show their Team/Sport and Teams show
- * their registered Events without duplicating backend logic.
- */
-export const buildExportRelations = ({
-  players = [],
-  teams = [],
-  events = [],
-  sports = [],
-  users = [],
-}) => {
-  const playerTeamsMap = new Map();
-  const teamEventsMap = new Map();
-
-  teams.forEach((team) => {
-    const tName = safeText(team.teamName, "");
-    const sName = sportNameOf(team.sport);
-    const list = Array.isArray(team.players) ? team.players : [];
-    list.forEach((p) => {
-      const pId = idOf(p);
-      if (!pId) return;
-      if (!playerTeamsMap.has(pId)) {
-        playerTeamsMap.set(pId, { teams: [], sports: [] });
-      }
-      const entry = playerTeamsMap.get(pId);
-      if (tName && !entry.teams.includes(tName)) entry.teams.push(tName);
-      if (sName && sName !== "—" && !entry.sports.includes(sName)) {
-        entry.sports.push(sName);
-      }
-    });
-  });
-
-  events.forEach((ev) => {
-    const evName = safeText(ev.eventName, "");
-    [idOf(ev.team1), idOf(ev.team2)].filter(Boolean).forEach((tId) => {
-      if (!teamEventsMap.has(tId)) teamEventsMap.set(tId, []);
-      if (evName && !teamEventsMap.get(tId).includes(evName)) {
-        teamEventsMap.get(tId).push(evName);
-      }
-    });
-  });
-
-  // Normalized flat rows for both PDF and Excel
-  const teamRows = teams.map((team, idx) => {
-    const tId = idOf(team);
-    const evList = teamEventsMap.get(tId) || [];
-    const members = Array.isArray(team.players) ? team.players : [];
-    return {
-      srNo: idx + 1,
-      teamName: safeText(team.teamName),
-      teamType: titleCase(team.teamType),
-      sport: sportNameOf(team.sport),
-      captain: safeText(team.captain),
-      viceCaptain: safeText(team.viceCaptain),
-      sponsor: safeText(team.sponsor),
-      region: safeText(team.region),
-      council: safeText(team.council),
-      contactPerson: safeText(team.contactPersonName),
-      contactNumber: safeText(team.contactPersonNumber),
-      playersCount: members.length,
-      events: evList.length ? evList.join(", ") : "—",
-      status: team.active === false ? "Inactive" : "Active",
-    };
-  });
-
-  const playerRows = players.map((player, idx) => {
-    const pId = idOf(player);
-    const rel = playerTeamsMap.get(pId);
-    return {
-      srNo: idx + 1,
-      playerName: playerFullName(player),
-      yskNo: safeText(player.yskNo),
-      familyId: safeText(player.familyId),
-      mobile: safeText(player.mobile),
-      gender: titleCase(player.gender),
-      dateOfBirth: formatDate(player.dateOfBirth),
-      tShirtSize: safeText(player.tShirtSize),
-      teamName: rel?.teams?.length ? rel.teams.join(", ") : "Unassigned",
-      sport: rel?.sports?.length ? rel.sports.join(", ") : "—",
-      region: safeText(player.region),
-      council: safeText(player.council),
-      status: player.active === false ? "Inactive" : "Active",
-    };
-  });
-
-  const eventRows = events.map((ev, idx) => {
-    const checkIn = `${ev.isTeam1CheckedIn ? "T1 ✓" : "T1 —"} / ${ev.isTeam2CheckedIn ? "T2 ✓" : "T2 —"}`;
-    return {
-      srNo: idx + 1,
-      eventName: safeText(ev.eventName),
-      sport: sportNameOf(ev.sport),
-      category: titleCase(ev.eventType),
-      team1: teamNameOf(ev.team1),
-      team2: teamNameOf(ev.team2),
-      schedule: formatDateTime(ev.eventStartDateTime),
-      ground: safeText(ev.eventGround),
-      checkIn,
-      status: eventStatusLabel(ev),
-      winner: teamNameOf(ev.winningTeam),
-    };
-  });
-
-  const resultRows = events
-    .filter((ev) => ev.eventEnd || ev.winningTeam)
-    .map((ev, idx) => ({
-      srNo: idx + 1,
-      eventName: safeText(ev.eventName),
-      sport: sportNameOf(ev.sport),
-      category: titleCase(ev.eventType),
-      matchup: `${teamNameOf(ev.team1)} vs ${teamNameOf(ev.team2)}`,
-      schedule: formatDateTime(ev.eventStartDateTime),
-      ground: safeText(ev.eventGround),
-      winner: teamNameOf(ev.winningTeam),
-      status: eventStatusLabel(ev),
-    }));
-
-  const sportRows = sports.map((sport, idx) => {
-    const sId = idOf(sport);
-    const sTeams = teams.filter((t) => idOf(t.sport) === sId).length;
-    const sEvents = events.filter((e) => idOf(e.sport) === sId).length;
-    const grounds = Array.isArray(sport.grounds) ? sport.grounds : [];
-    return {
-      srNo: idx + 1,
-      sportName: safeText(sport.sportName),
-      grounds: grounds.length ? grounds.join(", ") : "—",
-      groundsCount: grounds.length,
-      teamsCount: sTeams,
-      eventsCount: sEvents,
-      status: sport.active === false ? "Inactive" : "Active",
-    };
-  });
-
-  // Never include passwords, tokens, or private keys
-  const userRows = users.map((u, idx) => ({
-    srNo: idx + 1,
-    name: safeText(u.name),
-    userName: safeText(u.userName),
-    role: titleCase(u.role || u.userType),
-    mobile: safeText(u.mobile),
-    email: safeText(u.email),
-    city: safeText(u.city),
-    status: u.active === false ? "Inactive" : "Active",
-    createdAt: formatDate(u.createdAt),
-  }));
-
-  // Summary statistics
-  const scheduledEvents = events.filter(
-    (e) => !e.eventStarted && !e.eventEnd,
-  ).length;
-  const liveEvents = events.filter(
-    (e) => e.eventStarted && !e.eventEnd,
-  ).length;
-  const completedEvents = events.filter((e) => e.eventEnd).length;
-
-  const summary = {
-    totalTeams: teams.length,
-    totalPlayers: players.length,
-    totalSports: sports.length,
-    totalEvents: events.length,
-    totalUsers: users.length,
-    scheduledEvents,
-    liveEvents,
-    completedEvents,
-    winnersDeclared: events.filter((e) => Boolean(e.winningTeam)).length,
-    malePlayers: players.filter(
-      (p) => String(p.gender || "").toLowerCase() === "male",
-    ).length,
-    femalePlayers: players.filter(
-      (p) => String(p.gender || "").toLowerCase() === "female",
-    ).length,
-  };
-
-  return {
-    summary,
-    teamRows,
-    playerRows,
-    eventRows,
-    resultRows,
-    sportRows,
-    userRows,
-  };
 };
 
 let cachedLogoDataUrl = null;
@@ -328,13 +47,15 @@ export const loadLogoDataUrl = async () => {
   }
 };
 
-const blobToJpegInfo = (blob) =>
+const DEFAULT_IMAGE_PROFILE = { maxSide: 1200, quality: 0.9 };
+
+const blobToJpegInfo = (blob, profile = DEFAULT_IMAGE_PROFILE) =>
   new Promise((resolve, reject) => {
     const objectUrl = URL.createObjectURL(blob);
     const img = new Image();
     img.onload = () => {
       try {
-        const maxSide = 1200;
+        const maxSide = profile.maxSide || DEFAULT_IMAGE_PROFILE.maxSide;
         let { naturalWidth: w, naturalHeight: h } = img;
         if (!w || !h) {
           URL.revokeObjectURL(objectUrl);
@@ -353,7 +74,10 @@ const blobToJpegInfo = (blob) =>
         ctx.fillStyle = "#ffffff";
         ctx.fillRect(0, 0, w, h);
         ctx.drawImage(img, 0, 0, w, h);
-        const dataUrl = canvas.toDataURL("image/jpeg", 0.9);
+        const dataUrl = canvas.toDataURL(
+          "image/jpeg",
+          profile.quality || DEFAULT_IMAGE_PROFILE.quality,
+        );
         URL.revokeObjectURL(objectUrl);
         resolve({ dataUrl, width: w, height: h });
       } catch (err) {
@@ -403,6 +127,10 @@ export const loadImageAsJpeg = async (fileRef) => {
     extractAwsIdFromUrl(url);
   if (!awsId && !url) return null;
 
+  return loadImageUncached(awsId, url, DEFAULT_IMAGE_PROFILE);
+};
+
+const loadImageUncached = async (awsId, url, profile) => {
   let blob = null;
   if (awsId) {
     try {
@@ -424,226 +152,10 @@ export const loadImageAsJpeg = async (fileRef) => {
   if (!blob) return null;
 
   try {
-    return await blobToJpegInfo(blob);
+    return await blobToJpegInfo(blob, profile);
   } catch {
     return null;
   }
-};
-
-let cachedSportBanners = null;
-
-/**
- * Generates 3 crisp, high-DPI themed sport header tiles (Cricket, Volleyball, Kabaddi)
- * via HTML5 canvas for the poster-style PDF header strip.
- */
-export const getSportBannerImages = () => {
-  if (cachedSportBanners) return cachedSportBanners;
-  if (typeof document === "undefined") return [];
-
-  const drawTile = (title, c1, c2, drawArt) => {
-    const w = 360;
-    const h = 210;
-    const canvas = document.createElement("canvas");
-    canvas.width = w;
-    canvas.height = h;
-    const ctx = canvas.getContext("2d");
-
-    // Rich diagonal sport gradient background
-    const grad = ctx.createLinearGradient(0, 0, w, h);
-    grad.addColorStop(0, c1);
-    grad.addColorStop(1, c2);
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, w, h);
-
-    // Subtle geometric stadium rays
-    ctx.save();
-    ctx.globalAlpha = 0.1;
-    ctx.fillStyle = "#ffffff";
-    ctx.beginPath();
-    ctx.moveTo(w * 0.65, 0);
-    ctx.lineTo(w, 0);
-    ctx.lineTo(w * 0.45, h);
-    ctx.lineTo(w * 0.2, h);
-    ctx.closePath();
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(w * 0.85, h * 0.2, 85, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-
-    // Draw sport artwork
-    ctx.save();
-    drawArt(ctx, w, h);
-    ctx.restore();
-
-    // Bottom dark label bar with gold accent
-    ctx.fillStyle = "rgba(15, 18, 45, 0.78)";
-    ctx.fillRect(0, h - 46, w, 46);
-    ctx.fillStyle = "#F6C31B";
-    ctx.fillRect(0, h - 48, w, 3);
-
-    ctx.fillStyle = "#FFFFFF";
-    ctx.font = "bold 24px Helvetica, Arial, sans-serif";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(title, w / 2, h - 22);
-
-    return canvas.toDataURL("image/jpeg", 0.92);
-  };
-
-  // 1. Cricket: stumps + angled bat + stitched ball
-  const cricket = drawTile("CRICKET", "#7A0C14", "#283075", (ctx, w, h) => {
-    const cx = w / 2;
-    const cy = h * 0.42;
-    // Stumps
-    ctx.strokeStyle = "#F6C31B";
-    ctx.lineWidth = 5;
-    ctx.lineCap = "round";
-    [-16, 0, 16].forEach((dx) => {
-      ctx.beginPath();
-      ctx.moveTo(cx + 36 + dx, cy - 34);
-      ctx.lineTo(cx + 36 + dx, cy + 36);
-      ctx.stroke();
-    });
-    // Bails
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.moveTo(cx + 18, cy - 36);
-    ctx.lineTo(cx + 54, cy - 36);
-    ctx.stroke();
-
-    // Cricket Bat
-    ctx.save();
-    ctx.translate(cx - 28, cy + 4);
-    ctx.rotate(-0.48);
-    ctx.fillStyle = "#FAF3E0";
-    ctx.strokeStyle = "#D4AF37";
-    ctx.lineWidth = 3;
-    ctx.fillRect(-13, -18, 26, 56);
-    ctx.strokeRect(-13, -18, 26, 56);
-    // Handle
-    ctx.fillStyle = "#F6C31B";
-    ctx.fillRect(-4, -46, 8, 28);
-    ctx.restore();
-
-    // Cricket Ball
-    ctx.beginPath();
-    ctx.arc(cx - 58, cy - 22, 16, 0, Math.PI * 2);
-    ctx.fillStyle = "#C62828";
-    ctx.fill();
-    ctx.strokeStyle = "#FFFFFF";
-    ctx.lineWidth = 2.5;
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(cx - 58, cy - 22, 12, -0.7, 0.9);
-    ctx.stroke();
-  });
-
-  // 2. Volleyball: net grid + stylized volleyball
-  const volleyball = drawTile("VOLLEYBALL", "#1F2A6B", "#8B1A2B", (ctx, w, h) => {
-    const cx = w / 2;
-    const cy = h * 0.41;
-    // Net silhouette
-    ctx.strokeStyle = "rgba(255,255,255,0.28)";
-    ctx.lineWidth = 2;
-    for (let x = 28; x <= w - 28; x += 26) {
-      ctx.beginPath();
-      ctx.moveTo(x, cy + 12);
-      ctx.lineTo(x, h - 52);
-      ctx.stroke();
-    }
-    for (let y = cy + 12; y <= h - 54; y += 16) {
-      ctx.beginPath();
-      ctx.moveTo(28, y);
-      ctx.lineTo(w - 28, y);
-      ctx.stroke();
-    }
-    ctx.strokeStyle = "#F6C31B";
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.moveTo(24, cy + 12);
-    ctx.lineTo(w - 24, cy + 12);
-    ctx.stroke();
-
-    // Volleyball
-    ctx.beginPath();
-    ctx.arc(cx, cy - 12, 34, 0, Math.PI * 2);
-    ctx.fillStyle = "#FAF3E0";
-    ctx.fill();
-    ctx.strokeStyle = "#283075";
-    ctx.lineWidth = 3.5;
-    ctx.stroke();
-    // Curved seams
-    ctx.beginPath();
-    ctx.arc(cx - 18, cy - 12, 26, -0.9, 0.9);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(cx + 18, cy - 12, 26, 2.2, 4.0);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(cx - 32, cy - 12);
-    ctx.quadraticCurveTo(cx, cy - 26, cx + 32, cy - 12);
-    ctx.stroke();
-  });
-
-  // 3. Kabaddi: court lines + dynamic raider/defender emblem
-  const kabaddi = drawTile("KABADDI", "#8B1A1A", "#C47A10", (ctx, w, h) => {
-    const cx = w / 2;
-    const cy = h * 0.42;
-    // Court lines
-    ctx.strokeStyle = "rgba(255,255,255,0.35)";
-    ctx.lineWidth = 3;
-    ctx.strokeRect(48, cy - 30, w - 96, 68);
-    ctx.beginPath();
-    ctx.moveTo(cx, cy - 30);
-    ctx.lineTo(cx, cy + 38);
-    ctx.stroke();
-
-    // Stylized athletes (raider reaching across center line)
-    ctx.fillStyle = "#FAF3E0";
-    ctx.strokeStyle = "#FAF3E0";
-    ctx.lineWidth = 7;
-    ctx.lineCap = "round";
-    // Raider head
-    ctx.beginPath();
-    ctx.arc(cx - 24, cy - 16, 10, 0, Math.PI * 2);
-    ctx.fill();
-    // Raider body & reaching arm
-    ctx.beginPath();
-    ctx.moveTo(cx - 24, cy - 4);
-    ctx.lineTo(cx - 38, cy + 16);
-    ctx.moveTo(cx - 24, cy);
-    ctx.lineTo(cx + 12, cy - 4);
-    ctx.moveTo(cx - 38, cy + 16);
-    ctx.lineTo(cx - 56, cy + 32);
-    ctx.moveTo(cx - 38, cy + 16);
-    ctx.lineTo(cx - 14, cy + 32);
-    ctx.stroke();
-
-    // Defender head & stance
-    ctx.fillStyle = "#F6C31B";
-    ctx.strokeStyle = "#F6C31B";
-    ctx.beginPath();
-    ctx.arc(cx + 34, cy - 14, 10, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.moveTo(cx + 34, cy - 2);
-    ctx.lineTo(cx + 42, cy + 18);
-    ctx.moveTo(cx + 34, cy + 2);
-    ctx.lineTo(cx + 14, cy + 6);
-    ctx.moveTo(cx + 42, cy + 18);
-    ctx.lineTo(cx + 24, cy + 32);
-    ctx.moveTo(cx + 42, cy + 18);
-    ctx.lineTo(cx + 58, cy + 32);
-    ctx.stroke();
-  });
-
-  cachedSportBanners = [
-    { name: "Cricket", dataUrl: cricket },
-    { name: "Volleyball", dataUrl: volleyball },
-    { name: "Kabaddi", dataUrl: kabaddi },
-  ];
-  return cachedSportBanners;
 };
 
 const cachedStadiumBgs = new Map();
@@ -652,12 +164,16 @@ const cachedStadiumBgs = new Map();
  * Generates a high-DPI royal-blue & gold stadium night poster background
  * matching the attached Yuva Khel Mahotsav / Match Day poster aesthetic.
  */
-export const getStadiumBackgroundDataUrl = (variant = "team") => {
-  if (cachedStadiumBgs.has(variant)) return cachedStadiumBgs.get(variant);
+export const getStadiumBackgroundDataUrl = (variant = "team", orientation = "portrait") => {
+  const cacheKey = `${variant}:${orientation}`;
+  if (cachedStadiumBgs.has(cacheKey)) return cachedStadiumBgs.get(cacheKey);
   if (typeof document === "undefined") return null;
 
-  const w = 840;
-  const h = 1188; // exact A4 portrait aspect ratio
+  // Exact A4 aspect ratio at 4 px/mm, so corner ribbons and footer bars have the same
+  // physical size in portrait and landscape.
+  const landscape = orientation === "landscape";
+  const w = landscape ? 1188 : 840;
+  const h = landscape ? 840 : 1188;
   const canvas = document.createElement("canvas");
   canvas.width = w;
   canvas.height = h;
@@ -801,7 +317,7 @@ export const getStadiumBackgroundDataUrl = (variant = "team") => {
   }
 
   const dataUrl = canvas.toDataURL("image/jpeg", 0.88);
-  cachedStadiumBgs.set(variant, dataUrl);
+  cachedStadiumBgs.set(cacheKey, dataUrl);
   return dataUrl;
 };
 

@@ -11,7 +11,6 @@ import {
   DataTable,
   DetailModal,
   EventCheckInModal,
-  ExportMenu,
   SportsModal,
   getDeleteDescription,
   PageHeader,
@@ -20,7 +19,17 @@ import {
 } from "../../Component/UI";
 import { deleteEvents, listEvents } from "../../util/eventApi";
 import { getTeam } from "../../util/teamApi";
-import { getCouncilLabel, getRegionLabel } from "../../util/locationOptions";
+import { useExportRegistration } from "../../util/export/exportContext";
+import {
+  buildEventItems,
+  buildEventMatchData,
+  eventStatusText,
+  formatEventDateTime as formatDateTime,
+  getEventTeamIds,
+  sportLabel,
+  teamLabel,
+} from "../../util/export/exportRecords";
+import useRowSelection from "../../util/useRowSelection";
 import { getAllSports } from "../../util/sportApi";
 import toPascalCase from "../../util/toPascalCase";
 
@@ -63,25 +72,6 @@ const groundsForSports = (sports, sportIds) => {
   ];
 };
 
-const formatDateTime = (value) => {
-  if (!value) return "—";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "—";
-  return date.toLocaleString();
-};
-
-const teamLabel = (team) => {
-  if (!team) return "—";
-  if (typeof team === "object") return team.teamName || "—";
-  return String(team);
-};
-
-const sportLabel = (sport) => {
-  if (!sport) return "—";
-  if (typeof sport === "object") return sport.sportName || "—";
-  return String(sport);
-};
-
 const Events = () => {
   const navigate = useNavigate();
   const { user: currentUser } = useSelector((state) => state.auth);
@@ -97,9 +87,18 @@ const Events = () => {
   const [sportsOpen, setSportsOpen] = useState(false);
   const [q, setQ] = useState("");
   const [filters, setFilters] = useState(emptyEventFilters);
+  const [appliedParams, setAppliedParams] = useState({});
   const [sports, setSports] = useState([]);
   const [error, setError] = useState("");
   const filtersRef = useRef(emptyEventFilters);
+  const { selectedIds, setSelectedIds } = useRowSelection(rows);
+
+  useExportRegistration({
+    module: "events",
+    selectedIds,
+    params: appliedParams,
+    total,
+  });
 
   const resetEventList = () => {
     setQ("");
@@ -157,14 +156,15 @@ const Events = () => {
     setLoading(true);
     setError("");
     try {
-      const res = await listEvents({
+      const params = {
         q: search || undefined,
         eventType: asList(applied.eventTypes),
         sport: asList(applied.sports),
         ground: asList(applied.grounds),
         status: asList(applied.statuses),
-        limit: 100,
-      });
+      };
+      const res = await listEvents({ ...params, limit: 100 });
+      setAppliedParams(params);
       setRows(res.data || []);
       setTotal(res.total || 0);
     } catch (err) {
@@ -254,11 +254,7 @@ const Events = () => {
     {
       key: "status",
       label: "Status",
-      render: (row) => {
-        if (row.eventEnd) return "Ended";
-        if (row.eventStarted) return "Started";
-        return "Scheduled";
-      },
+      render: (row) => eventStatusText(row),
     },
     {
       key: "action",
@@ -285,46 +281,7 @@ const Events = () => {
     },
   ];
 
-  const viewItems = viewRow
-    ? [
-        {
-          label: "Start",
-          value: formatDateTime(viewRow.eventStartDateTime),
-        },
-        {
-          label: "Event type",
-          value: toPascalCase(viewRow.eventType) || "—",
-        },
-        {
-          label: "Sport",
-          value: sportLabel(viewRow.sport),
-        },
-        { label: "Ground", value: viewRow.eventGround },
-        { label: "Team 1", value: teamLabel(viewRow.team1) },
-        { label: "Team 2", value: teamLabel(viewRow.team2) },
-        {
-          label: "Team 1 checked in",
-          value: viewRow.isTeam1CheckedIn ? "Yes" : "No",
-        },
-        {
-          label: "Team 2 checked in",
-          value: viewRow.isTeam2CheckedIn ? "Yes" : "No",
-        },
-        {
-          label: "Event started",
-          value: viewRow.eventStarted ? "Yes" : "No",
-        },
-        {
-          label: "Event ended",
-          value: viewRow.eventEnd ? "Yes" : "No",
-        },
-        {
-          label: "Winning team",
-          value: teamLabel(viewRow.winningTeam),
-          fullWidth: true,
-        },
-      ]
-    : [];
+  const viewItems = viewRow ? buildEventItems(viewRow) : [];
 
   return (
     <PageShell>
@@ -333,11 +290,6 @@ const Events = () => {
         description={`${total} total events`}
         actions={
           <div className="flex flex-wrap gap-2">
-            <ExportMenu
-              module="events"
-              filters={{ q }}
-              onError={setError}
-            />
             <Button
               variant="secondary"
               icon={<SportsSoccerOutlinedIcon fontSize="small" />}
@@ -358,6 +310,7 @@ const Events = () => {
       />
 
       <SearchToolbar
+        exportable
         value={q}
         onChange={(e) => {
           const next = e.target.value;
@@ -419,6 +372,9 @@ const Events = () => {
         columns={columns}
         rows={rows}
         emptyText={loading ? "Loading events..." : "No events found."}
+        selectable
+        selectedIds={selectedIds}
+        onSelectionChange={setSelectedIds}
       />
 
       <DetailModal
@@ -426,97 +382,18 @@ const Events = () => {
         onClose={() => setViewRow(null)}
         title={viewRow?.eventName || "Event details"}
         subtitle={`${teamLabel(viewRow?.team1)} vs ${teamLabel(viewRow?.team2)}`}
-        badge={
-          viewRow?.eventEnd
-            ? "Ended"
-            : viewRow?.eventStarted
-              ? "Started"
-              : "Scheduled"
-        }
+        badge={viewRow ? eventStatusText(viewRow) : ""}
         items={viewItems}
         exportRecordType="event"
         prepareExport={async () => {
           if (!viewRow) return null;
-          const t1Id =
-            typeof viewRow.team1 === "string"
-              ? viewRow.team1
-              : viewRow.team1?.id || viewRow.team1?._id || "";
-          const t2Id =
-            typeof viewRow.team2 === "string"
-              ? viewRow.team2
-              : viewRow.team2?.id || viewRow.team2?._id || "";
-
-          const [t1Full, t2Full] = await Promise.all([
-            t1Id ? getTeam(t1Id).catch(() => null) : Promise.resolve(null),
-            t2Id ? getTeam(t2Id).catch(() => null) : Promise.resolve(null),
+          const { team1Id, team2Id } = getEventTeamIds(viewRow);
+          const [team1Full, team2Full] = await Promise.all([
+            team1Id ? getTeam(team1Id).catch(() => null) : Promise.resolve(null),
+            team2Id ? getTeam(team2Id).catch(() => null) : Promise.resolve(null),
           ]);
-
-          const normalizeTeam = (full, fallback) => {
-            const src =
-              (full && typeof full === "object" ? full : null) ||
-              (fallback && typeof fallback === "object" ? fallback : {});
-            const capId = String(src.captainId || src.captain || "").trim().toLowerCase();
-            const vcId = String(src.viceCaptainId || src.viceCaptain || "").trim().toLowerCase();
-            const players = Array.isArray(src.players)
-              ? src.players
-                  .filter((p) => p && typeof p === "object")
-                  .map((p) => {
-                    const fullName =
-                      `${p.firstName || ""} ${p.lastName || ""}`.trim() || "—";
-                    const pId = String(p.id || p._id || "").trim().toLowerCase();
-                    const pNameLower = fullName.toLowerCase();
-                    let roleShort = "";
-                    if ((pId && pId === capId) || (capId && pNameLower === capId)) {
-                      roleShort = "C";
-                    } else if (
-                      (pId && pId === vcId) ||
-                      (vcId && pNameLower === vcId)
-                    ) {
-                      roleShort = "VC";
-                    }
-                    return {
-                      id: p.id || p._id,
-                      name: fullName,
-                      roleShort,
-                      mobile: p.mobile != null ? String(p.mobile) : "",
-                      yskNo: p.yskNo != null ? String(p.yskNo) : "",
-                      tShirtSize: p.tShirtSize != null ? String(p.tShirtSize) : "",
-                      photo: p.photo || null,
-                    };
-                  })
-              : [];
-            return {
-              teamName: String(src.teamName || "—"),
-              region: getRegionLabel(src.region),
-              council: getCouncilLabel(src.council),
-              captain: src.captain != null ? String(src.captain) : "",
-              viceCaptain: src.viceCaptain != null ? String(src.viceCaptain) : "",
-              contactPersonName:
-                src.contactPersonName != null ? String(src.contactPersonName) : "",
-              contactPersonNumber:
-                src.contactPersonNumber != null
-                  ? String(src.contactPersonNumber)
-                  : "",
-              photo: src.photo || null,
-              players,
-            };
-          };
-
           return {
-            matchData: {
-              eventName: viewRow.eventName || "",
-              eventType: toPascalCase(viewRow.eventType) || "",
-              sportName: sportLabel(viewRow.sport),
-              ground: viewRow.eventGround || "—",
-              startDateTime: formatDateTime(viewRow.eventStartDateTime),
-              isTeam1CheckedIn: Boolean(viewRow.isTeam1CheckedIn),
-              isTeam2CheckedIn: Boolean(viewRow.isTeam2CheckedIn),
-              eventStarted: Boolean(viewRow.eventStarted),
-              eventEnd: Boolean(viewRow.eventEnd),
-              winningTeam: teamLabel(viewRow.winningTeam),
-              team1: normalizeTeam(t1Full, viewRow.team1),
-              team2: normalizeTeam(t2Full, viewRow.team2),
-            },
+            matchData: buildEventMatchData(viewRow, team1Full, team2Full),
           };
         }}
         maxWidth="640px"

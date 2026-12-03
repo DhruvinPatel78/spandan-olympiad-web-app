@@ -9,7 +9,7 @@ import PeopleAltOutlinedIcon from "@mui/icons-material/PeopleAltOutlined";
 import HistoryOutlinedIcon from "@mui/icons-material/HistoryOutlined";
 import HotelOutlinedIcon from "@mui/icons-material/HotelOutlined";
 import { PageShell } from "../../Component/layout";
-import {ExportMenu, PageHeader, StatCard } from "../../Component/UI";
+import { PageHeader, StatCard } from "../../Component/UI";
 import { listAccommodations } from "../../util/accommodationApi";
 import { listEvents } from "../../util/eventApi";
 import { getActivityLogs } from "../../util/logsApi";
@@ -146,10 +146,7 @@ const Dashboard = () => {
 
   return (
     <PageShell>
-      <PageHeader
-        title="Dashboard"
-        actions={<ExportMenu module="all" label="Export Report" />}
-      />
+      <PageHeader title="Dashboard" />
       <div className="grid w-full gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {summary.map((card) => (
           <StatCard

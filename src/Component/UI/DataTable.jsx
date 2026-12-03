@@ -1,4 +1,5 @@
 import {
+  Checkbox,
   Table,
   TableBody,
   TableCell,
@@ -6,6 +7,7 @@ import {
   TableRow,
 } from "@mui/material";
 import Card from "./Card";
+import { SelectionExportButtons } from "./ExportButton";
 
 const cellValue = (col, row) =>
   typeof col.render === "function" ? col.render(row) : (row[col.key] ?? "—");
@@ -42,12 +44,30 @@ const partitionColumns = (columns = []) => {
   return { actionCol, mediaCol, titleCol, detailCols };
 };
 
+/** Wraps a mobile card with its selection checkbox (only when selection is enabled). */
+const SelectableCard = ({ selection, id, label, children }) => {
+  if (!selection) return children;
+  return (
+    <div className="flex items-start gap-1">
+      <Checkbox
+        size="small"
+        checked={selection.selected.has(id)}
+        onChange={() => selection.toggle(id)}
+        inputProps={{ "aria-label": `Select ${label}` }}
+        sx={{ mt: 0.5, p: 0.75 }}
+      />
+      <div className="min-w-0 flex-1">{children}</div>
+    </div>
+  );
+};
+
 const MobileCards = ({
   columns,
   rows,
   emptyText,
   getRowId,
   renderMobileCard,
+  selection,
 }) => {
   if (!rows.length) {
     return (
@@ -57,12 +77,32 @@ const MobileCards = ({
     );
   }
 
+  const selectAllRow = selection ? (
+    <label className="flex items-center gap-1 text-sm text-ink-muted">
+      <Checkbox
+        size="small"
+        checked={selection.allSelected}
+        indeterminate={selection.someSelected && !selection.allSelected}
+        onChange={selection.toggleAll}
+        inputProps={{ "aria-label": "Select all rows" }}
+        sx={{ p: 0.75 }}
+      />
+      Select all
+    </label>
+  ) : null;
+
   if (typeof renderMobileCard === "function") {
     return (
       <div className="grid gap-3 md:hidden">
-        {rows.map((row) => (
-          <div key={getRowId(row)}>{renderMobileCard(row)}</div>
-        ))}
+        {selectAllRow}
+        {rows.map((row) => {
+          const id = String(getRowId(row));
+          return (
+            <SelectableCard key={id} selection={selection} id={id} label="row">
+              {renderMobileCard(row)}
+            </SelectableCard>
+          );
+        })}
       </div>
     );
   }
@@ -72,49 +112,67 @@ const MobileCards = ({
 
   return (
     <div className="grid gap-3 md:hidden">
-      {rows.map((row) => (
-        <Card key={getRowId(row)} className="overflow-hidden">
-          <div className="flex gap-3">
-            {mediaCol ? (
-              <div className="shrink-0">{cellValue(mediaCol, row)}</div>
-            ) : null}
-            <div className="min-w-0 flex-1">
-              {titleCol ? (
-                <div className="text-base font-semibold text-primary">
-                  {cellValue(titleCol, row)}
+      {selectAllRow}
+      {rows.map((row) => {
+        const id = String(getRowId(row));
+        return (
+          <SelectableCard key={id} selection={selection} id={id} label="row">
+            <Card className="overflow-hidden">
+              <div className="flex gap-3">
+                {mediaCol ? (
+                  <div className="shrink-0">{cellValue(mediaCol, row)}</div>
+                ) : null}
+                <div className="min-w-0 flex-1">
+                  {titleCol ? (
+                    <div className="text-base font-semibold text-primary">
+                      {cellValue(titleCol, row)}
+                    </div>
+                  ) : null}
+                  <div className="mt-2 space-y-1.5">
+                    {detailCols.map((col) => (
+                      <div
+                        key={col.key || col.label}
+                        className="flex items-start justify-between gap-3 text-sm"
+                      >
+                        <span className="shrink-0 text-ink-muted">{col.label}</span>
+                        <span className="min-w-0 text-right text-primary">
+                          {cellValue(col, row)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+              {actionCol ? (
+                <div className="mt-3 flex justify-end border-t border-line pt-3">
+                  {cellValue(actionCol, row)}
                 </div>
               ) : null}
-              <div className="mt-2 space-y-1.5">
-                {detailCols.map((col) => (
-                  <div
-                    key={col.key || col.label}
-                    className="flex items-start justify-between gap-3 text-sm"
-                  >
-                    <span className="shrink-0 text-ink-muted">{col.label}</span>
-                    <span className="min-w-0 text-right text-primary">
-                      {cellValue(col, row)}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-          {actionCol ? (
-            <div className="mt-3 flex justify-end border-t border-line pt-3">
-              {cellValue(actionCol, row)}
-            </div>
-          ) : null}
-        </Card>
-      ))}
+            </Card>
+          </SelectableCard>
+        );
+      })}
     </div>
   );
 };
 
-const DesktopTable = ({ columns, rows, emptyText, getRowId }) => (
+const DesktopTable = ({ columns, rows, emptyText, getRowId, selection }) => (
   <Card padded={false} className="hidden overflow-auto md:block">
     <Table size="small">
       <TableHead>
         <TableRow>
+          {selection ? (
+            <TableCell padding="checkbox" sx={{ width: 48 }}>
+              <Checkbox
+                size="small"
+                checked={selection.allSelected}
+                indeterminate={selection.someSelected && !selection.allSelected}
+                disabled={!rows.length}
+                onChange={selection.toggleAll}
+                inputProps={{ "aria-label": "Select all rows" }}
+              />
+            </TableCell>
+          ) : null}
           {columns.map((col) => (
             <TableCell key={col.key || col.label} align={col.align}>
               {col.label}
@@ -125,48 +183,113 @@ const DesktopTable = ({ columns, rows, emptyText, getRowId }) => (
       <TableBody>
         {rows.length === 0 ? (
           <TableRow>
-            <TableCell colSpan={columns.length || 1} align="center">
+            <TableCell
+              colSpan={(columns.length || 1) + (selection ? 1 : 0)}
+              align="center"
+            >
               <span className="block py-10 text-ink-muted">{emptyText}</span>
             </TableCell>
           </TableRow>
         ) : (
-          rows.map((row) => (
-            <TableRow key={getRowId(row)} hover>
-              {columns.map((col) => (
-                <TableCell key={col.key || col.label} align={col.align}>
-                  {cellValue(col, row)}
-                </TableCell>
-              ))}
-            </TableRow>
-          ))
+          rows.map((row) => {
+            const id = String(getRowId(row));
+            const isSelected = Boolean(selection?.selected.has(id));
+            return (
+              <TableRow key={id} hover selected={isSelected}>
+                {selection ? (
+                  <TableCell padding="checkbox">
+                    <Checkbox
+                      size="small"
+                      checked={isSelected}
+                      onChange={() => selection.toggle(id)}
+                      inputProps={{ "aria-label": "Select row" }}
+                    />
+                  </TableCell>
+                ) : null}
+                {columns.map((col) => (
+                  <TableCell key={col.key || col.label} align={col.align}>
+                    {cellValue(col, row)}
+                  </TableCell>
+                ))}
+              </TableRow>
+            );
+          })
         )}
       </TableBody>
     </Table>
   </Card>
 );
 
+/**
+ * Responsive data table. Pass `selectable`, `selectedIds` and `onSelectionChange`
+ * to show row checkboxes (the selection bar then offers "Export PDF" / "Export Excel" for the ticked rows).
+ */
 const DataTable = ({
   columns = [],
   rows = [],
   emptyText = "No records found.",
   getRowId = (row) => row.id,
   renderMobileCard,
-}) => (
-  <>
-    <MobileCards
-      columns={columns}
-      rows={rows}
-      emptyText={emptyText}
-      getRowId={getRowId}
-      renderMobileCard={renderMobileCard}
-    />
-    <DesktopTable
-      columns={columns}
-      rows={rows}
-      emptyText={emptyText}
-      getRowId={getRowId}
-    />
-  </>
-);
+  selectable = false,
+  selectedIds = [],
+  onSelectionChange,
+}) => {
+  let selection = null;
+  if (selectable && typeof onSelectionChange === "function") {
+    const selected = new Set(selectedIds.map(String));
+    const rowIds = rows.map((row) => String(getRowId(row)));
+    const selectedOnPage = rowIds.filter((id) => selected.has(id)).length;
+    const allSelected = rowIds.length > 0 && selectedOnPage === rowIds.length;
+    selection = {
+      selected,
+      allSelected,
+      someSelected: selectedOnPage > 0,
+      toggle: (id) => {
+        const next = new Set(selected);
+        if (next.has(id)) next.delete(id);
+        else next.add(id);
+        onSelectionChange([...next]);
+      },
+      toggleAll: () => onSelectionChange(allSelected ? [] : rowIds),
+    };
+  }
+
+  return (
+    <>
+      {selection && selectedIds.length > 0 ? (
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg border border-line bg-primary-soft px-3 py-2 text-sm">
+          <span className="font-semibold text-primary">
+            {selectedIds.length} selected
+          </span>
+          <div className="flex flex-wrap items-center gap-3">
+            <SelectionExportButtons />
+            <button
+              type="button"
+              onClick={() => onSelectionChange([])}
+              className="font-semibold text-primary underline underline-offset-2"
+            >
+              Clear selection
+            </button>
+          </div>
+        </div>
+      ) : null}
+      <MobileCards
+        columns={columns}
+        rows={rows}
+        emptyText={emptyText}
+        getRowId={getRowId}
+        renderMobileCard={renderMobileCard}
+        selection={selection}
+      />
+      <DesktopTable
+        columns={columns}
+        rows={rows}
+        emptyText={emptyText}
+        getRowId={getRowId}
+        selection={selection}
+      />
+    </>
+  );
+};
 
 export default DataTable;

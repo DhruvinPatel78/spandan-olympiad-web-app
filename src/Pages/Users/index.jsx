@@ -11,7 +11,6 @@ import {
   CustomSelect,
   DataTable,
   DetailModal,
-  ExportMenu,
   FormModal,
   FormSectionHeading,
   getDeleteDescription,
@@ -26,6 +25,8 @@ import {
   listUsers,
   updateUser,
 } from "../../util/userApi";
+import { useExportRegistration } from "../../util/export/exportContext";
+import useRowSelection from "../../util/useRowSelection";
 
 const buildAutoUserName = (firstName = "", lastName = "") => {
   const first = String(firstName || "").trim();
@@ -61,16 +62,26 @@ const Users = () => {
   });
   const [q, setQ] = useState("");
   const [error, setError] = useState("");
+  const [appliedParams, setAppliedParams] = useState({});
+  const { selectedIds, setSelectedIds } = useRowSelection(rows);
+
+  useExportRegistration({
+    module: "users",
+    selectedIds,
+    params: appliedParams,
+    total,
+  });
 
   const loadUsers = useCallback(async (search = "") => {
     setLoading(true);
     setError("");
     try {
-      const res = await listUsers({
+      const params = {
         staffOnly: true,
         q: search || undefined,
-        limit: 100,
-      });
+      };
+      const res = await listUsers({ ...params, limit: 100 });
+      setAppliedParams(params);
       setRows(res.data || []);
       setTotal(res.total || 0);
     } catch (err) {
@@ -367,11 +378,6 @@ const Users = () => {
         description={`${total} total users`}
         actions={
           <div className="flex flex-wrap gap-2">
-            <ExportMenu
-              module="users"
-              filters={{ q }}
-              onError={setError}
-            />
             {isAdmin ? (
               <Button icon={<AddIcon fontSize="small" />} onClick={openCreate}>
                 Add user
@@ -382,6 +388,7 @@ const Users = () => {
       />
 
       <SearchToolbar
+        exportable
         value={q}
         onChange={(e) => setQ(e.target.value)}
         onApply={() => loadUsers(q)}
@@ -399,6 +406,9 @@ const Users = () => {
         columns={columns}
         rows={rows}
         emptyText={loading ? "Loading users..." : "No users found."}
+        selectable
+        selectedIds={selectedIds}
+        onSelectionChange={setSelectedIds}
       />
 
       <FormModal

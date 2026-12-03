@@ -13,7 +13,6 @@ import {
     CustomSelect,
     DataTable,
     DetailModal,
-    ExportMenu,
     FormModal,
     FormSectionHeading,
     getDeleteDescription,
@@ -32,6 +31,9 @@ import {
     updatePlayer,
 } from "../../util/playerApi";
 import toPascalCase from "../../util/toPascalCase.js";
+import { useExportRegistration } from "../../util/export/exportContext";
+import { buildPlayerRecord } from "../../util/export/exportRecords";
+import useRowSelection from "../../util/useRowSelection";
 import {
     COUNCIL_OPTIONS,
     REGION_OPTIONS,
@@ -151,6 +153,7 @@ const Players = () => {
     const [deleteTarget, setDeleteTarget] = useState(null);
     const [q, setQ] = useState("");
     const [filters, setFilters] = useState(emptyPlayerFilters);
+    const [appliedParams, setAppliedParams] = useState({});
     const filtersRef = useRef(emptyPlayerFilters);
     const [error, setError] = useState("");
     const [photo, setPhoto] = useState(emptyFileRef);
@@ -163,6 +166,14 @@ const Players = () => {
     const [uploadingAadhar, setUploadingAadhar] = useState(false);
     const [cropState, setCropState] = useState(null);
     const [previewImage, setPreviewImage] = useState(null);
+    const { selectedIds, setSelectedIds } = useRowSelection(rows);
+
+    useExportRegistration({
+        module: "players",
+        selectedIds,
+        params: appliedParams,
+        total,
+    });
 
     const savedRef = useRef(false);
     const photoRef = useRef(photo);
@@ -225,14 +236,15 @@ const Players = () => {
         setLoading(true);
         setError("");
         try {
-            const res = await listPlayers({
+            const params = {
                 q: search || undefined,
                 region: asList(applied.regions),
                 council: asList(applied.councils),
                 gender: asList(applied.genders),
                 tShirtSize: asList(applied.tShirtSizes),
-                limit: 100,
-            });
+            };
+            const res = await listPlayers({ ...params, limit: 100 });
+            setAppliedParams(params);
             setRows(res.data || []);
             setTotal(res.total || 0);
         } catch (err) {
@@ -710,18 +722,9 @@ const Players = () => {
         ? `${viewRow.firstName || ""} ${viewRow.lastName || ""}`.trim()
         : "";
 
-    const viewItems = viewRow
-        ? [
-            { label: "Mobile", value: viewRow.mobile },
-            { label: "Date of birth", value: viewRow.dateOfBirth },
-            { label: "Family ID", value: viewRow.familyId },
-            { label: "YSK No", value: viewRow.yskNo },
-            { label: "T-shirt size", value: viewRow.tShirtSize },
-            { label: "Gender", value: viewRow.gender },
-            { label: "Region", value: getRegionLabel(viewRow.region) },
-            { label: "Council", value: getCouncilLabel(viewRow.council) },
-        ]
-        : [];
+    // Same builder as the bulk Export, so the card and the exports never drift apart.
+    const viewRecord = viewRow ? buildPlayerRecord(viewRow) : null;
+    const viewItems = viewRecord?.items || [];
 
     const viewPhotoContent = viewRow?.photo?.url ? (
         <button
@@ -783,11 +786,6 @@ const Players = () => {
                 description={`${total} total players`}
                 actions={
                     <div className="flex flex-wrap gap-2">
-                        <ExportMenu
-                            module="players"
-                            filters={{ q }}
-                            onError={setError}
-                        />
                         <Button icon={<AddIcon fontSize="small" />} onClick={openCreate}>
                             Add player
                         </Button>
@@ -796,6 +794,7 @@ const Players = () => {
             />
 
             <SearchToolbar
+                exportable
                 value={q}
                 onChange={(e) => {
                     const next = e.target.value;
@@ -859,6 +858,9 @@ const Players = () => {
                 columns={columns}
                 rows={rows}
                 emptyText={loading ? "Loading players..." : "No players found."}
+                selectable
+                selectedIds={selectedIds}
+                onSelectionChange={setSelectedIds}
                 renderMobileCard={(row) => (
                     <PlayerMobileCard
                         player={row}
@@ -1160,18 +1162,7 @@ const Players = () => {
                 topContent={viewRow ? viewPhotoContent : null}
                 bottomContent={viewRow ? viewAadhaarContent : null}
                 exportRecordType="player"
-                exportImages={
-                    viewRow?.photo?.url || viewRow?.photo?.awsId
-                        ? [
-                              {
-                                  label: "Player Photo",
-                                  url: viewRow.photo.url,
-                                  awsId: viewRow.photo.awsId,
-                                  placement: "header",
-                              },
-                          ]
-                        : []
-                }
+                exportImages={viewRecord?.images || []}
                 maxWidth="640px"
                 fullScreenOnMobile
             />

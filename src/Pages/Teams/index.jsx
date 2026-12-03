@@ -10,7 +10,6 @@ import {
   CustomAutocomplete,
   DataTable,
   DetailModal,
-  ExportMenu,
   getDeleteDescription,
   PageHeader,
   PlayerSelectCard,
@@ -30,6 +29,9 @@ import {
   regionsForCouncils,
 } from "../../util/locationOptions";
 import toPascalCase from "../../util/toPascalCase";
+import { useExportRegistration } from "../../util/export/exportContext";
+import { buildTeamRecord } from "../../util/export/exportRecords";
+import useRowSelection from "../../util/useRowSelection";
 
 const TEAM_TYPE_OPTIONS = [
   { value: "male", label: "Male" },
@@ -61,10 +63,19 @@ const Teams = () => {
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [q, setQ] = useState("");
   const [filters, setFilters] = useState(emptyTeamFilters);
+  const [appliedParams, setAppliedParams] = useState({});
   const [sports, setSports] = useState([]);
   const [error, setError] = useState("");
   const [previewImage, setPreviewImage] = useState(null);
   const filtersRef = useRef(emptyTeamFilters);
+  const { selectedIds, setSelectedIds } = useRowSelection(rows);
+
+  useExportRegistration({
+    module: "teams",
+    selectedIds,
+    params: appliedParams,
+    total,
+  });
 
   const resetTeamList = () => {
     setQ("");
@@ -128,14 +139,15 @@ const Teams = () => {
     setLoading(true);
     setError("");
     try {
-      const res = await listTeams({
+      const params = {
         q: search || undefined,
         region: asList(applied.regions),
         council: asList(applied.councils),
         sport: asList(applied.sports),
         teamType: asList(applied.teamTypes),
-        limit: 100,
-      });
+      };
+      const res = await listTeams({ ...params, limit: 100 });
+      setAppliedParams(params);
       setRows(res.data || []);
       setTotal(res.total || 0);
     } catch (err) {
@@ -309,52 +321,9 @@ const Teams = () => {
     return null;
   };
 
-  const viewItems = viewRow
-    ? [
-        {
-          label: "Team type",
-          value: toPascalCase(viewRow.teamType) || "—",
-        },
-        { label: "Sport", value: viewRow.sport?.sportName || "—" },
-        { label: "Sponsor", value: viewRow.sponsor },
-        {
-          label: "Accommodation",
-          value: viewRow.hasAccommodation
-            ? viewRow.accommodation?.name || "Yes"
-            : "No",
-        },
-        ...(viewRow.hasAccommodation && viewRow.accommodation?.address
-          ? [
-              {
-                label: "Accommodation address",
-                value: viewRow.accommodation.address,
-                fullWidth: true,
-              },
-            ]
-          : []),
-        ...(viewRow.hasAccommodation && viewRow.accommodationNote
-          ? [
-              {
-                label: "Accommodation note",
-                value: viewRow.accommodationNote,
-                fullWidth: true,
-              },
-            ]
-          : []),
-        { label: "Region", value: getRegionLabel(viewRow.region) },
-        { label: "Council", value: getCouncilLabel(viewRow.council) },
-        { label: "Captain", value: viewRow.captain },
-        { label: "Vice captain", value: viewRow.viceCaptain },
-        { label: "Contact person", value: viewRow.contactPersonName },
-        { label: "Contact number", value: viewRow.contactPersonNumber },
-        {
-          label: "Total players",
-          value: String(
-            Array.isArray(viewRow.players) ? viewRow.players.length : 0,
-          ),
-        },
-      ]
-    : [];
+  // Same builder as the bulk Export, so the card and the exports never drift apart.
+  const viewRecord = viewRow ? buildTeamRecord(viewRow) : null;
+  const viewItems = viewRecord?.items || [];
 
   const viewPlayersContent = (
     <div>
@@ -408,11 +377,6 @@ const Teams = () => {
         description={`${total} total teams`}
         actions={
           <div className="flex flex-wrap gap-2">
-            <ExportMenu
-              module="teams"
-              filters={{ q }}
-              onError={setError}
-            />
             <Button
               icon={<AddIcon fontSize="small" />}
               onClick={() => navigate("/teams/new")}
@@ -424,6 +388,7 @@ const Teams = () => {
       />
 
       <SearchToolbar
+        exportable
         value={q}
         onChange={(e) => {
           const next = e.target.value;
@@ -485,6 +450,9 @@ const Teams = () => {
         columns={columns}
         rows={rows}
         emptyText={loading ? "Loading teams..." : "No teams found."}
+        selectable
+        selectedIds={selectedIds}
+        onSelectionChange={setSelectedIds}
         renderMobileCard={(row) => (
           <TeamMobileCard
             team={row}
@@ -505,103 +473,9 @@ const Teams = () => {
         topContent={viewRow ? viewPhotoContent : null}
         bottomContent={viewRow ? viewPlayersContent : null}
         exportRecordType="team"
-        exportMeta={
-          viewRow
-            ? {
-                team: {
-                  teamName: viewRow.teamName,
-                  teamType: toPascalCase(viewRow.teamType),
-                  sportName: viewRow.sport?.sportName || "",
-                  sponsor: viewRow.sponsor || "",
-                  region: getRegionLabel(viewRow.region),
-                  council: getCouncilLabel(viewRow.council),
-                  captain: viewRow.captain || "",
-                  viceCaptain: viewRow.viceCaptain || "",
-                  contactPersonName: viewRow.contactPersonName || "",
-                  contactPersonNumber: viewRow.contactPersonNumber || "",
-                  photo: viewRow.photo || null,
-                },
-                players: viewPlayers.map((player) => {
-                  const role = getViewPlayerRole(player.id);
-                  return {
-                    id: player.id,
-                    name:
-                      `${player.firstName || ""} ${player.lastName || ""}`.trim() ||
-                      "—",
-                    role:
-                      role === "captain"
-                        ? "CAPTAIN"
-                        : role === "viceCaptain"
-                          ? "VICE CAPTAIN"
-                          : "PLAYER",
-                    roleShort:
-                      role === "captain"
-                        ? "C"
-                        : role === "viceCaptain"
-                          ? "VC"
-                          : "",
-                    mobile: player.mobile || "",
-                    yskNo: player.yskNo || "",
-                    tShirtSize: player.tShirtSize || "",
-                    gender: toPascalCase(player.gender) || "",
-                    photo: player.photo || null,
-                  };
-                }),
-              }
-            : null
-        }
-        exportImages={
-          viewRow?.photo?.url || viewRow?.photo?.awsId
-            ? [
-                {
-                  label: "Team Photo",
-                  url: viewRow.photo.url,
-                  awsId: viewRow.photo.awsId,
-                  placement: "header",
-                },
-              ]
-            : []
-        }
-        exportExtraTables={
-          viewPlayers.length
-            ? [
-                {
-                  title: `Team Players (${viewPlayers.length})`,
-                  sheetName: "Players",
-                  columns: [
-                    { header: "#", key: "srNo", minWidth: 6 },
-                    { header: "Photo", key: "photo", type: "image", minWidth: 12 },
-                    { header: "Player Name", key: "name", minWidth: 20 },
-                    { header: "Role", key: "role", minWidth: 14 },
-                    { header: "YSK No", key: "yskNo", minWidth: 14 },
-                    { header: "Mobile", key: "mobile", minWidth: 14 },
-                    { header: "Gender", key: "gender", minWidth: 10 },
-                    { header: "T-Shirt", key: "tShirtSize", minWidth: 10 },
-                  ],
-                  rows: viewPlayers.map((player, idx) => {
-                    const role = getViewPlayerRole(player.id);
-                    return {
-                      srNo: idx + 1,
-                      photo: player.photo || null,
-                      name:
-                        `${player.firstName || ""} ${player.lastName || ""}`.trim() ||
-                        "—",
-                      role:
-                        role === "captain"
-                          ? "Captain"
-                          : role === "viceCaptain"
-                            ? "Vice Captain"
-                            : "Player",
-                      yskNo: player.yskNo || "—",
-                      mobile: player.mobile || "—",
-                      gender: toPascalCase(player.gender) || "—",
-                      tShirtSize: player.tShirtSize || "—",
-                    };
-                  }),
-                },
-              ]
-            : []
-        }
+        exportMeta={viewRecord?.meta || null}
+        exportImages={viewRecord?.images || []}
+        exportExtraTables={viewRecord?.extraTables || []}
         maxWidth="720px"
         fullScreenOnMobile
       />

@@ -9,7 +9,6 @@ import {
   Typography,
 } from "@mui/material";
 import { logout } from "../../store/authSlice";
-
 const AppHeader = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
@@ -61,24 +60,26 @@ const AppHeader = () => {
           </Link>
 
           {loggedIn ? (
-            <IconButton
-              onClick={(e) => setAnchorEl(e.currentTarget)}
-              aria-label="Open account menu"
-              sx={{ p: 0 }}
-            >
-              <Avatar
-                sx={{
-                  bgcolor: "#fff",
-                  color: "#6b1a78",
-                  fontWeight: 700,
-                  width: 40,
-                  height: 40,
-                  fontSize: 15,
-                }}
+            <div className="flex shrink-0 items-center gap-3">
+              <IconButton
+                onClick={(e) => setAnchorEl(e.currentTarget)}
+                aria-label="Open account menu"
+                sx={{ p: 0 }}
               >
-                {initials || "U"}
-              </Avatar>
-            </IconButton>
+                <Avatar
+                  sx={{
+                    bgcolor: "#fff",
+                    color: "#6b1a78",
+                    fontWeight: 700,
+                    width: 40,
+                    height: 40,
+                    fontSize: 15,
+                  }}
+                >
+                  {initials || "U"}
+                </Avatar>
+              </IconButton>
+            </div>
           ) : null}
 
           <Menu

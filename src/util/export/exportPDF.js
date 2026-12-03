@@ -1,825 +1,16 @@
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
+import { EXPORT_BRAND, PDF_COLORS } from "./exportConfig";
 import {
-  EXPORT_BRAND,
-  MODULE_TITLES,
-  PDF_COLORS,
-} from "./exportConfig";
-import {
-  buildExportRelations,
   buildFileName,
-  deriveEventMetadata,
-  formatDateTime,
   getPlayerSilhouetteDataUrl,
-  getSportBannerImages,
   getStadiumBackgroundDataUrl,
   getVsEmblemDataUrl,
   loadImageAsJpeg,
   loadLogoDataUrl,
 } from "./exportHelpers";
+import { throwIfAborted } from "./exportService";
 
-const drawnChromePages = new WeakMap();
-
-const markPageChromeDrawn = (doc) => {
-  const pageNumber = doc.getCurrentPageInfo()?.pageNumber || 1;
-  let pages = drawnChromePages.get(doc);
-  if (!pages) {
-    pages = new Set();
-    drawnChromePages.set(doc, pages);
-  }
-  if (pages.has(pageNumber)) return false;
-  pages.add(pageNumber);
-  return true;
-};
-
-/**
- * Draws compact header + footer on continuation pages (page 2+ or wide tables).
- * Guaranteed to run at most once per page number.
- */
-const drawPageChrome = (doc, { logoDataUrl, sectionTitle, generatedAt }) => {
-  if (!markPageChromeDrawn(doc)) return;
-
-  const pageWidth = doc.internal.pageSize.getWidth();
-  const pageHeight = doc.internal.pageSize.getHeight();
-  const margin = 12;
-
-  // Top navy + yellow hairline
-  doc.setFillColor(...PDF_COLORS.navy);
-  doc.rect(0, 0, pageWidth, 4, "F");
-  doc.setFillColor(...PDF_COLORS.bannerYellow);
-  doc.rect(0, 4, pageWidth, 1.3, "F");
-
-  if (logoDataUrl) {
-    try {
-      doc.addImage(logoDataUrl, "JPEG", margin, 7, 13, 13);
-    } catch {
-      // Ignore image decode error
-    }
-  }
-
-  const textX = logoDataUrl ? margin + 16 : margin;
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(10.5);
-  doc.setTextColor(...PDF_COLORS.maroon);
-  doc.text(EXPORT_BRAND.eventTitle, textX, 12.5);
-
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(8.5);
-  doc.setTextColor(...PDF_COLORS.muted);
-  doc.text(
-    `${EXPORT_BRAND.organizer} • ${EXPORT_BRAND.region}`,
-    textX,
-    17.5,
-  );
-
-  // Right-aligned section title (safe max width)
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(9.5);
-  doc.setTextColor(...PDF_COLORS.navy);
-  const maxRightW = Math.max(45, pageWidth - margin * 2 - 115);
-  const titleText =
-    doc.splitTextToSize(String(sectionTitle || ""), maxRightW)[0] || "";
-  doc.text(titleText, pageWidth - margin, 14.5, { align: "right" });
-
-  doc.setDrawColor(...PDF_COLORS.bannerYellow);
-  doc.setLineWidth(0.5);
-  doc.line(margin, 22, pageWidth - margin, 22);
-
-  drawFooter(doc, { generatedAt });
-};
-
-const drawFooter = (doc, { generatedAt }) => {
-  const pageWidth = doc.internal.pageSize.getWidth();
-  const pageHeight = doc.internal.pageSize.getHeight();
-  const margin = 12;
-  const footerY = pageHeight - 9;
-
-  doc.setDrawColor(...PDF_COLORS.border);
-  doc.setLineWidth(0.35);
-  doc.line(margin, footerY - 3.5, pageWidth - margin, footerY - 3.5);
-
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(7.5);
-  doc.setTextColor(...PDF_COLORS.muted);
-  doc.text(EXPORT_BRAND.footerText, margin, footerY);
-  doc.text(`Generated: ${generatedAt}`, pageWidth - margin - 26, footerY, {
-    align: "right",
-  });
-};
-
-/**
- * Draws the poster-style 4-column top header:
- * [ Organization + Logo ] [ Cricket ] [ Volleyball ] [ Kabaddi ]
- * followed by the bold yellow/gold event title banner.
- */
-const drawPosterHeader = (
-  doc,
-  { logoDataUrl, bannerTitle, bannerSubtitle, generatedAt },
-) => {
-  markPageChromeDrawn(doc);
-
-  const pageWidth = doc.internal.pageSize.getWidth();
-  const stripY = 0;
-  const stripH = 29;
-  const gap = 2.2;
-  const slotW = (pageWidth - gap * 3) / 4;
-
-  // Slot 1: Organization + Official Logo
-  doc.setFillColor(...PDF_COLORS.goldLight);
-  doc.rect(0, stripY, slotW, stripH, "F");
-  doc.setFillColor(...PDF_COLORS.maroon);
-  doc.rect(0, stripY, slotW, 2.5, "F");
-
-  if (logoDataUrl) {
-    try {
-      const logoSize = 18;
-      doc.addImage(
-        logoDataUrl,
-        "JPEG",
-        (slotW - logoSize) / 2,
-        stripY + 3.5,
-        logoSize,
-        logoSize,
-      );
-    } catch {
-      // Ignore logo decode error
-    }
-  }
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(6.2);
-  doc.setTextColor(...PDF_COLORS.maroon);
-  doc.text("KUTCH KADVA PATIDAR", slotW / 2, stripY + 24.2, { align: "center" });
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(5.5);
-  doc.setTextColor(...PDF_COLORS.navy);
-  doc.text("Yuvasangh • Narmada Council", slotW / 2, stripY + 27.3, {
-    align: "center",
-  });
-
-  // Slots 2, 3, 4: Cricket, Volleyball, Kabaddi
-  const sportBanners = getSportBannerImages();
-  sportBanners.slice(0, 3).forEach((sport, idx) => {
-    const x = (slotW + gap) * (idx + 1);
-    try {
-      doc.addImage(sport.dataUrl, "JPEG", x, stripY, slotW, stripH);
-    } catch {
-      doc.setFillColor(...PDF_COLORS.navy);
-      doc.rect(x, stripY, slotW, stripH, "F");
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(10);
-      doc.setTextColor(...PDF_COLORS.white);
-      doc.text(sport.name.toUpperCase(), x + slotW / 2, stripY + stripH / 2, {
-        align: "center",
-      });
-    }
-  });
-
-  // Bold yellow/gold title band (matching reference poster)
-  const bandY = stripH + 1.2;
-  const bandH = 19;
-  doc.setFillColor(...PDF_COLORS.bannerYellow);
-  doc.rect(0, bandY, pageWidth, bandH, "F");
-  doc.setFillColor(...PDF_COLORS.maroon);
-  doc.rect(0, bandY + bandH, pageWidth, 1, "F");
-
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(16.5);
-  doc.setTextColor(...PDF_COLORS.ink);
-  const titleLines = doc.splitTextToSize(
-    String(bannerTitle || EXPORT_BRAND.eventTitle),
-    pageWidth - 20,
-  );
-  doc.text(titleLines[0] || EXPORT_BRAND.eventTitle, pageWidth / 2, bandY + 8.5, {
-    align: "center",
-  });
-
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(8.2);
-  doc.setTextColor(45, 32, 16);
-  const subLines = doc.splitTextToSize(
-    String(
-      bannerSubtitle ||
-        `${EXPORT_BRAND.organizationTop} • ${EXPORT_BRAND.organizer} • ${EXPORT_BRAND.region}`,
-    ),
-    pageWidth - 20,
-  );
-  doc.text(subLines[0] || "", pageWidth / 2, bandY + 14.8, {
-    align: "center",
-  });
-
-  drawFooter(doc, { generatedAt });
-
-  return bandY + bandH + 7;
-};
-
-/**
- * Draws the poster's signature angled ribbon section header with circular icon badge.
- */
-const drawRibbonHeading = (
-  doc,
-  { x, y, width, title, variant = "navy", badgeText = "" },
-) => {
-  const h = 7.5;
-  const isYellow = variant === "yellow";
-  const fillColor = isYellow ? PDF_COLORS.bannerYellow : PDF_COLORS.navy;
-  const textColor = isYellow ? PDF_COLORS.ink : PDF_COLORS.white;
-  const ribbonStartX = x + 4.5;
-  const ribbonW = Math.max(24, width - 4.5);
-
-  // Angled ribbon rectangle + slanted right tip
-  doc.setFillColor(...fillColor);
-  doc.rect(ribbonStartX, y, ribbonW - 3, h, "F");
-  doc.triangle(
-    ribbonStartX + ribbonW - 3,
-    y,
-    ribbonStartX + ribbonW,
-    y,
-    ribbonStartX + ribbonW - 3,
-    y + h,
-    "F",
-  );
-
-  // Circular badge on the left
-  const r = 4.6;
-  const cx = x + r;
-  const cy = y + h / 2;
-  doc.setFillColor(...PDF_COLORS.white);
-  doc.setDrawColor(...(isYellow ? PDF_COLORS.navy : PDF_COLORS.bannerYellow));
-  doc.setLineWidth(0.7);
-  doc.circle(cx, cy, r, "FD");
-
-  // Badge symbol (short 1-2 char label)
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(6.5);
-  doc.setTextColor(...PDF_COLORS.navy);
-  doc.text(badgeText || "•", cx, cy + 1.1, { align: "center" });
-
-  // Ribbon title text
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(9.5);
-  doc.setTextColor(...textColor);
-  doc.text(String(title || ""), x + r * 2 + 2.5, y + 5.2);
-
-  return y + h + 3.5;
-};
-
-const drawCoverPage = (
-  doc,
-  { logoDataUrl, reportTitle, dateRange, location, filterLabel, generatedAt, generatedBy },
-) => {
-  const pageWidth = doc.internal.pageSize.getWidth();
-  const margin = 14;
-
-  let y = drawPosterHeader(doc, {
-    logoDataUrl,
-    bannerTitle: EXPORT_BRAND.eventTitle,
-    bannerSubtitle: `${EXPORT_BRAND.organizationTop} • ${EXPORT_BRAND.organizer} • ${EXPORT_BRAND.region}`,
-    generatedAt,
-  });
-
-  y += 8;
-
-  // Large centered logo centerpiece
-  if (logoDataUrl) {
-    try {
-      const logoSize = 62;
-      doc.addImage(
-        logoDataUrl,
-        "JPEG",
-        (pageWidth - logoSize) / 2,
-        y,
-        logoSize,
-        logoSize,
-      );
-      y += logoSize + 10;
-    } catch {
-      y += 10;
-    }
-  }
-
-  // Report title pill
-  const pillW = Math.min(pageWidth - 40, 140);
-  const pillX = (pageWidth - pillW) / 2;
-  doc.setFillColor(...PDF_COLORS.navy);
-  doc.roundedRect(pillX, y, pillW, 13, 3, 3, "F");
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(13);
-  doc.setTextColor(...PDF_COLORS.white);
-  doc.text(reportTitle.toUpperCase(), pageWidth / 2, y + 8.5, {
-    align: "center",
-  });
-  y += 22;
-
-  // Report overview box
-  y = drawRibbonHeading(doc, {
-    x: margin,
-    y,
-    width: pageWidth - margin * 2,
-    title: "Report Overview",
-    variant: "navy",
-    badgeText: "i",
-  });
-
-  const metaRows = [
-    ["Organization", `${EXPORT_BRAND.organizer} (${EXPORT_BRAND.region})`],
-    ["Event Dates", dateRange],
-    ["Location / Grounds", location],
-    ["Scope", filterLabel],
-    ["Generated On", generatedAt],
-    ["Prepared By", generatedBy || "Portal Staff"],
-  ];
-
-  autoTable(doc, {
-    startY: y,
-    margin: { left: margin, right: margin },
-    body: metaRows,
-    theme: "grid",
-    styles: {
-      font: "helvetica",
-      fontSize: 9.5,
-      cellPadding: 3.5,
-      textColor: PDF_COLORS.ink,
-      lineColor: PDF_COLORS.border,
-      lineWidth: 0.25,
-    },
-    columnStyles: {
-      0: {
-        cellWidth: 48,
-        fontStyle: "bold",
-        fillColor: PDF_COLORS.goldLight,
-        textColor: PDF_COLORS.maroonDark,
-      },
-    },
-  });
-};
-
-const drawSummaryPage = (
-  doc,
-  { logoDataUrl, generatedAt, summary, sportRows },
-) => {
-  doc.addPage("a4", "portrait");
-  drawPageChrome(doc, {
-    logoDataUrl,
-    sectionTitle: "Event Summary & Overview",
-    generatedAt,
-  });
-
-  const pageWidth = doc.internal.pageSize.getWidth();
-  const margin = 12;
-  let y = 28;
-
-  y = drawRibbonHeading(doc, {
-    x: margin,
-    y,
-    width: 90,
-    title: "Key Statistics",
-    variant: "navy",
-    badgeText: "#",
-  });
-
-  const kpis = [
-    { label: "Total Teams", value: summary.totalTeams },
-    { label: "Total Players", value: summary.totalPlayers },
-    { label: "Total Sports", value: summary.totalSports },
-    { label: "Total Events", value: summary.totalEvents },
-    { label: "Completed Events", value: summary.completedEvents },
-    { label: "Winners Declared", value: summary.winnersDeclared },
-  ];
-
-  const gap = 5;
-  const cardW = (pageWidth - margin * 2 - gap * 2) / 3;
-  const cardH = 21;
-
-  kpis.forEach((item, index) => {
-    const col = index % 3;
-    const row = Math.floor(index / 3);
-    const x = margin + col * (cardW + gap);
-    const cardY = y + row * (cardH + gap);
-
-    doc.setFillColor(...PDF_COLORS.rowAlt);
-    doc.setDrawColor(...PDF_COLORS.gold);
-    doc.setLineWidth(0.5);
-    doc.roundedRect(x, cardY, cardW, cardH, 2.5, 2.5, "FD");
-
-    doc.setFillColor(...PDF_COLORS.navy);
-    doc.rect(x, cardY, 2.2, cardH, "F");
-
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(16);
-    doc.setTextColor(...PDF_COLORS.maroon);
-    doc.text(String(item.value ?? 0), x + 7, cardY + 10.5);
-
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(8);
-    doc.setTextColor(...PDF_COLORS.muted);
-    doc.text(item.label.toUpperCase(), x + 7, cardY + 17);
-  });
-
-  y += cardH * 2 + gap + 10;
-
-  y = drawRibbonHeading(doc, {
-    x: margin,
-    y,
-    width: 110,
-    title: "Registration & Event Status",
-    variant: "yellow",
-    badgeText: "S",
-  });
-
-  autoTable(doc, {
-    startY: y,
-    margin: { left: margin, right: margin, top: 26, bottom: 16 },
-    head: [["Metric", "Count", "Metric", "Count"]],
-    body: [
-      [
-        "Scheduled Events",
-        String(summary.scheduledEvents),
-        "Male Players",
-        String(summary.malePlayers),
-      ],
-      [
-        "Live / Started Events",
-        String(summary.liveEvents),
-        "Female Players",
-        String(summary.femalePlayers),
-      ],
-      [
-        "Ended Events",
-        String(summary.completedEvents),
-        "Portal Users",
-        String(summary.totalUsers),
-      ],
-    ],
-    theme: "grid",
-    headStyles: {
-      fillColor: PDF_COLORS.navy,
-      textColor: PDF_COLORS.white,
-      fontStyle: "bold",
-      fontSize: 9,
-    },
-    bodyStyles: { fontSize: 9, textColor: PDF_COLORS.ink },
-    alternateRowStyles: { fillColor: PDF_COLORS.rowAlt },
-    columnStyles: {
-      1: { halign: "center", fontStyle: "bold", cellWidth: 26 },
-      3: { halign: "center", fontStyle: "bold", cellWidth: 26 },
-    },
-  });
-
-  y = (doc.lastAutoTable?.finalY || y) + 10;
-
-  y = drawRibbonHeading(doc, {
-    x: margin,
-    y,
-    width: 95,
-    title: "Sport-wise Overview",
-    variant: "navy",
-    badgeText: "G",
-  });
-
-  autoTable(doc, {
-    startY: y,
-    margin: { left: margin, right: margin, top: 26, bottom: 16 },
-    head: [["#", "Sport Name", "Grounds", "Teams", "Events", "Status"]],
-    body: sportRows.length
-      ? sportRows.map((s) => [
-          s.srNo,
-          s.sportName,
-          s.grounds,
-          s.teamsCount,
-          s.eventsCount,
-          s.status,
-        ])
-      : [["—", "No sports configured yet.", "—", "0", "0", "—"]],
-    showHead: "everyPage",
-    theme: "grid",
-    headStyles: {
-      fillColor: PDF_COLORS.navy,
-      textColor: PDF_COLORS.white,
-      fontStyle: "bold",
-      fontSize: 9,
-    },
-    bodyStyles: {
-      fontSize: 8.5,
-      textColor: PDF_COLORS.ink,
-      overflow: "linebreak",
-    },
-    alternateRowStyles: { fillColor: PDF_COLORS.rowAlt },
-    columnStyles: {
-      0: { halign: "center", cellWidth: 10 },
-      3: { halign: "center", cellWidth: 18 },
-      4: { halign: "center", cellWidth: 18 },
-      5: { halign: "center", cellWidth: 22 },
-    },
-    didDrawPage: () => {
-      drawPageChrome(doc, {
-        logoDataUrl,
-        sectionTitle: "Event Summary & Overview",
-        generatedAt,
-      });
-    },
-  });
-};
-
-const addTableSection = (
-  doc,
-  { logoDataUrl, generatedAt, sectionTitle, columns, rows, emptyText, columnStyles = {} },
-) => {
-  doc.addPage("a4", "landscape");
-  const margin = 12;
-
-  drawPageChrome(doc, { logoDataUrl, sectionTitle, generatedAt });
-
-  if (!rows.length) {
-    doc.setFont("helvetica", "italic");
-    doc.setFontSize(10.5);
-    doc.setTextColor(...PDF_COLORS.muted);
-    doc.text(emptyText || "No records available for this section.", margin, 36);
-    return;
-  }
-
-  autoTable(doc, {
-    startY: 27,
-    margin: { left: margin, right: margin, top: 27, bottom: 16 },
-    head: [columns.map((c) => c.header)],
-    body: rows.map((row) => columns.map((c) => row[c.key] ?? "—")),
-    showHead: "everyPage",
-    theme: "grid",
-    styles: {
-      font: "helvetica",
-      fontSize: 8,
-      cellPadding: 2.6,
-      textColor: PDF_COLORS.ink,
-      lineColor: PDF_COLORS.border,
-      lineWidth: 0.2,
-      overflow: "linebreak",
-      valign: "middle",
-    },
-    headStyles: {
-      fillColor: PDF_COLORS.navy,
-      textColor: PDF_COLORS.white,
-      fontStyle: "bold",
-      fontSize: 8.5,
-      halign: "left",
-    },
-    alternateRowStyles: {
-      fillColor: PDF_COLORS.rowAlt,
-    },
-    columnStyles,
-    didDrawPage: () => {
-      drawPageChrome(doc, { logoDataUrl, sectionTitle, generatedAt });
-    },
-  });
-};
-
-const stampPageNumbers = (doc, startPage = 1) => {
-  const totalPages = doc.getNumberOfPages();
-  for (let p = startPage; p <= totalPages; p += 1) {
-    doc.setPage(p);
-    const w = doc.internal.pageSize.getWidth();
-    const h = doc.internal.pageSize.getHeight();
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(7.5);
-    doc.setTextColor(...PDF_COLORS.navy);
-    doc.text(`Page ${p} of ${totalPages}`, w - 12, h - 9, {
-      align: "right",
-    });
-  }
-};
-
-/**
- * Generates and downloads a branded PDF report for either a single module
- * or the full Spandan Olympiad dataset.
- */
-export const exportToPDF = async ({
-  module = "all",
-  dataset,
-  filters = {},
-  generatedBy = "",
-}) => {
-  const logoDataUrl = await loadLogoDataUrl();
-  const generatedAt = formatDateTime(new Date());
-  const relations = buildExportRelations(dataset);
-  const meta = deriveEventMetadata(dataset);
-  const reportTitle = MODULE_TITLES[module] || "Official Event Report";
-  const hasFilter = Boolean(filters?.q && String(filters.q).trim());
-  const filterLabel = hasFilter
-    ? `Filtered (Search: "${String(filters.q).trim()}")`
-    : "All Available Records";
-
-  const doc = new jsPDF({
-    orientation: "portrait",
-    unit: "mm",
-    format: "a4",
-    compress: true,
-  });
-
-  drawCoverPage(doc, {
-    logoDataUrl,
-    reportTitle,
-    dateRange: meta.dateRange,
-    location: meta.location,
-    filterLabel,
-    generatedAt,
-    generatedBy,
-  });
-
-  if (module === "all") {
-    drawSummaryPage(doc, {
-      logoDataUrl,
-      generatedAt,
-      summary: relations.summary,
-      sportRows: relations.sportRows,
-    });
-  }
-
-  if (module === "all" || module === "teams") {
-    addTableSection(doc, {
-      logoDataUrl,
-      generatedAt,
-      sectionTitle: `Teams Report (${relations.teamRows.length})`,
-      emptyText: "No teams found.",
-      columns: [
-        { header: "#", key: "srNo" },
-        { header: "Team Name", key: "teamName" },
-        { header: "Category", key: "teamType" },
-        { header: "Sport", key: "sport" },
-        { header: "Captain", key: "captain" },
-        { header: "Vice Captain", key: "viceCaptain" },
-        { header: "Region", key: "region" },
-        { header: "Council", key: "council" },
-        { header: "Contact Person", key: "contactPerson" },
-        { header: "Phone", key: "contactNumber" },
-        { header: "Players", key: "playersCount" },
-        { header: "Events", key: "events" },
-        { header: "Status", key: "status" },
-      ],
-      rows: relations.teamRows,
-      columnStyles: {
-        0: { cellWidth: 9, halign: "center" },
-        10: { cellWidth: 14, halign: "center" },
-        12: { cellWidth: 16, halign: "center" },
-      },
-    });
-  }
-
-  if (module === "all" || module === "players") {
-    addTableSection(doc, {
-      logoDataUrl,
-      generatedAt,
-      sectionTitle: `Players Report (${relations.playerRows.length})`,
-      emptyText: "No players found.",
-      columns: [
-        { header: "#", key: "srNo" },
-        { header: "Player Name", key: "playerName" },
-        { header: "YSK No", key: "yskNo" },
-        { header: "Family ID", key: "familyId" },
-        { header: "Mobile", key: "mobile" },
-        { header: "Gender", key: "gender" },
-        { header: "DOB", key: "dateOfBirth" },
-        { header: "T-Shirt", key: "tShirtSize" },
-        { header: "Team", key: "teamName" },
-        { header: "Sport", key: "sport" },
-        { header: "Region", key: "region" },
-        { header: "Council", key: "council" },
-        { header: "Status", key: "status" },
-      ],
-      rows: relations.playerRows,
-      columnStyles: {
-        0: { cellWidth: 9, halign: "center" },
-        7: { cellWidth: 14, halign: "center" },
-        12: { cellWidth: 15, halign: "center" },
-      },
-    });
-  }
-
-  if (module === "all" || module === "events") {
-    addTableSection(doc, {
-      logoDataUrl,
-      generatedAt,
-      sectionTitle: `Events & Fixtures Report (${relations.eventRows.length})`,
-      emptyText: "No events found.",
-      columns: [
-        { header: "#", key: "srNo" },
-        { header: "Event Name", key: "eventName" },
-        { header: "Sport", key: "sport" },
-        { header: "Category", key: "category" },
-        { header: "Team 1", key: "team1" },
-        { header: "Team 2", key: "team2" },
-        { header: "Schedule", key: "schedule" },
-        { header: "Ground / Venue", key: "ground" },
-        { header: "Check-In", key: "checkIn" },
-        { header: "Status", key: "status" },
-        { header: "Winner", key: "winner" },
-      ],
-      rows: relations.eventRows,
-      columnStyles: {
-        0: { cellWidth: 9, halign: "center" },
-        8: { cellWidth: 24, halign: "center" },
-        9: { cellWidth: 19, halign: "center" },
-      },
-    });
-
-    if (relations.resultRows.length > 0) {
-      addTableSection(doc, {
-        logoDataUrl,
-        generatedAt,
-        sectionTitle: `Results & Winners (${relations.resultRows.length})`,
-        emptyText: "No completed match results yet.",
-        columns: [
-          { header: "#", key: "srNo" },
-          { header: "Event Name", key: "eventName" },
-          { header: "Sport", key: "sport" },
-          { header: "Category", key: "category" },
-          { header: "Matchup", key: "matchup" },
-          { header: "Schedule", key: "schedule" },
-          { header: "Ground", key: "ground" },
-          { header: "Winning Team", key: "winner" },
-          { header: "Status", key: "status" },
-        ],
-        rows: relations.resultRows,
-        columnStyles: {
-          0: { cellWidth: 9, halign: "center" },
-          8: { cellWidth: 20, halign: "center" },
-        },
-      });
-    }
-  }
-
-  if (module === "users" || (module === "all" && relations.userRows.length > 0)) {
-    addTableSection(doc, {
-      logoDataUrl,
-      generatedAt,
-      sectionTitle: `Portal Users Report (${relations.userRows.length})`,
-      emptyText: "No users found.",
-      columns: [
-        { header: "#", key: "srNo" },
-        { header: "Full Name", key: "name" },
-        { header: "Username", key: "userName" },
-        { header: "Role", key: "role" },
-        { header: "Mobile", key: "mobile" },
-        { header: "Email", key: "email" },
-        { header: "City", key: "city" },
-        { header: "Status", key: "status" },
-        { header: "Created On", key: "createdAt" },
-      ],
-      rows: relations.userRows,
-      columnStyles: {
-        0: { cellWidth: 9, halign: "center" },
-        7: { cellWidth: 18, halign: "center" },
-      },
-    });
-  }
-
-  stampPageNumbers(doc, 2);
-
-  const fileName = buildFileName(module, "pdf", hasFilter);
-  doc.save(fileName);
-  return fileName;
-};
-
-/**
- * Helper to draw a clean bulleted key-value block (like Event Description / Objectives in reference).
- */
-const drawBulletInfoBlock = (doc, { x, y, width, rows = [] }) => {
-  let cursorY = y;
-  rows.forEach(([label, value]) => {
-    doc.setFillColor(...PDF_COLORS.navy);
-    doc.circle(x + 2, cursorY - 1.2, 0.9, "F");
-
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(8.8);
-    doc.setTextColor(...PDF_COLORS.ink);
-    const labelStr = `${label}: `;
-    doc.text(labelStr, x + 5, cursorY);
-
-    const labelW = doc.getTextWidth(labelStr);
-    doc.setFont("helvetica", "normal");
-    doc.setTextColor(...PDF_COLORS.ink);
-    const valLines = doc.splitTextToSize(
-      String(value ?? "—") || "—",
-      Math.max(24, width - labelW - 6),
-    );
-    doc.text(valLines[0] || "—", x + 5 + labelW, cursorY);
-    if (valLines.length > 1) {
-      valLines.slice(1).forEach((line) => {
-        cursorY += 4.5;
-        doc.text(line, x + 5, cursorY);
-      });
-    }
-    cursorY += 5.8;
-  });
-  return cursorY;
-};
-
-/**
- * Generates and downloads a poster-styled single-record PDF sheet from any DetailModal.
- *
- * Layouts:
- * - team:   Left side = Team Name + Team Logo; Right side = Team Details; Below = Team Players table (with photos)
- * - player: Left side = Player Name + Photo (no Aadhaar); Right side = Player Details
- * - event:  Left side = Event Details; Right side = Event Status (Started / Ended / Check-In / Winner); Below = Match Schedule table
- * - default/user: Poster header + clean details table
- */
 /* -------------------------------------------------------------------------- */
 /*  STADIUM POSTER HELPERS (Matching attached Yuva Khel Mahotsav posters)     */
 /* -------------------------------------------------------------------------- */
@@ -855,7 +46,10 @@ const drawGoldText = (doc, text, x, y, { fontSize = 18, align = "center" } = {})
 const drawStadiumBackground = (doc, variant = "team") => {
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
-  const bgDataUrl = getStadiumBackgroundDataUrl(variant);
+  const bgDataUrl = getStadiumBackgroundDataUrl(
+    variant,
+    pageWidth > pageHeight ? "landscape" : "portrait",
+  );
   if (bgDataUrl) {
     try {
       doc.addImage(bgDataUrl, "JPEG", 0, 0, pageWidth, pageHeight);
@@ -916,6 +110,126 @@ const drawShieldBadge = (doc, { x, y, w, h, imgDataUrl, imgInfo, caption = "" })
     doc.setFontSize(5.5);
     doc.setTextColor(...PDF_COLORS.goldBright);
     doc.text(caption, x + w / 2, y + h - 2.1, { align: "center" });
+  }
+};
+
+/* -------------------------------------------------------------------------- */
+/*  SHARED POSTER FRAME — every PDF (player / team / event / generic / lists)  */
+/*  uses this same header, table styling and footer; only the content differs. */
+/* -------------------------------------------------------------------------- */
+
+/** Dark-navy table with an orange header row and gold field labels. */
+const STADIUM_TABLE_STYLES = {
+  styles: {
+    font: "helvetica",
+    fontSize: 9,
+    cellPadding: 3.2,
+    textColor: PDF_COLORS.white,
+    fillColor: PDF_COLORS.stadiumCard,
+    lineColor: [58, 86, 150],
+    lineWidth: 0.25,
+    overflow: "linebreak",
+    valign: "middle",
+  },
+  headStyles: {
+    fillColor: PDF_COLORS.orange,
+    textColor: PDF_COLORS.white,
+    fontStyle: "bold",
+    fontSize: 9.5,
+  },
+  alternateRowStyles: {
+    fillColor: PDF_COLORS.stadiumCardAlt,
+  },
+};
+
+/** Y position (mm) where content can start below the full poster header. */
+const STADIUM_CONTENT_TOP = 46;
+/** Top margin (mm) of continuation pages, below the compact header. */
+const STADIUM_COMPACT_TOP = 29;
+/** Bottom margin (mm) that keeps content clear of the gold footer bar. */
+const STADIUM_BOTTOM_MARGIN = 17;
+
+/**
+ * Full poster header: organisation, event name, gold title, gold pill and the
+ * shield badge with the logo. Returns nothing; content starts at STADIUM_CONTENT_TOP.
+ */
+const drawStadiumHeader = (doc, { title, pillText, logoDataUrl, titleFontSize = 19 }) => {
+  const pageWidth = doc.internal.pageSize.getWidth();
+
+  drawShieldBadge(doc, {
+    x: pageWidth - 35,
+    y: 8,
+    w: 23,
+    h: 26,
+    imgDataUrl: logoDataUrl,
+    caption: "2025-27",
+  });
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(7.5);
+  doc.setTextColor(...PDF_COLORS.goldBright);
+  doc.text(EXPORT_BRAND.organizationTop, pageWidth / 2, 11, { align: "center" });
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(9.5);
+  doc.setTextColor(...PDF_COLORS.white);
+  doc.text(EXPORT_BRAND.eventTitle.toUpperCase(), pageWidth / 2, 16.5, { align: "center" });
+
+  drawGoldText(doc, String(title || "DETAILS").toUpperCase(), pageWidth / 2, 26, {
+    fontSize: titleFontSize,
+    align: "center",
+  });
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(8.2);
+  const pill = String(pillText || "").toUpperCase();
+  const pillW = Math.max(96, doc.getTextWidth(pill) + 14);
+  drawGoldPill(doc, {
+    x: (pageWidth - pillW) / 2,
+    y: 30,
+    w: pillW,
+    h: 7.2,
+    text: pill,
+    fontSize: 8.2,
+  });
+};
+
+/** Slim header for continuation pages of multi-page PDFs. */
+const drawStadiumCompactHeader = (doc, { title }) => {
+  const pageWidth = doc.internal.pageSize.getWidth();
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(7);
+  doc.setTextColor(...PDF_COLORS.goldBright);
+  doc.text(EXPORT_BRAND.eventTitle.toUpperCase(), pageWidth / 2, 9, { align: "center" });
+  drawGoldText(doc, String(title || "").toUpperCase(), pageWidth / 2, 17.5, {
+    fontSize: 13,
+    align: "center",
+  });
+};
+
+/** Gold footer text (the footer bar itself is part of the background image). */
+const drawStadiumFooter = (doc, { pageNumber, totalPages } = {}) => {
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(8);
+  doc.setTextColor(...PDF_COLORS.stadiumDeep);
+  doc.text(EXPORT_BRAND.organizer.toUpperCase(), 6, pageHeight - 4.2);
+  doc.text(EXPORT_BRAND.region.toUpperCase(), pageWidth - 6, pageHeight - 4.2, { align: "right" });
+  doc.setTextColor(...PDF_COLORS.goldBright);
+  const center =
+    pageNumber && totalPages
+      ? `SPANDAN OLYMPIAD  •  PAGE ${pageNumber} OF ${totalPages}`
+      : "SPANDAN OLYMPIAD";
+  doc.text(center, pageWidth / 2, pageHeight - 4.2, { align: "center" });
+};
+
+/** Footer on every page of the document (with "Page x of y" when it has several). */
+const drawStadiumFooters = (doc) => {
+  const totalPages = doc.getNumberOfPages();
+  for (let p = 1; p <= totalPages; p += 1) {
+    doc.setPage(p);
+    drawStadiumFooter(doc, totalPages > 1 ? { pageNumber: p, totalPages } : {});
   }
 };
 
@@ -1468,48 +782,18 @@ const renderEventPosterPDF = async (doc, { title, items, meta, logoDataUrl }) =>
  */
 const renderPlayerPosterPDF = (doc, { title, badge, items, headerPhoto, generatedBy, logoDataUrl }) => {
   const pageWidth = doc.internal.pageSize.getWidth();
-  const pageHeight = doc.internal.pageSize.getHeight();
   const silhouetteDataUrl = getPlayerSilhouetteDataUrl("cricket");
 
   drawStadiumBackground(doc, "team");
-
-  drawShieldBadge(doc, {
-    x: pageWidth - 35,
-    y: 8,
-    w: 23,
-    h: 26,
-    imgDataUrl: logoDataUrl,
-    caption: "2025-27",
-  });
-
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(7.5);
-  doc.setTextColor(...PDF_COLORS.goldBright);
-  doc.text(EXPORT_BRAND.organizationTop, pageWidth / 2, 11, { align: "center" });
-
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(9.5);
-  doc.setTextColor(...PDF_COLORS.white);
-  doc.text(EXPORT_BRAND.eventTitle.toUpperCase(), pageWidth / 2, 16.5, { align: "center" });
-
-  drawGoldText(doc, String(title || "PLAYER PROFILE").toUpperCase(), pageWidth / 2, 26, {
-    fontSize: 19,
-    align: "center",
-  });
-
-  const pillText = `OFFICIAL PLAYER PROFILE${badge ? ` • ${String(badge).toUpperCase()}` : ""}`;
-  drawGoldPill(doc, {
-    x: (pageWidth - 96) / 2,
-    y: 30,
-    w: 96,
-    h: 7.2,
-    text: pillText,
-    fontSize: 8.2,
+  drawStadiumHeader(doc, {
+    title: title || "PLAYER PROFILE",
+    pillText: `OFFICIAL PLAYER PROFILE${badge ? ` • ${badge}` : ""}`,
+    logoDataUrl,
   });
 
   // Left: Gold-bordered Player Portrait Card
   const cardX = 14;
-  const cardY = 46;
+  const cardY = STADIUM_CONTENT_TOP;
   const cardW = 64;
   const cardH = 88;
   doc.setFillColor(...PDF_COLORS.cream);
@@ -1558,24 +842,7 @@ const renderPlayerPosterPDF = (doc, { title, badge, items, headerPhoto, generate
     head: [["Field", "Player Information"]],
     body: detailRows,
     theme: "grid",
-    styles: {
-      font: "helvetica",
-      fontSize: 9,
-      cellPadding: 3.2,
-      textColor: PDF_COLORS.white,
-      fillColor: PDF_COLORS.stadiumCard,
-      lineColor: [58, 86, 150],
-      lineWidth: 0.25,
-    },
-    headStyles: {
-      fillColor: PDF_COLORS.orange,
-      textColor: PDF_COLORS.white,
-      fontStyle: "bold",
-      fontSize: 9.5,
-    },
-    alternateRowStyles: {
-      fillColor: PDF_COLORS.stadiumCardAlt,
-    },
+    ...STADIUM_TABLE_STYLES,
     columnStyles: {
       0: {
         cellWidth: 38,
@@ -1585,29 +852,59 @@ const renderPlayerPosterPDF = (doc, { title, badge, items, headerPhoto, generate
     },
   });
 
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(8);
-  doc.setTextColor(...PDF_COLORS.stadiumDeep);
-  doc.text(EXPORT_BRAND.organizer.toUpperCase(), 6, pageHeight - 4.2);
-  doc.text(EXPORT_BRAND.region.toUpperCase(), pageWidth - 6, pageHeight - 4.2, { align: "right" });
-  doc.setTextColor(...PDF_COLORS.goldBright);
-  doc.text("SPANDAN OLYMPIAD", pageWidth / 2, pageHeight - 4.2, { align: "center" });
+  drawStadiumFooter(doc);
 };
 
 /**
- * Generates a stadium-poster styled single-record PDF for Team, Event, Player, or Generic record.
+ * GENERIC DETAILS POSTER PDF — same poster frame as the player/team/event posters,
+ * with a full-width Field | Details table (used for any record without its own layout).
  */
-export const exportRecordToPDF = async ({
-  recordType = "default",
-  title = "Record Details",
-  subtitle = "",
-  badge = "",
-  items = [],
-  images = [],
-  meta = null,
-  generatedBy = "",
-}) => {
-  // Never include Aadhaar images in player PDFs
+const renderGenericPosterPDF = (doc, { title, subtitle, badge, items, generatedBy, logoDataUrl }) => {
+  const margin = 14;
+  const detailRows = items.map((item) => [
+    String(item.label || "—"),
+    String(item.value ?? "—") || "—",
+  ]);
+  if (generatedBy) detailRows.push(["Prepared By", generatedBy]);
+
+  const pillText = [subtitle, badge].filter(Boolean).join(" • ") || "OFFICIAL RECORD DETAILS";
+
+  autoTable(doc, {
+    startY: STADIUM_CONTENT_TOP,
+    margin: { left: margin, right: margin, top: STADIUM_COMPACT_TOP, bottom: STADIUM_BOTTOM_MARGIN },
+    head: [["Field", "Details"]],
+    body: detailRows,
+    theme: "grid",
+    ...STADIUM_TABLE_STYLES,
+    columnStyles: {
+      0: { cellWidth: 48, fontStyle: "bold", textColor: PDF_COLORS.goldBright },
+    },
+    willDrawPage: ({ pageNumber }) => {
+      drawStadiumBackground(doc, "team");
+      if (pageNumber === 1) {
+        drawStadiumHeader(doc, { title, pillText, logoDataUrl });
+      } else {
+        drawStadiumCompactHeader(doc, { title });
+      }
+    },
+  });
+
+  drawStadiumFooters(doc);
+};
+
+const newPortraitDoc = () =>
+  new jsPDF({
+    orientation: "portrait",
+    unit: "mm",
+    format: "a4",
+    compress: true,
+  });
+
+/**
+ * Loads the images for one record and picks the header photo.
+ * Aadhaar images are never embedded in player PDFs.
+ */
+const prepareRecordAssets = async ({ recordType = "default", images = [] }) => {
   const filteredImages = (Array.isArray(images) ? images : []).filter((img) => {
     if (recordType === "player") {
       return !/aadhaa?r/i.test(String(img?.label || ""));
@@ -1615,25 +912,32 @@ export const exportRecordToPDF = async ({
     return true;
   });
 
-  const [logoDataUrl, loadedImages] = await Promise.all([
-    loadLogoDataUrl(),
-    Promise.all(
-      filteredImages.map(async (img) => {
-        const loaded = await loadImageAsJpeg(img);
-        return loaded ? { ...img, ...loaded } : null;
-      }),
-    ),
-  ]);
+  const loadedImages = await Promise.all(
+    filteredImages.map(async (img) => {
+      const loaded = await loadImageAsJpeg(img);
+      return loaded ? { ...img, ...loaded } : null;
+    }),
+  );
   const validImages = loadedImages.filter(Boolean);
   const headerPhoto =
     validImages.find((img) => img.placement === "header") || validImages[0] || null;
+  return { headerPhoto };
+};
 
-  const doc = new jsPDF({
-    orientation: "portrait",
-    unit: "mm",
-    format: "a4",
-    compress: true,
-  });
+/**
+ * Draws one record starting on the current page of `doc`
+ * (team squad poster, match-day poster, player card, or generic details card).
+ */
+const drawRecordPages = async (doc, record, { headerPhoto, logoDataUrl }) => {
+  const {
+    recordType = "default",
+    title = "Record Details",
+    subtitle = "",
+    badge = "",
+    items = [],
+    meta = null,
+    generatedBy = "",
+  } = record;
 
   if (recordType === "team") {
     await renderTeamPosterPDF(doc, {
@@ -1662,41 +966,107 @@ export const exportRecordToPDF = async ({
       logoDataUrl,
     });
   } else {
-    const generatedAt = formatDateTime(new Date());
-    const margin = 12;
-    const y = drawPosterHeader(doc, {
-      logoDataUrl,
-      bannerTitle: title || EXPORT_BRAND.eventTitle,
-      bannerSubtitle: `${EXPORT_BRAND.organizationTop} • ${EXPORT_BRAND.organizer}`,
-      generatedAt,
-    });
-    const detailRows = items.map((item) => [
-      String(item.label || "—"),
-      String(item.value ?? "—") || "—",
-    ]);
-    if (generatedBy) detailRows.push(["Prepared By", generatedBy]);
-
-    autoTable(doc, {
-      startY: y,
-      margin: { left: margin, right: margin, top: 27, bottom: 16 },
-      body: detailRows,
-      theme: "grid",
-      styles: {
-        font: "helvetica",
-        fontSize: 9,
-        cellPadding: 3,
-        textColor: PDF_COLORS.ink,
-        lineColor: PDF_COLORS.border,
-        lineWidth: 0.25,
-      },
-      columnStyles: {
-        0: { cellWidth: 48, fontStyle: "bold", fillColor: PDF_COLORS.rowAlt, textColor: PDF_COLORS.navy },
-      },
-    });
-    stampPageNumbers(doc, 1);
+    renderGenericPosterPDF(doc, { title, subtitle, badge, items, generatedBy, logoDataUrl });
   }
+};
+
+/**
+ * Generates a stadium-poster styled single-record PDF for Team, Event, Player, or Generic record.
+ */
+export const exportRecordToPDF = async (record) => {
+  const { title = "Record Details" } = record;
+  const [logoDataUrl, assets] = await Promise.all([
+    loadLogoDataUrl(),
+    prepareRecordAssets(record),
+  ]);
+
+  const doc = newPortraitDoc();
+  await drawRecordPages(doc, record, { ...assets, logoDataUrl });
 
   const fileName = buildFileName(title || "Details", "pdf", false);
+  doc.save(fileName);
+  return fileName;
+};
+
+/**
+ * Bulk export (every list page): the same stadium poster frame as the details-card
+ * PDFs (background, header, orange table header, gold footer), laid out as a landscape
+ * list with one row per record.
+ */
+export const exportRowsToPDF = async ({
+  title = "Records",
+  subtitle = "",
+  columns = [],
+  rows = [],
+  fileBase = "Records",
+  filtered = false,
+  generatedBy = "",
+  onProgress,
+  signal,
+}) => {
+  if (!rows.length) throw new Error("There are no records to export.");
+  throwIfAborted(signal);
+
+  const logoDataUrl = await loadLogoDataUrl();
+  const doc = new jsPDF({
+    orientation: "landscape",
+    unit: "mm",
+    format: "a4",
+    compress: true,
+  });
+  const margin = 14;
+  const pillText = [subtitle, generatedBy ? `Prepared by ${generatedBy}` : ""]
+    .filter(Boolean)
+    .join(" • ");
+
+  // Name column (first one after the "#") is highlighted like the poster field labels.
+  const columnStyles = {};
+  columns.forEach((col, idx) => {
+    if (col.pdfWidth) columnStyles[idx] = { cellWidth: col.pdfWidth };
+  });
+  const nameIdx = columns.findIndex((col) => col.key !== "srNo");
+  if (nameIdx >= 0) {
+    columnStyles[nameIdx] = {
+      ...columnStyles[nameIdx],
+      fontStyle: "bold",
+      textColor: PDF_COLORS.goldBright,
+    };
+  }
+
+  // Wide lists (teams, events) shrink the text so every column still fits on the page.
+  const bodyFontSize = columns.length <= 9 ? 8.5 : columns.length <= 12 ? 7.5 : 6.5;
+  const cellPadding = columns.length <= 9 ? 2.8 : columns.length <= 12 ? 2.2 : 1.6;
+
+  autoTable(doc, {
+    startY: STADIUM_CONTENT_TOP,
+    margin: { left: margin, right: margin, top: STADIUM_COMPACT_TOP, bottom: STADIUM_BOTTOM_MARGIN },
+    head: [columns.map((col) => col.header)],
+    body: rows.map((row) =>
+      columns.map((col) => String(row[col.key] ?? "—") || "—"),
+    ),
+    showHead: "everyPage",
+    theme: "grid",
+    ...STADIUM_TABLE_STYLES,
+    styles: { ...STADIUM_TABLE_STYLES.styles, fontSize: bodyFontSize, cellPadding },
+    headStyles: {
+      ...STADIUM_TABLE_STYLES.headStyles,
+      fontSize: Math.min(9.5, bodyFontSize + 0.5),
+    },
+    columnStyles,
+    willDrawPage: ({ pageNumber }) => {
+      drawStadiumBackground(doc, "team");
+      if (pageNumber === 1) {
+        drawStadiumHeader(doc, { title, pillText, logoDataUrl });
+      } else {
+        drawStadiumCompactHeader(doc, { title });
+      }
+    },
+  });
+
+  drawStadiumFooters(doc);
+  if (typeof onProgress === "function") onProgress(rows.length, rows.length);
+
+  const fileName = buildFileName(fileBase, "pdf", filtered);
   doc.save(fileName);
   return fileName;
 };

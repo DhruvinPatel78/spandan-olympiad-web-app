@@ -22,6 +22,8 @@ import {
   listAccommodations,
   updateAccommodation,
 } from "../../util/accommodationApi";
+import { useExportRegistration } from "../../util/export/exportContext";
+import useRowSelection from "../../util/useRowSelection";
 
 const emptyForm = {
   name: "",
@@ -39,6 +41,15 @@ const Accommodations = () => {
   const [loading, setLoading] = useState(false);
   const [q, setQ] = useState("");
   const [error, setError] = useState("");
+  const [appliedParams, setAppliedParams] = useState({});
+  const { selectedIds, setSelectedIds } = useRowSelection(rows);
+
+  useExportRegistration({
+    module: "accommodations",
+    selectedIds,
+    params: appliedParams,
+    total,
+  });
   const [formError, setFormError] = useState("");
   const [viewRow, setViewRow] = useState(null);
   const [editingRow, setEditingRow] = useState(null);
@@ -49,10 +60,9 @@ const Accommodations = () => {
     setLoading(true);
     setError("");
     try {
-      const res = await listAccommodations({
-        q: search || undefined,
-        limit: 100,
-      });
+      const params = { q: search || undefined };
+      const res = await listAccommodations({ ...params, limit: 100 });
+      setAppliedParams(params);
       setRows(res.data || []);
       setTotal(res.total || 0);
     } catch (err) {
@@ -235,6 +245,7 @@ const Accommodations = () => {
       />
 
       <SearchToolbar
+        exportable
         value={q}
         onChange={(e) => {
           const next = e.target.value;
@@ -253,6 +264,9 @@ const Accommodations = () => {
         emptyText={
           loading ? "Loading accommodations..." : "No accommodations found."
         }
+        selectable
+        selectedIds={selectedIds}
+        onSelectionChange={setSelectedIds}
       />
 
       <DetailModal

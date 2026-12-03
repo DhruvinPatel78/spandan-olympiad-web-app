@@ -1,15 +1,7 @@
 import XLSX from "xlsx-js-style";
-import {
-  EXCEL_COLORS,
-  EXPORT_BRAND,
-  MODULE_TITLES,
-} from "./exportConfig";
-import {
-  buildExportRelations,
-  buildFileName,
-  deriveEventMetadata,
-  formatDateTime,
-} from "./exportHelpers";
+import { EXCEL_COLORS, EXPORT_BRAND } from "./exportConfig";
+import { buildFileName, formatDateTime } from "./exportHelpers";
+import { throwIfAborted } from "./exportService";
 
 const THIN_BORDER = {
   top: { style: "thin", color: { rgb: EXCEL_COLORS.border } },
@@ -199,348 +191,6 @@ const buildDataSheet = ({
   return ws;
 };
 
-const buildSummarySheet = ({
-  reportTitle,
-  meta,
-  summary,
-  sportRows,
-  filterLabel,
-  generatedAt,
-  generatedBy,
-}) => {
-  const aoa = [
-    [EXPORT_BRAND.organizationTop, "", "", "", "", ""],
-    [EXPORT_BRAND.eventTitle, "", "", "", "", ""],
-    [`${reportTitle} — ${EXPORT_BRAND.organizer} (${EXPORT_BRAND.region})`, "", "", "", "", ""],
-    ["", "", "", "", "", ""],
-    ["Report Information", "", "", "Event Overview", "", ""],
-    ["Event Dates", meta.dateRange, "", "Total Registered Teams", summary.totalTeams, ""],
-    ["Location / Grounds", meta.location, "", "Total Registered Players", summary.totalPlayers, ""],
-    ["Filter Scope", filterLabel, "", "Total Sports", summary.totalSports, ""],
-    ["Generated On", generatedAt, "", "Total Events / Fixtures", summary.totalEvents, ""],
-    ["Prepared By", generatedBy || "Portal Staff", "", "Completed Events", summary.completedEvents, ""],
-    ["Live Events", summary.liveEvents, "", "Winners Declared", summary.winnersDeclared, ""],
-    ["Male Players", summary.malePlayers, "", "Female Players", summary.femalePlayers, ""],
-    ["", "", "", "", "", ""],
-    ["Sport-wise Breakdown", "", "", "", "", ""],
-    ["#", "Sport Name", "Grounds", "Teams", "Events", "Status"],
-    ...(sportRows.length
-      ? sportRows.map((s) => [
-          s.srNo,
-          s.sportName,
-          s.grounds,
-          s.teamsCount,
-          s.eventsCount,
-          s.status,
-        ])
-      : [["—", "No sports configured yet.", "—", 0, 0, "—"]]),
-  ];
-
-  const ws = XLSX.utils.aoa_to_sheet(aoa);
-  ws["!merges"] = [
-    { s: { r: 0, c: 0 }, e: { r: 0, c: 5 } },
-    { s: { r: 1, c: 0 }, e: { r: 1, c: 5 } },
-    { s: { r: 2, c: 0 }, e: { r: 2, c: 5 } },
-    { s: { r: 4, c: 0 }, e: { r: 4, c: 2 } },
-    { s: { r: 4, c: 3 }, e: { r: 4, c: 5 } },
-    { s: { r: 13, c: 0 }, e: { r: 13, c: 5 } },
-  ];
-
-  for (let c = 0; c < 6; c += 1) {
-    if (ws[XLSX.utils.encode_cell({ r: 0, c })])
-      ws[XLSX.utils.encode_cell({ r: 0, c })].s = STYLES.subBanner;
-    if (ws[XLSX.utils.encode_cell({ r: 1, c })])
-      ws[XLSX.utils.encode_cell({ r: 1, c })].s = STYLES.titleBanner;
-    if (ws[XLSX.utils.encode_cell({ r: 2, c })])
-      ws[XLSX.utils.encode_cell({ r: 2, c })].s = STYLES.subBanner;
-    if (ws[XLSX.utils.encode_cell({ r: 4, c })])
-      ws[XLSX.utils.encode_cell({ r: 4, c })].s = STYLES.sectionHeading;
-    if (ws[XLSX.utils.encode_cell({ r: 13, c })])
-      ws[XLSX.utils.encode_cell({ r: 13, c })].s = STYLES.sectionHeading;
-    if (ws[XLSX.utils.encode_cell({ r: 14, c })])
-      ws[XLSX.utils.encode_cell({ r: 14, c })].s = STYLES.tableHeader;
-  }
-
-  for (let r = 5; r <= 11; r += 1) {
-    if (ws[XLSX.utils.encode_cell({ r, c: 0 })])
-      ws[XLSX.utils.encode_cell({ r, c: 0 })].s = STYLES.metaLabel;
-    if (ws[XLSX.utils.encode_cell({ r, c: 1 })])
-      ws[XLSX.utils.encode_cell({ r, c: 1 })].s = STYLES.metaValue;
-    if (ws[XLSX.utils.encode_cell({ r, c: 3 })])
-      ws[XLSX.utils.encode_cell({ r, c: 3 })].s = STYLES.metaLabel;
-    if (ws[XLSX.utils.encode_cell({ r, c: 4 })])
-      ws[XLSX.utils.encode_cell({ r, c: 4 })].s = STYLES.kpiValue;
-  }
-
-  const sportStart = 15;
-  const sportCount = Math.max(1, sportRows.length);
-  for (let r = sportStart; r < sportStart + sportCount; r += 1) {
-    const isAlt = (r - sportStart) % 2 === 1;
-    for (let c = 0; c < 6; c += 1) {
-      const ref = XLSX.utils.encode_cell({ r, c });
-      if (!ws[ref]) continue;
-      const center = c === 0 || c >= 3;
-      ws[ref].s = center
-        ? isAlt
-          ? STYLES.cellCenterAlt
-          : STYLES.cellCenter
-        : isAlt
-          ? STYLES.cellAlt
-          : STYLES.cell;
-    }
-  }
-
-  ws["!cols"] = [
-    { wch: 22 },
-    { wch: 32 },
-    { wch: 28 },
-    { wch: 26 },
-    { wch: 16 },
-    { wch: 14 },
-  ];
-  ws["!rows"] = [
-    { hpt: 20 },
-    { hpt: 30 },
-    { hpt: 22 },
-    { hpt: 10 },
-    { hpt: 24 },
-  ];
-
-  return ws;
-};
-
-/**
- * Generates and downloads a styled Microsoft Excel (.xlsx) workbook
- * using xlsx-js-style.
- */
-export const exportToExcel = ({
-  module = "all",
-  dataset,
-  filters = {},
-  generatedBy = "",
-}) => {
-  const wb = XLSX.utils.book_new();
-  const relations = buildExportRelations(dataset);
-  const meta = deriveEventMetadata(dataset);
-  const generatedAt = formatDateTime(new Date());
-  const reportTitle = MODULE_TITLES[module] || "Official Event Report";
-  const hasFilter = Boolean(filters?.q && String(filters.q).trim());
-  const filterLabel = hasFilter
-    ? `Filtered (Search: "${String(filters.q).trim()}")`
-    : "All Available Records";
-
-  // 1. Event Summary sheet (always included on comprehensive export)
-  if (module === "all") {
-    const summaryWs = buildSummarySheet({
-      reportTitle,
-      meta,
-      summary: relations.summary,
-      sportRows: relations.sportRows,
-      filterLabel,
-      generatedAt,
-      generatedBy,
-    });
-    XLSX.utils.book_append_sheet(wb, summaryWs, "Event Summary");
-  }
-
-  // 2. Teams sheet
-  if (module === "all" || module === "teams") {
-    const totalPlayersInTeams = relations.teamRows.reduce(
-      (acc, r) => acc + (Number(r.playersCount) || 0),
-      0,
-    );
-    const teamsWs = buildDataSheet({
-      sheetTitle: "Teams",
-      subtitle: `Teams Report • ${filterLabel} • Generated ${generatedAt}`,
-      columns: [
-        { header: "#", key: "srNo", minWidth: 6 },
-        { header: "Team Name", key: "teamName", minWidth: 20 },
-        { header: "Category", key: "teamType", minWidth: 12 },
-        { header: "Sport", key: "sport", minWidth: 14 },
-        { header: "Captain", key: "captain", minWidth: 18 },
-        { header: "Vice Captain", key: "viceCaptain", minWidth: 18 },
-        { header: "Sponsor", key: "sponsor", minWidth: 16 },
-        { header: "Region", key: "region", minWidth: 14 },
-        { header: "Council", key: "council", minWidth: 14 },
-        { header: "Contact Person", key: "contactPerson", minWidth: 18 },
-        { header: "Contact Phone", key: "contactNumber", minWidth: 15 },
-        { header: "Players Count", key: "playersCount", minWidth: 14 },
-        { header: "Registered Events", key: "events", minWidth: 22 },
-        { header: "Status", key: "status", minWidth: 11 },
-      ],
-      rows: relations.teamRows,
-      centerCols: new Set([0, 2, 11, 13]),
-      totalsRow: [
-        "",
-        `Total Teams: ${relations.teamRows.length}`,
-        "",
-        "",
-        "",
-        "",
-        "",
-        "",
-        "",
-        "",
-        "Total Players:",
-        totalPlayersInTeams,
-        "",
-        "",
-      ],
-    });
-    XLSX.utils.book_append_sheet(wb, teamsWs, "Teams");
-  }
-
-  // 3. Players sheet
-  if (module === "all" || module === "players") {
-    const playersWs = buildDataSheet({
-      sheetTitle: "Players",
-      subtitle: `Players Report • ${filterLabel} • Generated ${generatedAt}`,
-      columns: [
-        { header: "#", key: "srNo", minWidth: 6 },
-        { header: "Player Name", key: "playerName", minWidth: 20 },
-        { header: "YSK No", key: "yskNo", minWidth: 14 },
-        { header: "Family ID", key: "familyId", minWidth: 14 },
-        { header: "Mobile", key: "mobile", minWidth: 14 },
-        { header: "Gender", key: "gender", minWidth: 10 },
-        { header: "Date of Birth", key: "dateOfBirth", minWidth: 14 },
-        { header: "T-Shirt Size", key: "tShirtSize", minWidth: 12 },
-        { header: "Team", key: "teamName", minWidth: 18 },
-        { header: "Sport", key: "sport", minWidth: 14 },
-        { header: "Region", key: "region", minWidth: 14 },
-        { header: "Council", key: "council", minWidth: 14 },
-        { header: "Status", key: "status", minWidth: 11 },
-      ],
-      rows: relations.playerRows,
-      centerCols: new Set([0, 5, 6, 7, 12]),
-      totalsRow: [
-        "",
-        `Total Players: ${relations.playerRows.length}`,
-        "",
-        "",
-        "",
-        "",
-        "",
-        "",
-        "",
-        "",
-        "",
-        "",
-        "",
-      ],
-    });
-    XLSX.utils.book_append_sheet(wb, playersWs, "Players");
-  }
-
-  // 4. Events & Fixtures sheet
-  if (module === "all" || module === "events") {
-    const eventsWs = buildDataSheet({
-      sheetTitle: "Events & Fixtures",
-      subtitle: `Events & Fixtures Report • ${filterLabel} • Generated ${generatedAt}`,
-      columns: [
-        { header: "#", key: "srNo", minWidth: 6 },
-        { header: "Event Name", key: "eventName", minWidth: 20 },
-        { header: "Sport", key: "sport", minWidth: 14 },
-        { header: "Category", key: "category", minWidth: 12 },
-        { header: "Team 1", key: "team1", minWidth: 18 },
-        { header: "Team 2", key: "team2", minWidth: 18 },
-        { header: "Schedule", key: "schedule", minWidth: 20 },
-        { header: "Ground / Venue", key: "ground", minWidth: 16 },
-        { header: "Check-In", key: "checkIn", minWidth: 15 },
-        { header: "Status", key: "status", minWidth: 12 },
-        { header: "Winning Team", key: "winner", minWidth: 18 },
-      ],
-      rows: relations.eventRows,
-      centerCols: new Set([0, 3, 6, 8, 9]),
-      totalsRow: [
-        "",
-        `Total Events: ${relations.eventRows.length}`,
-        "",
-        "",
-        "",
-        "",
-        "",
-        "",
-        "",
-        "",
-        "",
-      ],
-    });
-    XLSX.utils.book_append_sheet(wb, eventsWs, "Events");
-
-    // 5. Results & Winners sheet
-    const resultsWs = buildDataSheet({
-      sheetTitle: "Results & Winners",
-      subtitle: `Results & Winners • Generated ${generatedAt}`,
-      columns: [
-        { header: "#", key: "srNo", minWidth: 6 },
-        { header: "Event Name", key: "eventName", minWidth: 20 },
-        { header: "Sport", key: "sport", minWidth: 14 },
-        { header: "Category", key: "category", minWidth: 12 },
-        { header: "Matchup", key: "matchup", minWidth: 26 },
-        { header: "Schedule", key: "schedule", minWidth: 20 },
-        { header: "Ground", key: "ground", minWidth: 16 },
-        { header: "Winning Team", key: "winner", minWidth: 18 },
-        { header: "Status", key: "status", minWidth: 12 },
-      ],
-      rows: relations.resultRows,
-      centerCols: new Set([0, 3, 5, 8]),
-    });
-    XLSX.utils.book_append_sheet(wb, resultsWs, "Results & Winners");
-  }
-
-  // 6. Sports sheet (for all or events)
-  if (
-    (module === "all" || module === "events") &&
-    relations.sportRows.length > 0
-  ) {
-    const sportsWs = buildDataSheet({
-      sheetTitle: "Sports",
-      subtitle: `Sports & Grounds • Generated ${generatedAt}`,
-      columns: [
-        { header: "#", key: "srNo", minWidth: 6 },
-        { header: "Sport Name", key: "sportName", minWidth: 18 },
-        { header: "Grounds", key: "grounds", minWidth: 28 },
-        { header: "Grounds Count", key: "groundsCount", minWidth: 14 },
-        { header: "Teams", key: "teamsCount", minWidth: 10 },
-        { header: "Events", key: "eventsCount", minWidth: 10 },
-        { header: "Status", key: "status", minWidth: 11 },
-      ],
-      rows: relations.sportRows,
-      centerCols: new Set([0, 3, 4, 5, 6]),
-    });
-    XLSX.utils.book_append_sheet(wb, sportsWs, "Sports");
-  }
-
-  // 7. Users sheet (when authorized & included)
-  if (
-    module === "users" ||
-    (module === "all" && relations.userRows.length > 0)
-  ) {
-    const usersWs = buildDataSheet({
-      sheetTitle: "Portal Users",
-      subtitle: `Portal Users Report • ${filterLabel} • Generated ${generatedAt}`,
-      columns: [
-        { header: "#", key: "srNo", minWidth: 6 },
-        { header: "Full Name", key: "name", minWidth: 20 },
-        { header: "Username", key: "userName", minWidth: 16 },
-        { header: "Role", key: "role", minWidth: 12 },
-        { header: "Mobile", key: "mobile", minWidth: 14 },
-        { header: "Email", key: "email", minWidth: 22 },
-        { header: "City", key: "city", minWidth: 14 },
-        { header: "Status", key: "status", minWidth: 11 },
-        { header: "Created On", key: "createdAt", minWidth: 14 },
-      ],
-      rows: relations.userRows,
-      centerCols: new Set([0, 3, 7, 8]),
-    });
-    XLSX.utils.book_append_sheet(wb, usersWs, "Users");
-  }
-
-  const fileName = buildFileName(module, "xlsx", hasFilter);
-  XLSX.writeFile(wb, fileName);
-  return fileName;
-};
-
 /**
  * Generates and downloads a styled single-record Excel workbook from any DetailModal.
  */
@@ -600,5 +250,84 @@ export const exportRecordToExcel = ({
 
   const fileName = buildFileName(title || "Details", "xlsx", false);
   XLSX.writeFile(wb, fileName);
+  return fileName;
+};
+
+const uniqueSheetName = (name, used) => {
+  const base =
+    String(name || "Sheet")
+      .replace(/[\\/?*[\]:]/g, "")
+      .slice(0, 31) || "Sheet";
+  let candidate = base;
+  let counter = 2;
+  while (used.has(candidate.toLowerCase())) {
+    const suffix = ` ${counter}`;
+    candidate = `${base.slice(0, 31 - suffix.length)}${suffix}`;
+    counter += 1;
+  }
+  used.add(candidate.toLowerCase());
+  return candidate;
+};
+
+/**
+ * Bulk export: builds one styled workbook (same maroon/gold design as the single
+ * details-card Excel) from any number of record sheets.
+ *
+ * sheets: [{ name, title, columns: [{ header, key, minWidth }], rows: [{...}],
+ *            centerCols?: number[], totalLabel?: string }]
+ */
+export const exportSheetsToExcel = ({
+  sheets = [],
+  fileBase = "Records",
+  filtered = false,
+  generatedBy = "",
+  scopeLabel = "",
+  onProgress,
+  signal,
+}) => {
+  if (!sheets.length || !sheets.some((sheet) => sheet.rows?.length)) {
+    throw new Error("There are no records to export.");
+  }
+  throwIfAborted(signal);
+
+  const wb = XLSX.utils.book_new();
+  const generatedAt = formatDateTime(new Date());
+  const usedNames = new Set();
+
+  sheets.forEach((sheet) => {
+    const sheetName = uniqueSheetName(sheet.name || sheet.title, usedNames);
+    const columns = sheet.columns || [];
+    const rows = sheet.rows || [];
+    const totalsRow =
+      sheet.totalLabel && rows.length
+        ? columns.map((_, idx) =>
+            idx === 1 ? `${sheet.totalLabel}: ${rows.length}` : "",
+          )
+        : null;
+
+    const ws = buildDataSheet({
+      sheetTitle: sheetName,
+      subtitle: [
+        sheet.title || sheetName,
+        scopeLabel,
+        `Generated ${generatedAt}`,
+        generatedBy ? `By ${generatedBy}` : "",
+      ]
+        .filter(Boolean)
+        .join(" • "),
+      columns,
+      rows,
+      centerCols: new Set(sheet.centerCols || [0]),
+      totalsRow,
+    });
+    XLSX.utils.book_append_sheet(wb, ws, sheetName);
+  });
+
+  const fileName = buildFileName(fileBase, "xlsx", filtered);
+  XLSX.writeFile(wb, fileName);
+  if (typeof onProgress === "function") {
+    const total = sheets[0]?.rows?.length || 0;
+    onProgress(total, total);
+  }
   return fileName;
 };

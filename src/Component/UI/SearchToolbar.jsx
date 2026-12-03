@@ -1,6 +1,7 @@
 import { TextField } from "@mui/material";
 import Card from "./Card";
 import { FilterActions } from "./Button";
+import ExportButton from "./ExportButton";
 
 const SearchToolbar = ({
   value,
@@ -9,6 +10,8 @@ const SearchToolbar = ({
   onReset,
   placeholder = "Search",
   className = "",
+  // Shows the Export button at the end of the card (page must call useExportRegistration).
+  exportable = false,
   children,
 }) => (
   <Card padded className={`mb-4 ${className}`}>
@@ -26,6 +29,7 @@ const SearchToolbar = ({
           className="md:max-w-sm"
         />
         <FilterActions onSubmit={onApply} onReset={onReset} showReset />
+        {exportable ? <ExportButton className="max-md:w-full md:ml-auto" /> : null}
       </div>
     </div>
   </Card>
