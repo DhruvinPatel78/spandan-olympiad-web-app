@@ -316,6 +316,30 @@ const Teams = () => {
         },
         { label: "Sport", value: viewRow.sport?.sportName || "—" },
         { label: "Sponsor", value: viewRow.sponsor },
+        {
+          label: "Accommodation",
+          value: viewRow.hasAccommodation
+            ? viewRow.accommodation?.name || "Yes"
+            : "No",
+        },
+        ...(viewRow.hasAccommodation && viewRow.accommodation?.address
+          ? [
+              {
+                label: "Accommodation address",
+                value: viewRow.accommodation.address,
+                fullWidth: true,
+              },
+            ]
+          : []),
+        ...(viewRow.hasAccommodation && viewRow.accommodationNote
+          ? [
+              {
+                label: "Accommodation note",
+                value: viewRow.accommodationNote,
+                fullWidth: true,
+              },
+            ]
+          : []),
         { label: "Region", value: getRegionLabel(viewRow.region) },
         { label: "Council", value: getCouncilLabel(viewRow.council) },
         { label: "Captain", value: viewRow.captain },
