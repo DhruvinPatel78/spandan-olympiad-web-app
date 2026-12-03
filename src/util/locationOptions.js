@@ -104,6 +104,11 @@ export const REGION_DATA = {
     code: "DGR",
     council: "NARMADA",
   },
+  MGR: {
+    label: "MGR - MAHATMA GANDHI REGION",
+    code: "MGR",
+    council: "NARMADA",
+  },
   UKR: {
     label: "UKR - UTTAR KARNATAKA REGION",
     code: "UKR",
@@ -144,7 +149,7 @@ export const COUNCIL_DATA = {
   },
   NARMADA: {
     name: "NARMADA",
-    region: ["SBR", "SPR", "DGR"],
+    region: ["SBR", "SPR", "DGR", "MGR"],
   },
 };
 
