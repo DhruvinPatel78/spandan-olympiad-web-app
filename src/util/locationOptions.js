@@ -5,7 +5,7 @@ export const REGION_DATA = {
     council: "RAMSETU",
   },
   CGR: {
-    label: "CGR - CHHATTISHGRAH REGION",
+    label: "CGR - CHHATTISGRAH REGION",
     code: "CGR",
     council: "FOREST",
   },
