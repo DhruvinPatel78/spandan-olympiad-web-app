@@ -36,6 +36,7 @@ import {
     REGION_OPTIONS,
     councilsForRegions,
     getCouncilLabel,
+    getRegionCouncil,
     getRegionLabel,
     regionsForCouncils,
 } from "../../util/locationOptions";
@@ -43,7 +44,6 @@ import {
 const TODAY_ISO = new Date().toISOString().slice(0, 10);
 
 const T_SHIRT_OPTIONS = [
-    "XXS",
     "XS",
     "S",
     "M",
@@ -54,6 +54,13 @@ const T_SHIRT_OPTIONS = [
     "4XL",
     "5XL",
     "6XL",
+    "34",
+    "36",
+    "38",
+    "40",
+    "42",
+    "44",
+    "46",
 ].map((size) => ({ value: size, label: size }));
 
 const GENDER_OPTIONS = [
