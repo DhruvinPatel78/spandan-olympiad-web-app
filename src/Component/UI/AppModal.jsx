@@ -37,7 +37,9 @@ export default function AppModal({
         elevation={0}
         className={`app-modal-paper flex w-full flex-col overflow-hidden outline-none md:!rounded-xl ${
           fullScreenOnMobile
-            ? "!rounded-none !max-h-[100dvh] md:!rounded-xl md:!max-h-none"
+            ? `!rounded-none !max-h-[100dvh] md:!rounded-xl ${
+                height ? "md:!max-h-none" : "md:!max-h-[min(92dvh,92vh)]"
+              }`
             : `!rounded-t-2xl ${height ? "" : "!max-h-[min(92dvh,92vh)]"}`
         } ${paperClassName}`}
         sx={{
