@@ -30,14 +30,14 @@ export const REGION_DATA = {
     council: "FOREST",
   },
   MMR: {
-    label: "MMR - MADHYA MAHARASTRA REGION",
+    label: "MMR - MADHYA MAHARASHTRA REGION",
     code: "MMR",
     council: "OCEAN",
   },
   KVR: {
     label: "KVR - KARNAVATI REGION",
     code: "KVR",
-    council: "",
+    council: "NA",
   },
   MUR: {
     label: "MUR - MUMBAI REGION",
@@ -87,7 +87,7 @@ export const REGION_DATA = {
   FRR: {
     label: "FRR - FOREIGN REGION",
     code: "FRR",
-    council: "",
+    council: "NA",
   },
   CSR: {
     label: "CSR - SHREE CHHATRAPATI SHIVAJI MAHARAJ REGION",
@@ -102,6 +102,11 @@ export const REGION_DATA = {
   DGR: {
     label: "DGR - DAKSHIN GUJARAT REGION",
     code: "DGR",
+    council: "NARMADA",
+  },
+  MGR: {
+    label: "MGR - MAHATMA GANDHI REGION",
+    code: "MGR",
     council: "NARMADA",
   },
   UKR: {
@@ -144,7 +149,11 @@ export const COUNCIL_DATA = {
   },
   NARMADA: {
     name: "NARMADA",
-    region: ["SBR", "SPR", "DGR"],
+    region: ["SBR", "SPR", "DGR", "MGR"],
+  },
+  NA: {
+    name: "NA",
+    region: ["KVR", "FRR"],
   },
 };
 
