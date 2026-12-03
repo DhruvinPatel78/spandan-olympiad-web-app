@@ -1,0 +1,348 @@
+import { useCallback, useEffect, useState } from "react";
+import { useSelector } from "react-redux";
+import { useFormik } from "formik";
+import * as Yup from "yup";
+import AddIcon from "@mui/icons-material/Add";
+import { PageShell } from "../../Component/layout";
+import {
+  Button,
+  ConfirmModal,
+  CustomInput,
+  DataTable,
+  DetailModal,
+  FormModal,
+  getDeleteDescription,
+  PageHeader,
+  SearchToolbar,
+  TableActions,
+} from "../../Component/UI";
+import {
+  addAccommodation,
+  deleteAccommodations,
+  listAccommodations,
+  updateAccommodation,
+} from "../../util/accommodationApi";
+
+const emptyForm = {
+  name: "",
+  address: "",
+  contactPersonName: "",
+  contactPersonNumber: "",
+};
+
+const Accommodations = () => {
+  const { user: currentUser } = useSelector((state) => state.auth);
+  const isAdmin = String(currentUser?.role || "").toLowerCase() === "admin";
+
+  const [rows, setRows] = useState([]);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(false);
+  const [q, setQ] = useState("");
+  const [error, setError] = useState("");
+  const [formError, setFormError] = useState("");
+  const [viewRow, setViewRow] = useState(null);
+  const [editingRow, setEditingRow] = useState(null);
+  const [formOpen, setFormOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+
+  const loadAccommodations = useCallback(async (search = "") => {
+    setLoading(true);
+    setError("");
+    try {
+      const res = await listAccommodations({
+        q: search || undefined,
+        limit: 100,
+      });
+      setRows(res.data || []);
+      setTotal(res.total || 0);
+    } catch (err) {
+      setError(
+        err.response?.data?.message || "Could not load accommodations.",
+      );
+      setRows([]);
+      setTotal(0);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadAccommodations();
+  }, [loadAccommodations]);
+
+  const formik = useFormik({
+    initialValues: emptyForm,
+    enableReinitialize: true,
+    validationSchema: Yup.object({
+      name: Yup.string().trim().required("Required"),
+      address: Yup.string().trim().required("Required"),
+      contactPersonName: Yup.string(),
+      contactPersonNumber: Yup.string()
+        .trim()
+        .matches(/^(\+\d{1,3}[- ]?)?\d{10}$/, {
+          message: "Enter a valid mobile number",
+          excludeEmptyString: true,
+        }),
+    }),
+    onSubmit: async (values, { setSubmitting }) => {
+      setFormError("");
+      const payload = {
+        name: values.name.trim(),
+        address: values.address.trim(),
+        contactPersonName: values.contactPersonName.trim(),
+        contactPersonNumber: values.contactPersonNumber.trim(),
+      };
+      try {
+        if (editingRow?.id) {
+          await updateAccommodation(editingRow.id, payload);
+        } else {
+          await addAccommodation(payload);
+        }
+        closeForm();
+        await loadAccommodations(q);
+      } catch (err) {
+        setFormError(
+          err.response?.data?.message || "Could not save accommodation.",
+        );
+      } finally {
+        setSubmitting(false);
+      }
+    },
+  });
+
+  const closeForm = () => {
+    setFormOpen(false);
+    setEditingRow(null);
+    setFormError("");
+    formik.resetForm({ values: emptyForm });
+  };
+
+  const openCreate = () => {
+    setEditingRow(null);
+    setFormError("");
+    formik.resetForm({ values: emptyForm });
+    setFormOpen(true);
+  };
+
+  const openEdit = (row) => {
+    setEditingRow(row);
+    setFormError("");
+    formik.resetForm({
+      values: {
+        name: row.name || "",
+        address: row.address || "",
+        contactPersonName: row.contactPersonName || "",
+        contactPersonNumber: row.contactPersonNumber || "",
+      },
+    });
+    setFormOpen(true);
+  };
+
+  const handleDelete = async () => {
+    if (!isAdmin || !deleteTarget?.id) return;
+    setError("");
+    try {
+      await deleteAccommodations([deleteTarget.id]);
+      setDeleteTarget(null);
+      await loadAccommodations(q);
+    } catch (err) {
+      setError(
+        err.response?.data?.message || "Could not delete accommodation.",
+      );
+      setDeleteTarget(null);
+    }
+  };
+
+  const resetList = () => {
+    setQ("");
+    loadAccommodations("");
+  };
+
+  const columns = [
+    {
+      key: "name",
+      label: "Name",
+      cardTitle: true,
+      render: (row) => (
+        <button
+          type="button"
+          onClick={() => setViewRow(row)}
+          className="cursor-pointer text-left font-semibold text-primary hover:underline"
+        >
+          {row.name}
+        </button>
+      ),
+    },
+    {
+      key: "address",
+      label: "Address",
+      render: (row) => (
+        <span className="whitespace-pre-line break-words">{row.address}</span>
+      ),
+    },
+    {
+      key: "contact",
+      label: "Contact person",
+      render: (row) =>
+        row.contactPersonName || row.contactPersonNumber ? (
+          <div>
+            <div>{row.contactPersonName || "—"}</div>
+            <div className="text-xs text-ink-muted">
+              {row.contactPersonNumber || "—"}
+            </div>
+          </div>
+        ) : (
+          "—"
+        ),
+    },
+    {
+      key: "action",
+      label: "Action",
+      align: "right",
+      render: (row) => (
+        <TableActions
+          onView={() => setViewRow(row)}
+          onEdit={isAdmin ? () => openEdit(row) : undefined}
+          onDelete={isAdmin ? () => setDeleteTarget(row) : undefined}
+        />
+      ),
+    },
+  ];
+
+  const viewItems = viewRow
+    ? [
+        { label: "Address", value: viewRow.address, fullWidth: true },
+        { label: "Contact person", value: viewRow.contactPersonName },
+        { label: "Contact number", value: viewRow.contactPersonNumber },
+      ]
+    : [];
+
+  return (
+    <PageShell>
+      <PageHeader
+        title="Accommodations"
+        description={`${total} total accommodations`}
+        actions={
+          isAdmin ? (
+            <Button
+              icon={<AddIcon fontSize="small" />}
+              onClick={openCreate}
+            >
+              Add accommodation
+            </Button>
+          ) : null
+        }
+      />
+
+      <SearchToolbar
+        value={q}
+        onChange={(e) => {
+          const next = e.target.value;
+          setQ(next);
+          if (!next.trim()) loadAccommodations("");
+        }}
+        onApply={() => loadAccommodations(q)}
+        onReset={resetList}
+      />
+
+      {error ? <p className="mb-3 text-sm text-red-600">{error}</p> : null}
+
+      <DataTable
+        columns={columns}
+        rows={rows}
+        emptyText={
+          loading ? "Loading accommodations..." : "No accommodations found."
+        }
+      />
+
+      <DetailModal
+        open={Boolean(viewRow)}
+        onClose={() => setViewRow(null)}
+        title={viewRow?.name || "Accommodation details"}
+        items={viewItems}
+      />
+
+      <FormModal
+        open={formOpen}
+        onClose={closeForm}
+        title={editingRow ? "Edit accommodation" : "Add accommodation"}
+        maxWidth="520px"
+        fullScreenOnMobile
+      >
+        <form onSubmit={formik.handleSubmit} className="flex flex-col gap-3">
+          {formError ? <p className="text-sm text-error">{formError}</p> : null}
+          <CustomInput
+            label="Name"
+            name="name"
+            value={formik.values.name}
+            onChange={formik.handleChange}
+            onBlur={formik.handleBlur}
+            error={formik.touched.name && formik.errors.name}
+            helperText={formik.touched.name && formik.errors.name}
+            required
+          />
+          <CustomInput
+            label="Address"
+            name="address"
+            value={formik.values.address}
+            onChange={formik.handleChange}
+            onBlur={formik.handleBlur}
+            error={formik.touched.address && formik.errors.address}
+            helperText={formik.touched.address && formik.errors.address}
+            multiline
+            rows={3}
+            required
+          />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <CustomInput
+              label="Contact person name"
+              name="contactPersonName"
+              value={formik.values.contactPersonName}
+              onChange={formik.handleChange}
+              onBlur={formik.handleBlur}
+            />
+            <CustomInput
+              label="Contact person number"
+              name="contactPersonNumber"
+              value={formik.values.contactPersonNumber}
+              onChange={formik.handleChange}
+              onBlur={formik.handleBlur}
+              error={
+                formik.touched.contactPersonNumber &&
+                formik.errors.contactPersonNumber
+              }
+              helperText={
+                formik.touched.contactPersonNumber &&
+                formik.errors.contactPersonNumber
+              }
+            />
+          </div>
+
+          <div className="mt-1 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={closeForm}
+              disabled={formik.isSubmitting}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" loading={formik.isSubmitting}>
+              {editingRow ? "Update accommodation" : "Save accommodation"}
+            </Button>
+          </div>
+        </form>
+      </FormModal>
+
+      <ConfirmModal
+        open={Boolean(deleteTarget)}
+        title="Delete accommodation?"
+        description={getDeleteDescription(deleteTarget?.name)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={handleDelete}
+      />
+    </PageShell>
+  );
+};
+
+export default Accommodations;

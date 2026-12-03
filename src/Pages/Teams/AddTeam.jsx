@@ -3,6 +3,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { useFormik } from "formik";
 import * as Yup from "yup";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
+import Switch from "@mui/material/Switch";
 import CloudUploadOutlinedIcon from "@mui/icons-material/CloudUploadOutlined";
 import { PageShell } from "../../Component/layout";
 import {
@@ -18,6 +19,7 @@ import {
   TeamPlayerPickerModal,
 } from "../../Component/UI";
 import { deleteImage, uploadImage } from "../../util/imageApi";
+import { getAllAccommodations } from "../../util/accommodationApi";
 import { getAllSports } from "../../util/sportApi";
 import { addTeam, getTeam, updateTeam } from "../../util/teamApi";
 import {
@@ -37,6 +39,9 @@ const emptyForm = {
   teamType: "",
   sport: "",
   sponsor: "",
+  hasAccommodation: false,
+  accommodation: "",
+  accommodationNote: "",
   region: "",
   council: "",
   contactPersonName: "",
@@ -90,6 +95,7 @@ const AddTeam = () => {
 
   const [loadingTeam, setLoadingTeam] = useState(isEdit);
   const [sports, setSports] = useState([]);
+  const [accommodations, setAccommodations] = useState([]);
   const [error, setError] = useState("");
   const [photo, setPhoto] = useState(emptyFileRef);
   const [photoPreview, setPhotoPreview] = useState("");
@@ -158,6 +164,12 @@ const AddTeam = () => {
         .required("Required"),
       sport: Yup.string().required("Required"),
       sponsor: Yup.string(),
+      hasAccommodation: Yup.boolean(),
+      accommodation: Yup.string().when("hasAccommodation", {
+        is: true,
+        then: (schema) => schema.required("Required"),
+      }),
+      accommodationNote: Yup.string(),
       region: Yup.string().required("Required"),
       council: Yup.string().required("Required"),
       contactPersonName: Yup.string().required("Required"),
@@ -205,6 +217,11 @@ const AddTeam = () => {
         teamType: values.teamType,
         sport: values.sport,
         sponsor: values.sponsor.trim(),
+        hasAccommodation: values.hasAccommodation,
+        accommodation: values.hasAccommodation ? values.accommodation : null,
+        accommodationNote: values.hasAccommodation
+          ? values.accommodationNote.trim()
+          : "",
         region: values.region.trim(),
         council: values.council.trim(),
         captain: playerDisplayName(captainPlayer),
@@ -272,6 +289,12 @@ const AddTeam = () => {
                 ? String(row.sport.id || row.sport._id || "")
                 : String(row?.sport || ""),
             sponsor: row?.sponsor || "",
+            hasAccommodation: Boolean(row?.hasAccommodation),
+            accommodation:
+              row?.accommodation && typeof row.accommodation === "object"
+                ? String(row.accommodation.id || row.accommodation._id || "")
+                : String(row?.accommodation || ""),
+            accommodationNote: row?.accommodationNote || "",
             region: row?.region || "",
             council: row?.council || "",
             contactPersonName: row?.contactPersonName || "",
@@ -323,6 +346,36 @@ const AddTeam = () => {
       cancelled = true;
     };
   }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    const loadAccommodations = async () => {
+      try {
+        const res = await getAllAccommodations();
+        if (cancelled) return;
+        setAccommodations(Array.isArray(res) ? res : res?.data || []);
+      } catch (err) {
+        if (!cancelled) {
+          setError(
+            err.response?.data?.message || "Could not load accommodations.",
+          );
+        }
+      }
+    };
+    loadAccommodations();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const accommodationOptions = useMemo(
+    () =>
+      accommodations.map((item) => ({
+        value: String(item.id),
+        label: item.name,
+      })),
+    [accommodations],
+  );
 
   const sportOptions = useMemo(
     () =>
@@ -755,6 +808,62 @@ const AddTeam = () => {
               />
             </div>
 
+            <div className="flex flex-col gap-3 rounded-2xl border border-line bg-surface-muted/60 p-3">
+              <label className="inline-flex items-center gap-2 text-sm text-ink">
+                <Switch
+                  checked={formik.values.hasAccommodation}
+                  onChange={(event) => {
+                    const enabled = event.target.checked;
+                    formik.setValues((values) => ({
+                      ...values,
+                      hasAccommodation: enabled,
+                      accommodation: enabled ? values.accommodation : "",
+                      accommodationNote: enabled ? values.accommodationNote : "",
+                    }));
+                  }}
+                  disabled={formik.isSubmitting}
+                  size="small"
+                  color="primary"
+                />
+                Accommodation
+              </label>
+
+              {formik.values.hasAccommodation ? (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <CustomAutocomplete
+                    label="Select accommodation"
+                    name="accommodation"
+                    placeholder="Select accommodation"
+                    value={formik.values.accommodation}
+                    options={accommodationOptions}
+                    onChange={(next) => {
+                      formik.setFieldValue("accommodation", next);
+                      formik.setFieldTouched("accommodation", true, false);
+                    }}
+                    onBlur={formik.handleBlur}
+                    error={
+                      formik.touched.accommodation &&
+                      formik.errors.accommodation
+                    }
+                    helperText={
+                      formik.touched.accommodation &&
+                      formik.errors.accommodation
+                    }
+                    noOptionsText="No accommodations. Add one from Teams > Accommodations."
+                    required
+                  />
+                  <CustomInput
+                    label="Accommodation note"
+                    name="accommodationNote"
+                    value={formik.values.accommodationNote}
+                    onChange={formik.handleChange}
+                    onBlur={formik.handleBlur}
+                    multiline
+                    rows={3}
+                  />
+                </div>
+              ) : null}
+            </div>
             <div className="flex flex-col gap-3">
               <div className="flex items-center justify-between gap-2">
                 <p className="text-[13px] font-medium text-ink-muted">

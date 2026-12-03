@@ -24,15 +24,17 @@ const CustomSelect = ({
     helperText={helperText || " "}
     disabled={disabled}
     required={required}
-    InputLabelProps={{ shrink: true }}
-    SelectProps={{
-      displayEmpty: true,
-      renderValue: (selected) => {
-        if (!selected) {
-          return <span className="text-ink-muted">{placeholder}</span>;
-        }
-        const match = options.find((opt) => opt.value === selected);
-        return match?.label || selected;
+    slotProps={{
+      inputLabel: { shrink: true },
+      select: {
+        displayEmpty: true,
+        renderValue: (selected) => {
+          if (!selected) {
+            return <span className="text-ink-muted">{placeholder}</span>;
+          }
+          const match = options.find((opt) => opt.value === selected);
+          return match?.label || selected;
+        },
       },
     }}
   >
