@@ -25,6 +25,7 @@ import { addTeam, getTeam, updateTeam } from "../../util/teamApi";
 import {
   findPlayerIdByName,
   playerDisplayName,
+  sortTeamPlayersByRole,
   validateCaptainSelection,
 } from "../../util/teamCaptain";
 import { validateTeamPlayers } from "../../util/validateTeamPlayers";
@@ -530,6 +531,15 @@ const AddTeam = () => {
     return null;
   };
 
+  const orderedSelectedPlayers = useMemo(
+    () =>
+      sortTeamPlayersByRole(selectedPlayers, {
+        captainId,
+        viceCaptainId: viceCaptainEnabled ? viceCaptainId : "",
+      }),
+    [selectedPlayers, captainId, viceCaptainEnabled, viceCaptainId],
+  );
+
   const replaceAndUpload = async ({ file, previous }) => {
     setError("");
     setUploadingPhoto(true);
@@ -887,9 +897,9 @@ const AddTeam = () => {
                 }
               />
 
-              {selectedPlayers.length ? (
+              {orderedSelectedPlayers.length ? (
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                  {selectedPlayers.map((player) => (
+                  {orderedSelectedPlayers.map((player) => (
                     <PlayerSelectCard
                       key={player.id}
                       player={player}
