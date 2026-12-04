@@ -40,18 +40,18 @@ const Dashboard = () => {
     const loadCounts = async () => {
       setLoading(true);
       try {
-        const summary = await getDashboardSummary();
+        const res = await getDashboardSummary();
         if (cancelled) return;
-        const asCount = (value) => {
-          const count = Number(value);
-          return Number.isFinite(count) ? count : null;
-        };
+        const data = res?.data || {};
+        const toCount = (value) =>
+          value === null || value === undefined ? null : Number(value) || 0;
         setCounts({
-          players: asCount(summary?.players),
-          teams: asCount(summary?.teams),
-          events: canManageUsers ? asCount(summary?.events) : null,
-          accommodations: canManageUsers ? asCount(summary?.accommodations) : null,
-          users: canManageUsers ? asCount(summary?.users) : null,
+          players: toCount(data.players),
+          teams: toCount(data.teams),
+          events: canManageUsers ? toCount(data.events) : null,
+          accommodations: canManageUsers ? toCount(data.accommodations) : null,
+          users: canManageUsers ? toCount(data.users) : null,
+          logs: isAdmin ? toCount(data.logs) : null,
         });
       } catch {
         if (!cancelled) {
@@ -72,7 +72,7 @@ const Dashboard = () => {
     return () => {
       cancelled = true;
     };
-  }, [canManageUsers]);
+  }, [canManageUsers, isAdmin]);
 
   const summary = useMemo(() => {
     const cards = [
@@ -129,7 +129,7 @@ const Dashboard = () => {
   return (
     <PageShell>
       <PageHeader title="Dashboard" />
-      <div className="grid w-full gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="grid w-full grid-cols-2 gap-3 md:gap-4 xl:grid-cols-3">
         {summary.map((card) => (
           <StatCard
             key={card.title}

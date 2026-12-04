@@ -1,8 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import CloseIcon from "@mui/icons-material/Close";
 import DownloadOutlinedIcon from "@mui/icons-material/DownloadOutlined";
 import { CircularProgress } from "@mui/material";
-import { downloadImage } from "../../util/imageApi";
+import {
+  prepareImageDownload,
+  saveImageDownload,
+} from "../../util/imageApi";
 
 /**
  * Full-screen image lightbox modal with Download and Close controls.
@@ -10,6 +13,21 @@ import { downloadImage } from "../../util/imageApi";
  */
 export default function PhotoPreviewModal({ image, onClose, zIndexClass = "z-[1500]" }) {
   const [downloading, setDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState("");
+  const preparedRef = useRef(null);
+
+  // Fetch and convert the file while the user is looking at the photo, so the
+  // Download tap can save it straight away (iOS only allows sharing/saving
+  // right after a tap, not after a slow network request).
+  useEffect(() => {
+    setDownloadError("");
+    if (!image?.url) {
+      preparedRef.current = null;
+      return;
+    }
+    preparedRef.current = prepareImageDownload(image).catch(() => null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [image?.url, image?.awsId]);
 
   useEffect(() => {
     if (!image?.url) return undefined;
@@ -26,8 +44,17 @@ export default function PhotoPreviewModal({ image, onClose, zIndexClass = "z-[15
     event.stopPropagation();
     if (downloading) return;
     setDownloading(true);
+    setDownloadError("");
     try {
-      await downloadImage(image);
+      const prepared =
+        (await preparedRef.current) || (await prepareImageDownload(image));
+      await saveImageDownload(prepared);
+    } catch (error) {
+      // A failed prepare is cached as null; retry from scratch next time.
+      preparedRef.current = prepareImageDownload(image).catch(() => null);
+      setDownloadError(
+        error?.message || "Could not download the image. Please try again.",
+      );
     } finally {
       setDownloading(false);
     }
@@ -74,6 +101,11 @@ export default function PhotoPreviewModal({ image, onClose, zIndexClass = "z-[15
           )}
           <span>{downloading ? "Downloading..." : "Download"}</span>
         </button>
+        {downloadError ? (
+          <p role="alert" className="max-w-xs text-center text-xs text-white/90">
+            {downloadError}
+          </p>
+        ) : null}
       </div>
     </div>
   );

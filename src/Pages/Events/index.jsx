@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useSelector } from "react-redux";
 import AddIcon from "@mui/icons-material/Add";
 import SportsSoccerOutlinedIcon from "@mui/icons-material/SportsSoccerOutlined";
+import EmojiEventsIcon from "@mui/icons-material/EmojiEvents";
 import { PageShell } from "../../Component/layout";
 import {
   Button,
@@ -11,13 +12,16 @@ import {
   DataTable,
   DetailModal,
   EventCheckInModal,
+  EventDateWarningModal,
+  EventMobileCard,
+  EventWinnerModal,
   SportsModal,
   getDeleteDescription,
   PageHeader,
   SearchToolbar,
   TableActions,
 } from "../../Component/UI";
-import { deleteEvents, listEvents } from "../../util/eventApi";
+import { deleteEvents, listEvents, startEvent } from "../../util/eventApi";
 import { getTeam } from "../../util/teamApi";
 import { useExportRegistration } from "../../util/export/exportContext";
 import {
@@ -73,6 +77,47 @@ const groundsForSports = (sports, sportIds) => {
   ];
 };
 
+// Date uses the device locale (as before); time is always 12-hour with AM/PM.
+const formatDateTime = (value) => {
+  if (!value) return "—";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+  const time = date
+    .toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true })
+    .replace(/[\u00a0\u202f]/g, " ");
+  return `${date.toLocaleDateString()}, ${time}`;
+};
+
+const teamLabel = (team) => {
+  if (!team) return "—";
+  if (typeof team === "object") return team.teamName || "—";
+  return String(team);
+};
+
+const teamIdOf = (team) =>
+  team && typeof team === "object"
+    ? String(team.id || team._id || "")
+    : String(team || "");
+
+// Trophy after the name of the team that won an ended event.
+const WinnerMark = ({ row, team }) => {
+  const winnerId = row.eventEnd ? teamIdOf(row.winningTeam) : "";
+  if (!winnerId || teamIdOf(team) !== winnerId) return null;
+  return (
+    <EmojiEventsIcon
+      titleAccess="Winner"
+      sx={{ fontSize: 16, ml: 0.5, verticalAlign: "-3px" }}
+      className="text-amber-500"
+    />
+  );
+};
+
+const sportLabel = (sport) => {
+  if (!sport) return "—";
+  if (typeof sport === "object") return sport.sportName || "—";
+  return String(sport);
+};
+
 const Events = () => {
   const navigate = useNavigate();
   const { user: currentUser } = useSelector((state) => state.auth);
@@ -85,6 +130,10 @@ const Events = () => {
   const [viewRow, setViewRow] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [checkInEvent, setCheckInEvent] = useState(null);
+  const [dateWarningEvent, setDateWarningEvent] = useState(null);
+  const [startTarget, setStartTarget] = useState(null);
+  const [endTarget, setEndTarget] = useState(null);
+  const [winnerTarget, setWinnerTarget] = useState(null);
   const [sportsOpen, setSportsOpen] = useState(false);
   const [q, setQ] = useState("");
   const [filters, setFilters] = useState(emptyEventFilters);
@@ -211,6 +260,71 @@ const Events = () => {
     }
   };
 
+  const applyUpdatedEvent = (updated) => {
+    if (!updated?.id) {
+      loadEvents(q);
+      return;
+    }
+    setRows((prev) =>
+      prev.map((row) => (String(row.id) === String(updated.id) ? updated : row)),
+    );
+    setViewRow((prev) =>
+      prev && String(prev.id) === String(updated.id) ? updated : prev,
+    );
+  };
+
+  // Teams can only be checked in on the day of the event.
+  const handleCheckInClick = (row) => {
+    const eventDate = new Date(row.eventStartDateTime);
+    const sameDay =
+      !Number.isNaN(eventDate.getTime()) &&
+      eventDate.toDateString() === new Date().toDateString();
+    if (sameDay) {
+      setCheckInEvent(row);
+      return;
+    }
+    setDateWarningEvent(row);
+  };
+
+  // Start shows once both teams are checked in; End shows once started.
+  // Nothing shows before that, or after the event has ended.
+  // Check-in is open until the event starts; after that it is locked.
+  const canCheckInRow = (row) =>
+    Boolean(
+      canCheckIn &&
+        !row.eventStarted &&
+        !row.eventEnd &&
+        (isAdmin || !row.isTeam1CheckedIn || !row.isTeam2CheckedIn),
+    );
+
+  const canStartEvent = (row) =>
+    Boolean(
+      !row.eventEnd &&
+        !row.eventStarted &&
+        row.isTeam1CheckedIn &&
+        row.isTeam2CheckedIn,
+    );
+  const canEndEvent = (row) => Boolean(row.eventStarted && !row.eventEnd);
+
+  const handleStart = async () => {
+    if (!startTarget?.id) return;
+    setError("");
+    try {
+      const res = await startEvent(startTarget.id);
+      applyUpdatedEvent(res.data);
+    } catch (err) {
+      setError(err.response?.data?.message || "Could not start event.");
+    } finally {
+      setStartTarget(null);
+    }
+  };
+
+  // After confirming "End event", ask which team won.
+  const handleEndConfirmed = () => {
+    setWinnerTarget(endTarget);
+    setEndTarget(null);
+  };
+
   const columns = [
     {
       key: "eventName",
@@ -236,8 +350,14 @@ const Events = () => {
       label: "Teams",
       render: (row) => (
         <div className="text-sm">
-          <div>{teamLabel(row.team1)}</div>
-          <div className="text-ink-muted">vs {teamLabel(row.team2)}</div>
+          <div>
+            {teamLabel(row.team1)}
+            <WinnerMark row={row} team={row.team1} />
+          </div>
+          <div className="text-ink-muted">
+            vs {teamLabel(row.team2)}
+            <WinnerMark row={row} team={row.team2} />
+          </div>
         </div>
       ),
     },
@@ -265,13 +385,18 @@ const Events = () => {
         <TableActions
           onView={() => setViewRow(row)}
           onCheckIn={
-            canCheckIn &&
-            !row.eventEnd &&
-            (isAdmin ||
-              !row.isTeam1CheckedIn ||
-              !row.isTeam2CheckedIn)
-              ? () => setCheckInEvent(row)
+            canCheckInRow(row) ? () => handleCheckInClick(row) : undefined
+          }
+          checkInCount={
+            (row.isTeam1CheckedIn ? 1 : 0) + (row.isTeam2CheckedIn ? 1 : 0)
+          }
+          onStart={
+            canCheckIn && canStartEvent(row)
+              ? () => setStartTarget(row)
               : undefined
+          }
+          onEnd={
+            canCheckIn && canEndEvent(row) ? () => setEndTarget(row) : undefined
           }
           onEdit={
             isAdmin ? () => navigate(`/events/${row.id}/edit`) : undefined
@@ -311,6 +436,13 @@ const Events = () => {
       />
 
       <SearchToolbar
+        mobileFilterModal
+        activeFilterCount={
+          filters.eventTypes.length +
+          filters.sports.length +
+          filters.grounds.length +
+          filters.statuses.length
+        }
         exportable
         value={q}
         onChange={(e) => {
@@ -331,6 +463,7 @@ const Events = () => {
       >
         <CustomAutocomplete
           multiple
+          selectOnlyOnMobile
           size="small"
           label="Type"
           placeholder="All types"
@@ -340,6 +473,7 @@ const Events = () => {
         />
         <CustomAutocomplete
           multiple
+          selectOnlyOnMobile
           size="small"
           label="Sport"
           placeholder="All sports"
@@ -349,6 +483,7 @@ const Events = () => {
         />
         <CustomAutocomplete
           multiple
+          selectOnlyOnMobile
           size="small"
           label="Ground"
           placeholder="All grounds"
@@ -358,6 +493,7 @@ const Events = () => {
         />
         <CustomAutocomplete
           multiple
+          selectOnlyOnMobile
           size="small"
           label="Status"
           placeholder="All statuses"
@@ -376,6 +512,28 @@ const Events = () => {
         selectable
         selectedIds={selectedIds}
         onSelectionChange={setSelectedIds}
+        renderMobileCard={(row) => (
+          <EventMobileCard
+            event={row}
+            isAdmin={isAdmin}
+            onView={() => setViewRow(row)}
+            onCheckIn={
+              canCheckInRow(row) ? () => handleCheckInClick(row) : undefined
+            }
+            onStart={
+              canCheckIn && canStartEvent(row)
+                ? () => setStartTarget(row)
+                : undefined
+            }
+            onEnd={
+              canCheckIn && canEndEvent(row)
+                ? () => setEndTarget(row)
+                : undefined
+            }
+            onEdit={() => navigate(`/events/${row.id}/edit`)}
+            onDelete={() => setDeleteTarget(row)}
+          />
+        )}
       />
 
       <DetailModal
@@ -408,28 +566,50 @@ const Events = () => {
         isAdmin={isAdmin}
       />
 
+      <EventDateWarningModal
+        open={Boolean(dateWarningEvent)}
+        event={dateWarningEvent}
+        canEdit={isAdmin}
+        onClose={() => setDateWarningEvent(null)}
+        onEditDate={() => {
+          const id = dateWarningEvent?.id;
+          setDateWarningEvent(null);
+          if (id) navigate(`/events/${id}/edit`);
+        }}
+      />
+
       <EventCheckInModal
         open={Boolean(checkInEvent)}
         event={checkInEvent}
         isAdmin={isAdmin}
         onClose={() => setCheckInEvent(null)}
-        onSuccess={(updated) => {
-          if (!updated?.id) {
-            loadEvents(q);
-            return;
-          }
-          setRows((prev) =>
-            prev.map((row) =>
-              String(row.id) === String(updated.id) ? updated : row,
-            ),
-          );
-          if (
-            viewRow &&
-            String(viewRow.id) === String(updated.id)
-          ) {
-            setViewRow(updated);
-          }
-        }}
+        onSuccess={applyUpdatedEvent}
+      />
+
+      <ConfirmModal
+        open={Boolean(startTarget)}
+        title="Start event?"
+        description={`Start "${startTarget?.eventName || "this event"}" now? Both teams are checked in.`}
+        confirmText="Start event"
+        confirmVariant="primary"
+        onClose={() => setStartTarget(null)}
+        onConfirm={handleStart}
+      />
+
+      <ConfirmModal
+        open={Boolean(endTarget)}
+        title="End event?"
+        description={`End "${endTarget?.eventName || "this event"}"? Next you will choose the winning team.`}
+        confirmText="Yes, end event"
+        onClose={() => setEndTarget(null)}
+        onConfirm={handleEndConfirmed}
+      />
+
+      <EventWinnerModal
+        open={Boolean(winnerTarget)}
+        event={winnerTarget}
+        onClose={() => setWinnerTarget(null)}
+        onSuccess={applyUpdatedEvent}
       />
 
       <ConfirmModal

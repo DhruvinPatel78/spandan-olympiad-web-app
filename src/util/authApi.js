@@ -15,8 +15,8 @@ export const updateProfile = async (payload) => {
   return response.data;
 };
 
-export const sendPasswordOtp = async (payload) => {
-  const response = await axios.post("/user/me/password/send-otp", payload);
+export const sendPasswordOtp = async () => {
+  const response = await axios.post("/user/me/password/send-otp");
   return response.data;
 };
 

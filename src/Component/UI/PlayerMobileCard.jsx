@@ -90,7 +90,7 @@ export default function PlayerMobileCard({
                 title={getRegionLabel(player.region)}
                 className="max-w-[46%] shrink truncate rounded-full bg-primary-soft px-2.5 py-0.5 text-[11px] font-semibold text-primary"
               >
-                {getRegionLabel(player.region)}
+                {player.region}
               </span>
             ) : null}
           </div>

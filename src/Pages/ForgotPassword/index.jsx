@@ -3,7 +3,7 @@ import { useDispatch } from "react-redux";
 import { useFormik } from "formik";
 import * as Yup from "yup";
 import { Alert } from "@mui/material";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AuthShell, Button, CustomInput, OTPInput } from "../../Component/UI";
 import {
   resetForgotPassword,
@@ -17,6 +17,9 @@ const STEPS = {
   OTP: 1,
   PASSWORD: 2,
 };
+
+// Keep in sync with RESEND_COOLDOWN_MS on the backend.
+const RESEND_SECONDS = 30;
 
 const stepMeta = {
   [STEPS.IDENTIFIER]: {
@@ -43,6 +46,13 @@ const ForgotPassword = () => {
   const [resetToken, setResetToken] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [resendIn, setResendIn] = useState(0);
+
+  useEffect(() => {
+    if (resendIn <= 0) return undefined;
+    const timer = setTimeout(() => setResendIn((value) => value - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [resendIn]);
 
   const identifierForm = useFormik({
     initialValues: { identifier: "" },
@@ -71,6 +81,7 @@ const ForgotPassword = () => {
         await sendForgotPasswordOtp({ identifier: cleanIdentifier });
         setIdentifier(cleanIdentifier);
         setOtp("");
+        setResendIn(RESEND_SECONDS);
         setStep(STEPS.OTP);
       } catch (err) {
         setError(err?.response?.data?.message || "Could not send OTP.");
@@ -137,14 +148,16 @@ const ForgotPassword = () => {
   };
 
   const handleResendOtp = async () => {
-    if (!identifier || busy) return;
+    if (!identifier || busy || resendIn > 0) return;
     setError("");
     setBusy(true);
     try {
       await sendForgotPasswordOtp({ identifier });
       setOtp("");
       otpRef.current?.resetOtp();
+      setResendIn(RESEND_SECONDS);
     } catch (err) {
+      if (err?.response?.status === 429) setResendIn(RESEND_SECONDS);
       setError(err?.response?.data?.message || "Could not resend OTP.");
     } finally {
       setBusy(false);
@@ -218,11 +231,11 @@ const ForgotPassword = () => {
             Didn&apos;t get a code?
             <button
               type="button"
-              disabled={busy}
-              className="ml-1 font-semibold text-primary underline underline-offset-2 disabled:opacity-50"
+              disabled={busy || resendIn > 0}
+              className="ml-1 font-semibold text-primary underline underline-offset-2 disabled:no-underline disabled:opacity-50"
               onClick={handleResendOtp}
             >
-              Resend
+              {resendIn > 0 ? `Resend in ${resendIn}s` : "Resend"}
             </button>
           </p>
           <Button
@@ -240,6 +253,7 @@ const ForgotPassword = () => {
             onClick={() => {
               setError("");
               setOtp("");
+              setResendIn(0);
               setStep(STEPS.IDENTIFIER);
             }}
           >
