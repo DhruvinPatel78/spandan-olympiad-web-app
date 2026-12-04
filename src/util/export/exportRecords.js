@@ -475,6 +475,9 @@ const buildEventListRow = (event, index) => {
     team1: team1Name,
     team2: team2Name,
     winningTeam: teamLabel(event?.winningTeam),
+    // Only set for ended events that have a recorded winner (used by the PDF fixture cards).
+    winnerName:
+      event?.eventEnd && event?.winningTeam ? teamLabel(event.winningTeam) : "",
   };
 };
 
@@ -616,15 +619,104 @@ export const ACCOMMODATION_EXPORT_COLUMNS = [
   { header: "Address", key: "address", minWidth: 40 },
   { header: "Contact Person", key: "contactPersonName", minWidth: 20 },
   { header: "Contact Number", key: "contactPersonNumber", minWidth: 16 },
+  { header: "Teams", key: "teamCount", minWidth: 8, pdfWidth: 14 },
 ];
 
-export const buildAccommodationRow = (accommodation, index) => ({
+export const buildAccommodationRow = (accommodation, index, teamCount = 0) => ({
   srNo: index + 1,
   name: accommodation?.name || "—",
   address: accommodation?.address || "—",
   contactPersonName: accommodation?.contactPersonName || "—",
   contactPersonNumber: accommodation?.contactPersonNumber || "—",
+  teamCount: String(teamCount),
 });
+
+/** Columns of the "teams staying at this accommodation" tables. */
+export const ACCOMMODATION_TEAM_COLUMNS = [
+  { header: "#", key: "srNo", minWidth: 6, pdfWidth: 8 },
+  { header: "Team Name", key: "teamName", minWidth: 22 },
+  { header: "Sport", key: "sport", minWidth: 13 },
+  { header: "Region", key: "region", minWidth: 10, pdfWidth: 14 },
+  { header: "Contact person", key: "contactPersonName", minWidth: 18 },
+  { header: "Contact number", key: "contactPersonNumber", minWidth: 15 },
+  { header: "Players", key: "totalPlayers", minWidth: 9, pdfWidth: 14 },
+  { header: "Accommodation note", key: "accommodationNote", minWidth: 30 },
+];
+
+const buildAccommodationTeamRow = (team, index) => ({
+  srNo: index + 1,
+  teamName: cellText(team?.teamName),
+  sport: cellText(team?.sport?.sportName),
+  region: cellText(getRegionCode(team?.region)),
+  contactPersonName: cellText(team?.contactPersonName),
+  contactPersonNumber: cellText(team?.contactPersonNumber),
+  totalPlayers: String(Array.isArray(team?.players) ? team.players.length : 0),
+  accommodationNote: cellText(team?.accommodationNote),
+});
+
+/**
+ * Accommodations report data: the accommodations list (with a team count) plus,
+ * per accommodation that has teams, those teams with their accommodation note.
+ */
+export const buildAccommodationReport = (accommodations = [], teams = []) => {
+  const byAccommodation = new Map();
+  teams.forEach((team) => {
+    if (!team?.hasAccommodation) return;
+    const id = String(idOfRef(team.accommodation) || "");
+    if (!id) return;
+    if (!byAccommodation.has(id)) byAccommodation.set(id, []);
+    byAccommodation.get(id).push(team);
+  });
+
+  const sections = [];
+  const listRows = accommodations.map((accommodation, index) => {
+    const accommodationTeams = [
+      ...(byAccommodation.get(String(idOfRef(accommodation) || "")) || []),
+    ].sort((a, b) => String(a?.teamName || "").localeCompare(String(b?.teamName || "")));
+    if (accommodationTeams.length) {
+      sections.push({
+        name: accommodation?.name || "—",
+        address: accommodation?.address || "",
+        teams: accommodationTeams,
+        rows: accommodationTeams.map(buildAccommodationTeamRow),
+      });
+    }
+    return buildAccommodationRow(accommodation, index, accommodationTeams.length);
+  });
+
+  const totalTeams = sections.reduce((sum, section) => sum + section.rows.length, 0);
+  return { listRows, sections, totalTeams };
+};
+
+/** Excel: sheet 1 = accommodations list, then one sheet per accommodation with its teams. */
+export const buildAccommodationSheets = (report) => {
+  const sheets = [
+    {
+      name: "Accommodations",
+      title: "Accommodations Report",
+      subtitle: `Accommodations Records - [Total - ${report.listRows.length}]`,
+      columns: ACCOMMODATION_EXPORT_COLUMNS,
+      rows: report.listRows,
+      centerCols: [0, 5],
+    },
+  ];
+
+  report.sections.forEach((section) => {
+    const count = section.rows.length;
+    sheets.push({
+      name: section.name,
+      title: section.name,
+      subtitle: `${section.name}${section.address ? ` — ${section.address}` : ""} - [Total - ${count} ${
+        count === 1 ? "Team" : "Teams"
+      }]`,
+      columns: ACCOMMODATION_TEAM_COLUMNS,
+      rows: section.rows,
+      centerCols: [0, 6],
+    });
+  });
+
+  return sheets;
+};
 
 export const TEAM_EXPORT_COLUMNS = [
   { header: "#", key: "srNo", minWidth: 6, pdfWidth: 7 },

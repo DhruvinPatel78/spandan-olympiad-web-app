@@ -230,6 +230,16 @@ const drawStadiumCompactHeader = (doc, { title }) => {
 };
 
 /** Printable #F4ECF6 footer bar with #4E1159 text and #6B1A78 rule. */
+/** Shrinks the font (down to `minSize`) until `text` fits in `maxWidth` mm. */
+const fitTextWidth = (doc, text, maxWidth, startSize, minSize = 5) => {
+  let size = startSize;
+  doc.setFontSize(size);
+  while (size > minSize && doc.getTextWidth(text) > maxWidth) {
+    size -= 0.2;
+    doc.setFontSize(size);
+  }
+};
+
 const drawStadiumFooter = (doc, { pageNumber, totalPages } = {}) => {
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
@@ -245,10 +255,17 @@ const drawStadiumFooter = (doc, { pageNumber, totalPages } = {}) => {
   doc.text(EXPORT_BRAND.organizer.toUpperCase(), 8, pageHeight - 4.4);
   doc.text(EXPORT_BRAND.region.toUpperCase(), pageWidth - 8, pageHeight - 4.4, { align: "right" });
   doc.setTextColor(...PDF_COLORS.ink);
+  const eventName = EXPORT_BRAND.eventTitle.toUpperCase();
   const center =
     pageNumber && totalPages
-      ? `SPANDAN OLYMPIAD  •  PAGE ${pageNumber} OF ${totalPages}`
-      : "SPANDAN OLYMPIAD";
+      ? `${eventName}  •  PAGE ${pageNumber} OF ${totalPages}`
+      : eventName;
+  // Keep clear of the organizer (left) and region (right) texts.
+  const sideWidth = Math.max(
+    doc.getTextWidth(EXPORT_BRAND.organizer.toUpperCase()),
+    doc.getTextWidth(EXPORT_BRAND.region.toUpperCase()),
+  );
+  fitTextWidth(doc, center, pageWidth - 2 * (8 + sideWidth + 4), 7.6);
   doc.text(center, pageWidth / 2, pageHeight - 4.4, { align: "center" });
 };
 
@@ -393,9 +410,11 @@ const renderTeamPosterPDF = async (
     const rightFooter = doc.splitTextToSize(`REGION: ${String(region).toUpperCase()}`, 68)[0] || "";
     doc.text(rightFooter, pageWidth - 8, pageHeight - 4.4, { align: "right" });
 
-    doc.setFontSize(7.2);
+    const sideWidth = Math.max(doc.getTextWidth(leftFooter), doc.getTextWidth(rightFooter));
+    const eventName = EXPORT_BRAND.eventTitle.toUpperCase();
     doc.setTextColor(...PDF_COLORS.ink);
-    doc.text("SPANDAN OLYMPIAD", pageWidth / 2, pageHeight - 4.4, { align: "center" });
+    fitTextWidth(doc, eventName, pageWidth - 2 * (8 + sideWidth + 4), 7.2);
+    doc.text(eventName, pageWidth / 2, pageHeight - 4.4, { align: "center" });
   };
 
   drawTeamHeader(false);
@@ -1374,10 +1393,74 @@ export const exportTeamSectionsToPDF = async ({
 };
 
 /**
+ * Accommodations PDF: first the accommodations list, then one table per
+ * accommodation listing the teams staying there with their accommodation note.
+ */
+export const exportAccommodationReportToPDF = async ({
+  listColumns = [],
+  listRows = [],
+  teamColumns = [],
+  sections = [],
+  subtitle = "",
+  fileBase = "Accommodations",
+  filtered = false,
+  generatedBy = "",
+  onProgress,
+  signal,
+}) => {
+  if (!listRows.length) throw new Error("There are no accommodations to export.");
+  throwIfAborted(signal);
+
+  const logoDataUrl = await loadLogoDataUrl();
+  throwIfAborted(signal);
+
+  const doc = newPortraitDoc();
+  const emptyThumbs = new Map();
+  const prepared = generatedBy ? `Prepared by ${generatedBy}` : "";
+
+  renderRowsTable(doc, {
+    title: "Accommodations",
+    pillText: [subtitle, prepared].filter(Boolean).join(" • "),
+    columns: listColumns,
+    rows: listRows,
+    thumbMap: emptyThumbs,
+    logoDataUrl,
+  });
+
+  for (let i = 0; i < sections.length; i += 1) {
+    throwIfAborted(signal);
+    const section = sections[i];
+    const count = section.rows.length;
+    doc.addPage();
+    renderRowsTable(doc, {
+      title: "Accommodation Teams",
+      pillText: [
+        `${section.name} • ${count} ${count === 1 ? "Team" : "Teams"}`,
+        section.address,
+      ]
+        .filter(Boolean)
+        .join(" • "),
+      columns: teamColumns,
+      rows: section.rows,
+      thumbMap: emptyThumbs,
+      logoDataUrl,
+    });
+    if (typeof onProgress === "function") onProgress(i + 1, sections.length);
+  }
+
+  drawStadiumFooters(doc);
+
+  const fileName = buildFileName(fileBase, "pdf", filtered);
+  doc.save(fileName);
+  return fileName;
+};
+
+/**
  * Events Schedule PDF export divided Date-wise, and within each Date divided by Sport.
  * Preserves the Spandan Stadium visual theme while organizing fixtures in the
  * schedule format (Time, Event Type, Event Name, Team 1 vs Team 2, Ground),
- * excluding Status, Check-in, Started, Ended, and Winner columns.
+ * excluding Status, Check-in, Started and Ended columns. Ended events with a
+ * recorded winner also show the winning team on their card.
  */
 export const exportEventSectionsToPDF = async ({
   sections = [],
@@ -1573,6 +1656,10 @@ export const exportEventSectionsToPDF = async ({
     doc.setLineWidth(0.2);
     doc.line(x + 2, y + 13.7, x + w - 2, y + 13.7);
 
+    // Ended events with a recorded winner share this row: ground (left), winner (right).
+    const hasWinner = Boolean(row.winnerName && row.winnerName !== "—");
+    const groundMaxW = hasWinner ? w / 2 - 16.5 : w - 16.5;
+
     doc.setFont("helvetica", "bold");
     doc.setFontSize(6.1);
     doc.setTextColor(...PDF_COLORS.muted);
@@ -1580,10 +1667,24 @@ export const exportEventSectionsToPDF = async ({
     doc.setFont("helvetica", "bold");
     doc.setTextColor(...PDF_COLORS.ink);
     doc.text(
-      doc.splitTextToSize(String(row.ground || "—"), w - 16.5)[0] || "—",
+      doc.splitTextToSize(String(row.ground || "—"), groundMaxW)[0] || "—",
       x + 13.8,
       y + 17.3,
     );
+
+    if (hasWinner) {
+      const winnerX = x + w / 2 + 1;
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(6.1);
+      doc.setTextColor(...PDF_COLORS.muted);
+      doc.text("WINNER:", winnerX, y + 17.3);
+      doc.setTextColor(...PDF_COLORS.primaryDark);
+      doc.text(
+        doc.splitTextToSize(String(row.winnerName), w / 2 - 14.5)[0] || "—",
+        winnerX + 10.2,
+        y + 17.3,
+      );
+    }
   };
 
   for (let dIdx = 0; dIdx < sections.length; dIdx += 1) {

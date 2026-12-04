@@ -5,9 +5,11 @@ import { listTeams } from "../teamApi";
 import { listUsers } from "../userApi";
 import {
   ACCOMMODATION_EXPORT_COLUMNS,
+  ACCOMMODATION_TEAM_COLUMNS,
   TEAM_EXPORT_COLUMNS,
   USER_EXPORT_COLUMNS,
-  buildAccommodationRow,
+  buildAccommodationReport,
+  buildAccommodationSheets,
   buildEventScheduleSections,
   buildEventSheets,
   buildPlayerRecord,
@@ -76,15 +78,10 @@ const EXPORT_MODULES = {
   },
   accommodations: {
     label: "Accommodations",
-    kind: "table",
+    // Accommodations list first, then the teams of each accommodation.
+    kind: "accommodationSections",
     listFn: listAccommodations,
     maxRecords: 5000,
-    columns: ACCOMMODATION_EXPORT_COLUMNS,
-    buildRow: buildAccommodationRow,
-    excel: {
-      sheetName: "Accommodations",
-      title: "Accommodations Report",
-    },
   },
 };
 
@@ -186,6 +183,46 @@ export const runBulkExport = async ({
       : filtered
         ? "Filtered records"
         : "All records";
+
+  if (config.kind === "accommodationSections") {
+    report("Fetching teams");
+    const teams = await fetchAllPages(
+      listTeams,
+      {},
+      { signal, onProgress: (done, total) => report("Fetching teams", done, total) },
+    );
+    throwIfAborted(signal);
+    const accommodationReport = buildAccommodationReport(rows, teams);
+
+    if (isPdf) {
+      const { exportAccommodationReportToPDF } = await import("./exportPDF");
+      const fileName = await exportAccommodationReportToPDF({
+        listColumns: ACCOMMODATION_EXPORT_COLUMNS,
+        listRows: accommodationReport.listRows,
+        teamColumns: ACCOMMODATION_TEAM_COLUMNS,
+        sections: accommodationReport.sections,
+        subtitle: `${scopeLabel} • ${rows.length} ${config.label}`,
+        fileBase,
+        filtered,
+        generatedBy,
+        signal,
+        onProgress: (done, total) => report("Building PDF", done, total),
+      });
+      return { fileName, count: rows.length };
+    }
+
+    const { exportSheetsToExcel } = await import("./exportExcel");
+    const fileName = await exportSheetsToExcel({
+      sheets: buildAccommodationSheets(accommodationReport),
+      fileBase,
+      filtered,
+      generatedBy,
+      scopeLabel,
+      signal,
+      onProgress: (done, total) => report("Building Excel", done, total),
+    });
+    return { fileName, count: rows.length };
+  }
 
   // One sheet definition drives both formats: the PDF lists the main sheet's rows,
   // the Excel gets every sheet (e.g. the teams' "Players" child sheet as well).
