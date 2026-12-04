@@ -32,6 +32,10 @@ import {
     updatePlayer,
 } from "../../util/playerApi";
 import toPascalCase from "../../util/toPascalCase.js";
+import { useExportRegistration } from "../../util/export/exportContext";
+import { buildPlayerRecord } from "../../util/export/exportRecords";
+import usePagination from "../../util/usePagination";
+import useRowSelection from "../../util/useRowSelection";
 import {
     COUNCIL_OPTIONS,
     REGION_OPTIONS,
@@ -161,6 +165,7 @@ const Players = () => {
     const [deleteTarget, setDeleteTarget] = useState(null);
     const [q, setQ] = useState("");
     const [filters, setFilters] = useState(emptyPlayerFilters);
+    const [appliedParams, setAppliedParams] = useState({});
     const filtersRef = useRef(emptyPlayerFilters);
     const [error, setError] = useState("");
     const [photo, setPhoto] = useState(emptyFileRef);
@@ -173,6 +178,15 @@ const Players = () => {
     const [uploadingAadhar, setUploadingAadhar] = useState(false);
     const [cropState, setCropState] = useState(null);
     const [previewImage, setPreviewImage] = useState(null);
+    const { page, limit, pageRef, limitRef, loadPage } = usePagination();
+    const { selectedIds, setSelectedIds } = useRowSelection(rows);
+
+    useExportRegistration({
+        module: "players",
+        selectedIds,
+        params: appliedParams,
+        total,
+    });
 
     const savedRef = useRef(false);
     const photoRef = useRef(photo);
@@ -186,7 +200,7 @@ const Players = () => {
         setQ("");
         filtersRef.current = emptyPlayerFilters;
         setFilters(emptyPlayerFilters);
-        loadPlayers("", emptyPlayerFilters);
+        loadPlayers("", emptyPlayerFilters, 1);
     };
 
     const commitPlayerFilters = (previous, next) => {
@@ -229,30 +243,44 @@ const Players = () => {
         return REGION_OPTIONS.filter((option) => allowed.has(option.value));
     }, [filters.councils, filters.regions]);
 
-    const loadPlayers = useCallback(async (search = "", activeFilters = filtersRef.current) => {
-        const applied = activeFilters || emptyPlayerFilters;
-        const asList = (items) => (items?.length ? items.join(",") : undefined);
-        setLoading(true);
-        setError("");
-        try {
-            const res = await listPlayers({
-                q: search || undefined,
-                region: asList(applied.regions),
-                council: asList(applied.councils),
-                gender: asList(applied.genders),
-                tShirtSize: asList(applied.tShirtSizes),
-                limit: 100,
-            });
-            setRows(res.data || []);
-            setTotal(res.total || 0);
-        } catch (err) {
-            setError(err.response?.data?.message || "Could not load players.");
-            setRows([]);
-            setTotal(0);
-        } finally {
-            setLoading(false);
-        }
-    }, []);
+    const loadPlayers = useCallback(
+        async (
+            search = "",
+            activeFilters = filtersRef.current,
+            nextPage = pageRef.current,
+            nextLimit = limitRef.current,
+        ) => {
+            const applied = activeFilters || emptyPlayerFilters;
+            const asList = (items) => (items?.length ? items.join(",") : undefined);
+            setLoading(true);
+            setError("");
+            try {
+                const params = {
+                    q: search || undefined,
+                    region: asList(applied.regions),
+                    council: asList(applied.councils),
+                    gender: asList(applied.genders),
+                    tShirtSize: asList(applied.tShirtSizes),
+                };
+                const result = await loadPage(
+                    listPlayers,
+                    params,
+                    nextPage,
+                    nextLimit,
+                );
+                setAppliedParams(params);
+                setRows(result.rows);
+                setTotal(result.total);
+            } catch (err) {
+                setError(err.response?.data?.message || "Could not load players.");
+                setRows([]);
+                setTotal(0);
+            } finally {
+                setLoading(false);
+            }
+        },
+        [limitRef, loadPage, pageRef],
+    );
 
     useEffect(() => {
         loadPlayers();
@@ -707,17 +735,14 @@ const Players = () => {
         ? `${viewRow.firstName || ""} ${viewRow.lastName || ""}`.trim()
         : "";
 
-    const viewItems = viewRow
-        ? [
-            { label: "Mobile", value: viewRow.mobile },
-            { label: "Date of birth", value: viewRow.dateOfBirth },
-            { label: "Family ID", value: viewRow.familyId },
-            { label: "YSK No", value: viewRow.yskNo },
-            { label: "T-shirt size", value: viewRow.tShirtSize },
-            { label: "Gender", value: viewRow.gender },
-            { label: "Region", value: getRegionLabel(viewRow.region) },
-            { label: "Council", value: getCouncilLabel(viewRow.council) },
-        ]
+    // Same builder as the bulk Export, so the card and the exports never drift apart.
+    const viewRecord = viewRow ? buildPlayerRecord(viewRow) : null;
+    const viewItems = viewRecord
+        ? viewRecord.items.map((item) =>
+              item.label === "Region"
+                  ? { ...item, value: getRegionLabel(viewRow.region) }
+                  : item,
+          )
         : [];
 
     const viewPhotoContent = viewRow?.photo?.url ? (
@@ -781,13 +806,16 @@ const Players = () => {
                 title="Players"
                 description={`${total} total players`}
                 actions={
-                    <Button icon={<AddIcon fontSize="small" />} onClick={openCreate}>
-                        Add player
-                    </Button>
+                    <div className="flex flex-wrap gap-2">
+                        <Button icon={<AddIcon fontSize="small" />} onClick={openCreate}>
+                            Add player
+                        </Button>
+                    </div>
                 }
             />
 
             <SearchToolbar
+                exportable
                 mobileFilterModal
                 activeFilterCount={
                     filters.regions.length +
@@ -800,7 +828,7 @@ const Players = () => {
                     const next = e.target.value;
                     setQ(next);
                     if (!next.trim() && playerFiltersEmpty(filtersRef.current)) {
-                        loadPlayers("", emptyPlayerFilters);
+                        loadPlayers("", emptyPlayerFilters, 1);
                     }
                 }}
                 onApply={() => {
@@ -808,7 +836,7 @@ const Players = () => {
                         resetPlayerList();
                         return;
                     }
-                    loadPlayers(q);
+                    loadPlayers(q, filtersRef.current, 1);
                 }}
                 onReset={resetPlayerList}
             >
@@ -862,6 +890,16 @@ const Players = () => {
                 columns={columns}
                 rows={rows}
                 emptyText={loading ? "Loading players..." : "No players found."}
+                selectable
+                selectedIds={selectedIds}
+                onSelectionChange={setSelectedIds}
+                pagination={{
+                    page,
+                    limit,
+                    total,
+                    onPageChange: (nextPage) => loadPlayers(q, filtersRef.current, nextPage),
+                    onLimitChange: (nextLimit) => loadPlayers(q, filtersRef.current, 1, nextLimit),
+                }}
                 renderMobileCard={(row) => (
                     <PlayerMobileCard
                         player={row}
@@ -1139,6 +1177,9 @@ const Players = () => {
                 items={viewItems}
                 topContent={viewRow ? viewPhotoContent : null}
                 bottomContent={viewRow ? viewAadhaarContent : null}
+                exportRecordType="player"
+                exportItems={viewRecord?.items || []}
+                exportImages={viewRecord?.images || []}
                 maxWidth="640px"
                 fullScreenOnMobile
             />

@@ -31,7 +31,6 @@ const Dashboard = () => {
     events: null,
     accommodations: null,
     users: null,
-    logs: null,
   });
   const [loading, setLoading] = useState(true);
 
@@ -62,7 +61,6 @@ const Dashboard = () => {
             events: null,
             accommodations: null,
             users: null,
-            logs: null,
           });
         }
       } finally {
@@ -120,7 +118,6 @@ const Dashboard = () => {
     if (isAdmin) {
       cards.push({
         title: "Logs",
-        value: formatCount(counts.logs, loading),
         icon: HistoryOutlinedIcon,
         onClick: () => navigate("/logs"),
       });

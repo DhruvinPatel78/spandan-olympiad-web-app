@@ -25,6 +25,9 @@ import {
   listUsers,
   updateUser,
 } from "../../util/userApi";
+import { useExportRegistration } from "../../util/export/exportContext";
+import usePagination from "../../util/usePagination";
+import useRowSelection from "../../util/useRowSelection";
 
 const buildAutoUserName = (firstName = "", lastName = "") => {
   const first = String(firstName || "").trim();
@@ -60,26 +63,44 @@ const Users = () => {
   });
   const [q, setQ] = useState("");
   const [error, setError] = useState("");
+  const [appliedParams, setAppliedParams] = useState({});
+  const { page, limit, pageRef, limitRef, loadPage } = usePagination();
+  const { selectedIds, setSelectedIds } = useRowSelection(rows);
 
-  const loadUsers = useCallback(async (search = "") => {
-    setLoading(true);
-    setError("");
-    try {
-      const res = await listUsers({
-        staffOnly: true,
-        q: search || undefined,
-        limit: 100,
-      });
-      setRows(res.data || []);
-      setTotal(res.total || 0);
-    } catch (err) {
-      setError(err.response?.data?.message || "Could not load users.");
-      setRows([]);
-      setTotal(0);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  useExportRegistration({
+    module: "users",
+    selectedIds,
+    params: appliedParams,
+    total,
+  });
+
+  const loadUsers = useCallback(
+    async (
+      search = "",
+      nextPage = pageRef.current,
+      nextLimit = limitRef.current,
+    ) => {
+      setLoading(true);
+      setError("");
+      try {
+        const params = {
+          staffOnly: true,
+          q: search || undefined,
+        };
+        const result = await loadPage(listUsers, params, nextPage, nextLimit);
+        setAppliedParams(params);
+        setRows(result.rows);
+        setTotal(result.total);
+      } catch (err) {
+        setError(err.response?.data?.message || "Could not load users.");
+        setRows([]);
+        setTotal(0);
+      } finally {
+        setLoading(false);
+      }
+    },
+    [limitRef, loadPage, pageRef],
+  );
 
   useEffect(() => {
     loadUsers();
@@ -365,21 +386,24 @@ const Users = () => {
         title="Users"
         description={`${total} total users`}
         actions={
-          isAdmin ? (
-            <Button icon={<AddIcon fontSize="small" />} onClick={openCreate}>
-              Add user
-            </Button>
-          ) : null
+          <div className="flex flex-wrap gap-2">
+            {isAdmin ? (
+              <Button icon={<AddIcon fontSize="small" />} onClick={openCreate}>
+                Add user
+              </Button>
+            ) : null}
+          </div>
         }
       />
 
       <SearchToolbar
+        exportable
         value={q}
         onChange={(e) => setQ(e.target.value)}
-        onApply={() => loadUsers(q)}
+        onApply={() => loadUsers(q, 1)}
         onReset={() => {
           setQ("");
-          loadUsers("");
+          loadUsers("", 1);
         }}
       />
 
@@ -391,6 +415,16 @@ const Users = () => {
         columns={columns}
         rows={rows}
         emptyText={loading ? "Loading users..." : "No users found."}
+        selectable
+        selectedIds={selectedIds}
+        onSelectionChange={setSelectedIds}
+        pagination={{
+          page,
+          limit,
+          total,
+          onPageChange: (nextPage) => loadUsers(q, nextPage),
+          onLimitChange: (nextLimit) => loadUsers(q, 1, nextLimit),
+        }}
       />
 
       <FormModal

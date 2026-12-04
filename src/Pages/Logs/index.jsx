@@ -13,6 +13,7 @@ import {
   TableActions,
 } from "../../Component/UI";
 import { clearActivityLogs, getActivityLogs } from "../../util/logsApi";
+import usePagination from "../../util/usePagination";
 import { formatLogTime, LogSummary, recordName } from "./LogSummary";
 
 const ACTION_OPTIONS = [
@@ -42,33 +43,37 @@ const Logs = () => {
   const [action, setAction] = useState("");
   const [entityType, setEntityType] = useState("");
   const [clearOpen, setClearOpen] = useState(false);
+  const { page, limit, limitRef, loadPage } = usePagination();
 
   const loadLogs = useCallback(
-    async (search = q) => {
+    async (search = q, nextPage = 1, nextLimit = limitRef.current) => {
       setError("");
       try {
-        const res = await getActivityLogs({
-          page: 1,
-          limit: 100,
-          search: String(search || "").trim() || undefined,
-          action: action || undefined,
-          entityType: entityType || undefined,
-        });
-        setRows(res.data || []);
-        setTotal(res.total || 0);
+        const result = await loadPage(
+          getActivityLogs,
+          {
+            search: String(search || "").trim() || undefined,
+            action: action || undefined,
+            entityType: entityType || undefined,
+          },
+          nextPage,
+          nextLimit,
+        );
+        setRows(result.rows);
+        setTotal(result.total);
       } catch (err) {
         setError(err.response?.data?.message || "Could not load logs.");
         setRows([]);
         setTotal(0);
       }
     },
-    [action, entityType, q],
+    [action, entityType, limitRef, loadPage, q],
   );
 
   useEffect(() => {
     if (!isAdmin) return undefined;
     const timer = setTimeout(() => {
-      loadLogs(q);
+      loadLogs(q, 1);
     }, 300);
     return () => clearTimeout(timer);
   }, [isAdmin, action, entityType, loadLogs, q]);
@@ -78,7 +83,7 @@ const Logs = () => {
     try {
       await clearActivityLogs();
       setClearOpen(false);
-      await loadLogs("");
+      await loadLogs("", 1);
     } catch (err) {
       setError(err.response?.data?.message || "Could not clear logs.");
       setClearOpen(false);
@@ -154,11 +159,12 @@ const Logs = () => {
       <SearchToolbar
         value={q}
         onChange={(e) => setQ(e.target.value)}
-        onApply={() => loadLogs(q)}
+        onApply={() => loadLogs(q, 1)}
         onReset={() => {
           setQ("");
           setAction("");
           setEntityType("");
+          loadLogs("", 1);
         }}
         placeholder="Search actor, record, or summary"
       />
@@ -191,6 +197,13 @@ const Logs = () => {
         rows={rows}
         emptyText="No logs yet."
         getRowId={(row) => row.id}
+        pagination={{
+          page,
+          limit,
+          total,
+          onPageChange: (nextPage) => loadLogs(q, nextPage),
+          onLimitChange: (nextLimit) => loadLogs(q, 1, nextLimit),
+        }}
       />
 
       <ConfirmModal
