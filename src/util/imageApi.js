@@ -30,11 +30,54 @@ const extractAwsIdFromUrl = (url = "") => {
   return "";
 };
 
-const buildDownloadFileName = ({ fileName, alt, awsId, url, contentType }) => {
+const JPEG_QUALITY = 0.92;
+
+const isJpegBlob = (blob) => /^image\/jpe?g$/i.test(blob?.type || "");
+
+// Redraws any browser-readable image onto a white canvas and encodes it as
+// JPEG. The white fill matters: JPEG has no transparency, so transparent PNG
+// or WebP areas would otherwise turn black.
+const convertBlobToJpeg = (blob) =>
+  new Promise((resolve, reject) => {
+    const objectUrl = URL.createObjectURL(blob);
+    const image = new Image();
+    image.onload = () => {
+      try {
+        const width = image.naturalWidth;
+        const height = image.naturalHeight;
+        if (!width || !height) throw new Error("Image has no size.");
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const context = canvas.getContext("2d");
+        context.fillStyle = "#ffffff";
+        context.fillRect(0, 0, width, height);
+        context.drawImage(image, 0, 0, width, height);
+        canvas.toBlob(
+          (jpeg) =>
+            jpeg ? resolve(jpeg) : reject(new Error("Could not encode JPEG.")),
+          "image/jpeg",
+          JPEG_QUALITY,
+        );
+      } catch (error) {
+        reject(error);
+      } finally {
+        URL.revokeObjectURL(objectUrl);
+      }
+    };
+    image.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error("Could not read image."));
+    };
+    image.src = objectUrl;
+  });
+
+const buildDownloadFileName = ({ fileName, alt, awsId, url, contentType, forceExt }) => {
   const pathPart = String(awsId || url || "").split("?")[0].split("#")[0];
   const extMatch = pathPart.match(/\.[a-zA-Z0-9]{2,5}$/);
   const extFromMime = MIME_EXT_MAP[String(contentType || "").toLowerCase()] || "";
-  const ext = extMatch ? extMatch[0].toLowerCase() : extFromMime || ".jpg";
+  const ext =
+    forceExt || (extMatch ? extMatch[0].toLowerCase() : extFromMime || ".jpg");
 
   const rawBase = String(fileName || alt || "photo")
     .replace(/\.[a-zA-Z0-9]{2,5}$/, "")
@@ -99,12 +142,29 @@ export const downloadImage = async ({ url = "", awsId = "", alt = "", fileName =
     }
   }
 
+  // Always hand the user a .jpg. Stored photos are WebP/PNG, so convert them;
+  // if conversion fails, fall back to the original file rather than nothing.
+  let forceExt = "";
+  if (blob && String(blob.type).startsWith("image/")) {
+    if (isJpegBlob(blob)) {
+      forceExt = ".jpg";
+    } else {
+      try {
+        blob = await convertBlobToJpeg(blob);
+        forceExt = ".jpg";
+      } catch {
+        forceExt = "";
+      }
+    }
+  }
+
   const downloadName = buildDownloadFileName({
     fileName,
     alt,
     awsId: resolvedAwsId,
     url,
     contentType: blob?.type,
+    forceExt,
   });
 
   if (blob) {
