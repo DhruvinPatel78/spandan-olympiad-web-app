@@ -1,4 +1,5 @@
 import axios from "./useAxios";
+import { isIosDevice, isStandalonePwa } from "./pwaInstall";
 
 const KNOWN_IMAGE_FOLDERS = [
   "player_images",
@@ -120,7 +121,14 @@ export const fetchImageBlob = async (awsId) => {
   return response.data;
 };
 
-export const downloadImage = async ({ url = "", awsId = "", alt = "", fileName = "" } = {}) => {
+// Step 1: fetch the file and convert it to JPG. Slow (network), so the preview
+// modal runs it as soon as it opens, before the user taps Download.
+export const prepareImageDownload = async ({
+  url = "",
+  awsId = "",
+  alt = "",
+  fileName = "",
+} = {}) => {
   const resolvedAwsId =
     String(awsId || "").trim().replace(/^\//, "") || extractAwsIdFromUrl(url);
 
@@ -158,7 +166,7 @@ export const downloadImage = async ({ url = "", awsId = "", alt = "", fileName =
     }
   }
 
-  const downloadName = buildDownloadFileName({
+  const name = buildDownloadFileName({
     fileName,
     alt,
     awsId: resolvedAwsId,
@@ -167,23 +175,55 @@ export const downloadImage = async ({ url = "", awsId = "", alt = "", fileName =
     forceExt,
   });
 
+  return { blob, name, url };
+};
+
+// iOS does not save blob downloads from an installed app (it opens a viewer
+// with no way back), so use the share sheet there: "Save Image" / "Save to
+// Files". Share must run right after the tap, hence the prepare step above.
+const shareFile = async (blob, name) => {
+  try {
+    const file = new File([blob], name, { type: blob.type });
+    if (!navigator.canShare?.({ files: [file] })) return false;
+    await navigator.share({ files: [file] });
+    return true;
+  } catch (error) {
+    // Closing the share sheet is not a failure.
+    return error?.name === "AbortError";
+  }
+};
+
+// Step 2: hand the prepared file to the user.
+export const saveImageDownload = async ({ blob, name, url }) => {
+  const standalone = isStandalonePwa();
+
   if (blob) {
-    triggerBlobDownload(blob, downloadName);
-    return downloadName;
+    if (standalone && isIosDevice() && (await shareFile(blob, name))) {
+      return name;
+    }
+    triggerBlobDownload(blob, name);
+    return name;
   }
 
-  if (url) {
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = downloadName;
-    link.target = "_blank";
-    link.rel = "noopener noreferrer";
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
+  // Could not get the file ourselves. Opening the link in a new tab would
+  // take the user out of an installed app, so report the failure instead.
+  if (standalone || !url) {
+    throw new Error("Could not download the image. Please try again.");
   }
-  return downloadName;
+
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  return name;
 };
+
+export const downloadImage = async (image = {}) =>
+  saveImageDownload(await prepareImageDownload(image));
 
 export const deleteImage = async (awsId) => {
   const response = await axios.delete("/image/delete", { data: { awsId } });

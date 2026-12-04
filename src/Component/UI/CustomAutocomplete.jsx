@@ -1,4 +1,4 @@
-import { Autocomplete, TextField } from "@mui/material";
+import { Autocomplete, TextField, useMediaQuery } from "@mui/material";
 
 const CustomAutocomplete = ({
   label,
@@ -18,7 +18,18 @@ const CustomAutocomplete = ({
   multiple = false,
   size = "medium",
   limitTags = 2,
+  selectOnlyOnMobile = false,
 }) => {
+  // On phones, keep the keyboard closed: the input becomes read-only so the
+  // user can only pick from the list.
+  const isMobile = useMediaQuery("(max-width:767.95px)");
+  const selectOnly = selectOnlyOnMobile && isMobile && !freeSolo;
+  const withSelectOnly = (params) => ({
+    ...params.slotProps?.htmlInput,
+    autoComplete: "off",
+    ...(selectOnly ? { readOnly: true, inputMode: "none" } : {}),
+  });
+
   if (multiple) {
     const selectedValues = Array.isArray(value) ? value.map(String) : [];
     const selectedOptions = selectedValues
@@ -67,6 +78,7 @@ const CustomAutocomplete = ({
             slotProps={{
               ...params.slotProps,
               inputLabel: { shrink: true },
+              htmlInput: withSelectOnly(params),
             }}
           />
         )}
@@ -135,6 +147,7 @@ const CustomAutocomplete = ({
           slotProps={{
             ...params.slotProps,
             inputLabel: { shrink: true },
+            htmlInput: withSelectOnly(params),
           }}
         />
       )}

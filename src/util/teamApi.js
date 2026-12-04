@@ -25,6 +25,11 @@ export const updateTeam = async (id, payload) => {
   return response.data;
 };
 
+export const setTeamAccommodation = async (id, payload) => {
+  const response = await axios.patch(`/team/accommodation/${id}`, payload);
+  return response.data;
+};
+
 export const deleteTeams = async (ids) => {
   const response = await axios.delete("/team/delete", { data: { ids } });
   return response.data;
