@@ -3,7 +3,6 @@ import { useSelector } from "react-redux";
 import { useFormik } from "formik";
 import * as Yup from "yup";
 import AddIcon from "@mui/icons-material/Add";
-import CloseIcon from "@mui/icons-material/Close";
 import { PageShell } from "../../Component/layout";
 import {
     Button,
@@ -18,6 +17,7 @@ import {
     getDeleteDescription,
     ImageCropModal,
     PageHeader,
+    PhotoPreviewModal,
     PlayerMobileCard,
     SearchToolbar,
     TableActions,
@@ -39,14 +39,17 @@ import {
     REGION_OPTIONS,
     councilsForRegions,
     getCouncilLabel,
+    getRegionCouncil,
     getRegionLabel,
     regionsForCouncils,
 } from "../../util/locationOptions";
 
 const TODAY_ISO = new Date().toISOString().slice(0, 10);
 
+// Standard passport photo, 35mm wide by 45mm tall.
+const PASSPORT_PHOTO_ASPECT = 35 / 45;
+
 const T_SHIRT_OPTIONS = [
-    "XXS",
     "XS",
     "S",
     "M",
@@ -57,6 +60,13 @@ const T_SHIRT_OPTIONS = [
     "4XL",
     "5XL",
     "6XL",
+    "34",
+    "36",
+    "38",
+    "40",
+    "42",
+    "44",
+    "46",
 ].map((size) => ({ value: size, label: size }));
 
 const GENDER_OPTIONS = [
@@ -259,15 +269,6 @@ const Players = () => {
     useEffect(() => {
         loadPlayers();
     }, [loadPlayers]);
-
-    useEffect(() => {
-        if (!previewImage) return undefined;
-        const onKeyDown = (event) => {
-            if (event.key === "Escape") setPreviewImage(null);
-        };
-        window.addEventListener("keydown", onKeyDown);
-        return () => window.removeEventListener("keydown", onKeyDown);
-    }, [previewImage]);
 
     const closeCropModal = useCallback(() => {
         setCropState((prev) => {
@@ -643,6 +644,7 @@ const Players = () => {
                         onClick={() =>
                             setPreviewImage({
                                 url: row.photo.url,
+                                awsId: row.photo.awsId || "",
                                 alt:
                                     `${row.firstName || ""} ${row.lastName || ""}`.trim() ||
                                     "Player photo",
@@ -732,6 +734,7 @@ const Players = () => {
             onClick={() =>
                 setPreviewImage({
                     url: viewRow.photo.url,
+                    awsId: viewRow.photo.awsId || "",
                     alt: viewName || "Player photo",
                 })
             }
@@ -761,7 +764,8 @@ const Players = () => {
                     onClick={() =>
                         setPreviewImage({
                             url: viewRow.aadharCard.url,
-                            alt: "Aadhaar card",
+                            awsId: viewRow.aadharCard.awsId || "",
+                            alt: viewName ? `${viewName} Aadhaar` : "Aadhaar card",
                         })
                     }
                     className="mt-2 block w-full cursor-zoom-in rounded-xl border border-line p-0"
@@ -1069,7 +1073,7 @@ const Players = () => {
                                 <img
                                     src={photoPreview}
                                     alt="Player photo preview"
-                                    className="mt-2 h-28 w-28 rounded-lg border border-line object-cover"
+                                    className="mt-2 aspect-[35/45] w-28 rounded-lg border border-line object-cover"
                                 />
                             ) : null}
                         </div>
@@ -1146,7 +1150,9 @@ const Players = () => {
                 title={
                     cropState?.kind === "aadhaar" ? "Crop Aadhaar card" : "Crop photo"
                 }
-                aspect={cropState?.kind === "aadhaar" ? 1.586 : 1}
+                aspect={
+                    cropState?.kind === "aadhaar" ? 1.586 : PASSPORT_PHOTO_ASPECT
+                }
                 cropShape="rect"
                 confirmLabel="Upload"
                 onCancel={closeCropModal}
@@ -1175,30 +1181,11 @@ const Players = () => {
                 onConfirm={handleDelete}
             />
 
-            {previewImage ? (
-                <div
-                    className="fixed inset-0 z-[1400] flex items-center justify-center bg-black/80 p-4"
-                    role="dialog"
-                    aria-modal="true"
-                    aria-label="Photo preview"
-                    onClick={() => setPreviewImage(null)}
-                >
-                    <button
-                        type="button"
-                        aria-label="Close photo preview"
-                        className="absolute right-4 top-4 flex h-11 w-11 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25"
-                        onClick={() => setPreviewImage(null)}
-                    >
-                        <CloseIcon />
-                    </button>
-                    <img
-                        src={previewImage.url}
-                        alt={previewImage.alt}
-                        className="max-h-[90vh] max-w-[92vw] rounded-lg object-contain shadow-2xl"
-                        onClick={(e) => e.stopPropagation()}
-                    />
-                </div>
-            ) : null}
+            <PhotoPreviewModal
+                image={previewImage}
+                onClose={() => setPreviewImage(null)}
+                zIndexClass="z-[1400]"
+            />
         </PageShell>
     );
 };

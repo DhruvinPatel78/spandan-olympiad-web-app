@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import PhoneOutlinedIcon from "@mui/icons-material/PhoneOutlined";
 import GroupsOutlinedIcon from "@mui/icons-material/GroupsOutlined";
@@ -8,6 +8,7 @@ import CheckroomOutlinedIcon from "@mui/icons-material/CheckroomOutlined";
 import PersonOutlineOutlinedIcon from "@mui/icons-material/PersonOutlineOutlined";
 import PlaceOutlinedIcon from "@mui/icons-material/PlaceOutlined";
 import CloseIcon from "@mui/icons-material/Close";
+import PhotoPreviewModal from "./PhotoPreviewModal";
 import { getCouncilLabel, getRegionLabel } from "../../util/locationOptions";
 import toPascalCase from "../../util/toPascalCase";
 
@@ -52,15 +53,6 @@ export default function PlayerSelectCard({
     }
     onToggle?.();
   };
-
-  useEffect(() => {
-    if (!previewOpen) return undefined;
-    const onKeyDown = (event) => {
-      if (event.key === "Escape") setPreviewOpen(false);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [previewOpen]);
 
   return (
     <>
@@ -215,30 +207,18 @@ export default function PlayerSelectCard({
         </div>
       </div>
 
-      {previewOpen && photoUrl ? (
-        <div
-          className="fixed inset-0 z-[1500] flex items-center justify-center bg-black/80 p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Photo preview"
-          onClick={() => setPreviewOpen(false)}
-        >
-          <button
-            type="button"
-            aria-label="Close photo preview"
-            className="absolute right-4 top-4 flex h-11 w-11 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25"
-            onClick={() => setPreviewOpen(false)}
-          >
-            <CloseIcon />
-          </button>
-          <img
-            src={photoUrl}
-            alt={fullName}
-            className="max-h-[90vh] max-w-[92vw] rounded-lg object-contain shadow-2xl"
-            onClick={(event) => event.stopPropagation()}
-          />
-        </div>
-      ) : null}
+      <PhotoPreviewModal
+        image={
+          previewOpen && photoUrl
+            ? {
+                url: photoUrl,
+                awsId: player?.photo?.awsId || "",
+                alt: fullName,
+              }
+            : null
+        }
+        onClose={() => setPreviewOpen(false)}
+      />
     </>
   );
 }

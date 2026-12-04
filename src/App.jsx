@@ -20,6 +20,7 @@ import Events from "./Pages/Events";
 import EventForm from "./Pages/Events/EventForm";
 import Logs from "./Pages/Logs";
 import LogDetails from "./Pages/Logs/Details";
+import InstallPrompt from "./Component/UI/InstallPrompt";
 
 const RootRedirect = () => {
   const { loggedIn } = useSelector((state) => state.auth);
@@ -41,6 +42,7 @@ function App() {
     <ThemeProvider theme={theme}>
       <CssBaseline />
       <ExportProvider>
+      <InstallPrompt />
       <Routes>
         <Route path="/" element={<RootRedirect />} />
         <Route path="/login" element={<Login />} />
