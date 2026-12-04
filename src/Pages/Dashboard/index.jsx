@@ -10,12 +10,7 @@ import HistoryOutlinedIcon from "@mui/icons-material/HistoryOutlined";
 import HotelOutlinedIcon from "@mui/icons-material/HotelOutlined";
 import { PageShell } from "../../Component/layout";
 import { PageHeader, StatCard } from "../../Component/UI";
-import { listAccommodations } from "../../util/accommodationApi";
-import { listEvents } from "../../util/eventApi";
-import { getActivityLogs } from "../../util/logsApi";
-import { listPlayers } from "../../util/playerApi";
-import { listTeams } from "../../util/teamApi";
-import { listUsers } from "../../util/userApi";
+import { getDashboardSummary } from "../../util/dashboardApi";
 
 const formatCount = (value, loading) => {
   if (loading) return "…";
@@ -46,28 +41,18 @@ const Dashboard = () => {
     const loadCounts = async () => {
       setLoading(true);
       try {
-        const requests = [
-          listPlayers({ limit: 1 }),
-          listTeams({ limit: 1 }),
-          canManageUsers ? listEvents({ limit: 1 }) : Promise.resolve(null),
-          canManageUsers
-            ? listAccommodations({ limit: 1 })
-            : Promise.resolve(null),
-          canManageUsers ? listUsers({ limit: 1 }) : Promise.resolve(null),
-          isAdmin ? getActivityLogs({ limit: 1 }) : Promise.resolve(null),
-        ];
-        const [playersRes, teamsRes, eventsRes, accommodationsRes, usersRes, logsRes] =
-          await Promise.all(requests);
+        const res = await getDashboardSummary();
         if (cancelled) return;
+        const data = res?.data || {};
+        const toCount = (value) =>
+          value === null || value === undefined ? null : Number(value) || 0;
         setCounts({
-          players: Number(playersRes?.total) || 0,
-          teams: Number(teamsRes?.total) || 0,
-          events: canManageUsers ? Number(eventsRes?.total) || 0 : null,
-          accommodations: canManageUsers
-            ? Number(accommodationsRes?.total) || 0
-            : null,
-          users: canManageUsers ? Number(usersRes?.total) || 0 : null,
-          logs: isAdmin ? Number(logsRes?.total) || 0 : null,
+          players: toCount(data.players),
+          teams: toCount(data.teams),
+          events: canManageUsers ? toCount(data.events) : null,
+          accommodations: canManageUsers ? toCount(data.accommodations) : null,
+          users: canManageUsers ? toCount(data.users) : null,
+          logs: isAdmin ? toCount(data.logs) : null,
         });
       } catch {
         if (!cancelled) {
@@ -147,7 +132,7 @@ const Dashboard = () => {
   return (
     <PageShell>
       <PageHeader title="Dashboard" />
-      <div className="grid w-full gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="grid w-full grid-cols-2 gap-3 md:gap-4 xl:grid-cols-3">
         {summary.map((card) => (
           <StatCard
             key={card.title}
