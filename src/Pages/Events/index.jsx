@@ -29,7 +29,6 @@ import {
   buildEventItems,
   buildEventMatchData,
   eventStatusText,
-  formatEventDateTime as formatDateTime,
   getEventTeamIds,
   sportLabel,
   teamLabel,
@@ -89,12 +88,6 @@ const formatDateTime = (value) => {
   return `${date.toLocaleDateString()}, ${time}`;
 };
 
-const teamLabel = (team) => {
-  if (!team) return "—";
-  if (typeof team === "object") return team.teamName || "—";
-  return String(team);
-};
-
 const teamIdOf = (team) =>
   team && typeof team === "object"
     ? String(team.id || team._id || "")
@@ -111,12 +104,6 @@ const WinnerMark = ({ row, team }) => {
       className="text-amber-500"
     />
   );
-};
-
-const sportLabel = (sport) => {
-  if (!sport) return "—";
-  if (typeof sport === "object") return sport.sportName || "—";
-  return String(sport);
 };
 
 const Events = () => {
