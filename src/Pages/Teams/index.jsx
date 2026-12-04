@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useSelector } from "react-redux";
 import AddIcon from "@mui/icons-material/Add";
-import CloseIcon from "@mui/icons-material/Close";
 import { PageShell } from "../../Component/layout";
 import {
   Button,
@@ -12,13 +11,17 @@ import {
   DetailModal,
   getDeleteDescription,
   PageHeader,
+  PhotoPreviewModal,
   PlayerSelectCard,
   SearchToolbar,
   TableActions,
   TeamMobileCard,
 } from "../../Component/UI";
 import { deleteTeams, listTeams } from "../../util/teamApi";
-import { findPlayerIdByName } from "../../util/teamCaptain";
+import {
+  findPlayerIdByName,
+  sortTeamPlayersByRole,
+} from "../../util/teamCaptain";
 import { getAllSports } from "../../util/sportApi";
 import {
   COUNCIL_OPTIONS,
@@ -167,15 +170,6 @@ const Teams = () => {
     };
   }, []);
 
-  useEffect(() => {
-    if (!previewImage) return undefined;
-    const onKeyDown = (event) => {
-      if (event.key === "Escape") setPreviewImage(null);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [previewImage]);
-
   const handleDelete = async () => {
     if (!isAdmin || !deleteTarget?.id) return;
     setError("");
@@ -201,6 +195,7 @@ const Teams = () => {
             onClick={() =>
               setPreviewImage({
                 url: row.photo.url,
+                awsId: row.photo.awsId || "",
                 alt: row.teamName || "Team photo",
               })
             }
@@ -289,9 +284,13 @@ const Teams = () => {
     },
   ];
 
-  const viewPlayers = Array.isArray(viewRow?.players)
+  const rawViewPlayers = Array.isArray(viewRow?.players)
     ? viewRow.players.filter((player) => player && typeof player === "object")
     : [];
+  const viewPlayers = sortTeamPlayersByRole(rawViewPlayers, {
+    captainName: viewRow?.captain,
+    viceCaptainName: viewRow?.viceCaptain,
+  });
   const viewCaptainId = findPlayerIdByName(viewPlayers, viewRow?.captain);
   const viewViceCaptainId = findPlayerIdByName(
     viewPlayers,
@@ -382,6 +381,7 @@ const Teams = () => {
       onClick={() =>
         setPreviewImage({
           url: viewRow.photo.url,
+          awsId: viewRow.photo.awsId || "",
           alt: viewRow.teamName || "Team photo",
         })
       }
@@ -508,30 +508,10 @@ const Teams = () => {
         onConfirm={handleDelete}
       />
 
-      {previewImage ? (
-        <div
-          className="fixed inset-0 z-[1500] flex items-center justify-center bg-black/80 p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Photo preview"
-          onClick={() => setPreviewImage(null)}
-        >
-          <button
-            type="button"
-            aria-label="Close photo preview"
-            className="absolute right-4 top-4 flex h-11 w-11 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25"
-            onClick={() => setPreviewImage(null)}
-          >
-            <CloseIcon />
-          </button>
-          <img
-            src={previewImage.url}
-            alt={previewImage.alt || "Team photo"}
-            className="max-h-[90vh] max-w-[92vw] rounded-lg object-contain shadow-2xl"
-            onClick={(event) => event.stopPropagation()}
-          />
-        </div>
-      ) : null}
+      <PhotoPreviewModal
+        image={previewImage}
+        onClose={() => setPreviewImage(null)}
+      />
     </PageShell>
   );
 };

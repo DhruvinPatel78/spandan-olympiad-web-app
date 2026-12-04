@@ -18,6 +18,31 @@ export const findPlayerIdByName = (players, name) => {
   return match?.id ? String(match.id) : "";
 };
 
+/**
+ * Orders a team's players so Captain comes first, Vice Captain second,
+ * and remaining players follow in their existing order.
+ */
+export const sortTeamPlayersByRole = (
+  players = [],
+  { captainName = "", viceCaptainName = "", captainId = "", viceCaptainId = "" } = {},
+) => {
+  if (!Array.isArray(players) || !players.length) return [];
+  const capId = String(captainId || findPlayerIdByName(players, captainName) || "");
+  const vcId = String(
+    viceCaptainId || findPlayerIdByName(players, viceCaptainName) || "",
+  );
+  const rankOf = (player) => {
+    const id = String(player?.id || player?._id || "");
+    if (capId && id === capId) return 0;
+    if (vcId && id === vcId) return 1;
+    return 2;
+  };
+  return players
+    .map((player, index) => ({ player, index, rank: rankOf(player) }))
+    .sort((a, b) => a.rank - b.rank || a.index - b.index)
+    .map((entry) => entry.player);
+};
+
 export const validateCaptainSelection = ({
   captainId,
   viceCaptainId,
