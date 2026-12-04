@@ -101,7 +101,7 @@ const Login = () => {
           helperText={formik.touched.password && formik.errors.password}
         />
 
-        <div className="mb-3 flex justify-end">
+        <div className="mb-3 flex justify-end hidden">
           <Link
             to="/forgot-password"
             className="text-sm font-medium text-primary hover:underline"

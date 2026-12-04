@@ -36,14 +36,17 @@ import {
     REGION_OPTIONS,
     councilsForRegions,
     getCouncilLabel,
+    getRegionCouncil,
     getRegionLabel,
     regionsForCouncils,
 } from "../../util/locationOptions";
 
 const TODAY_ISO = new Date().toISOString().slice(0, 10);
 
+// Standard passport photo, 35mm wide by 45mm tall.
+const PASSPORT_PHOTO_ASPECT = 35 / 45;
+
 const T_SHIRT_OPTIONS = [
-    "XXS",
     "XS",
     "S",
     "M",
@@ -54,6 +57,13 @@ const T_SHIRT_OPTIONS = [
     "4XL",
     "5XL",
     "6XL",
+    "34",
+    "36",
+    "38",
+    "40",
+    "42",
+    "44",
+    "46",
 ].map((size) => ({ value: size, label: size }));
 
 const GENDER_OPTIONS = [
@@ -1053,7 +1063,7 @@ const Players = () => {
                                 <img
                                     src={photoPreview}
                                     alt="Player photo preview"
-                                    className="mt-2 h-28 w-28 rounded-lg border border-line object-cover"
+                                    className="mt-2 aspect-[35/45] w-28 rounded-lg border border-line object-cover"
                                 />
                             ) : null}
                         </div>
@@ -1130,7 +1140,9 @@ const Players = () => {
                 title={
                     cropState?.kind === "aadhaar" ? "Crop Aadhaar card" : "Crop photo"
                 }
-                aspect={cropState?.kind === "aadhaar" ? 1.586 : 1}
+                aspect={
+                    cropState?.kind === "aadhaar" ? 1.586 : PASSPORT_PHOTO_ASPECT
+                }
                 cropShape="rect"
                 confirmLabel="Upload"
                 onCancel={closeCropModal}
