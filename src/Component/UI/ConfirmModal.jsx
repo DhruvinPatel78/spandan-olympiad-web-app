@@ -14,6 +14,7 @@ export default function ConfirmModal({
   title = "Are you sure?",
   description = "Are you sure you want to delete this? This action cannot be undone.",
   confirmText = "Delete",
+  confirmVariant = "danger",
   cancelText = "Cancel",
   onClose,
   onConfirm,
@@ -57,7 +58,7 @@ export default function ConfirmModal({
             {cancelText}
           </Button>
           <Button
-            variant="danger"
+            variant={confirmVariant}
             className="w-full"
             onClick={handleConfirm}
             disabled={busy}

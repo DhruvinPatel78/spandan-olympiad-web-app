@@ -15,6 +15,7 @@ import {
   PlayerSelectCard,
   SearchToolbar,
   TableActions,
+  TeamAccommodationModal,
   TeamMobileCard,
 } from "../../Component/UI";
 import { deleteTeams, listTeams } from "../../util/teamApi";
@@ -61,6 +62,7 @@ const Teams = () => {
   const [loading, setLoading] = useState(false);
   const [viewRow, setViewRow] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [accommodationTeam, setAccommodationTeam] = useState(null);
   const [q, setQ] = useState("");
   const [filters, setFilters] = useState(emptyTeamFilters);
   const [sports, setSports] = useState([]);
@@ -275,6 +277,7 @@ const Teams = () => {
       render: (row) => (
         <TableActions
           onView={() => setViewRow(row)}
+          onAccommodation={() => setAccommodationTeam(row)}
           onEdit={
             isAdmin ? () => navigate(`/teams/${row.id}/edit`) : undefined
           }
@@ -408,6 +411,13 @@ const Teams = () => {
       />
 
       <SearchToolbar
+        mobileFilterModal
+        activeFilterCount={
+          filters.regions.length +
+          filters.councils.length +
+          filters.sports.length +
+          filters.teamTypes.length
+        }
         value={q}
         onChange={(e) => {
           const next = e.target.value;
@@ -427,6 +437,7 @@ const Teams = () => {
       >
         <CustomAutocomplete
           multiple
+          selectOnlyOnMobile
           size="small"
           label="Region"
           placeholder="All regions"
@@ -436,6 +447,7 @@ const Teams = () => {
         />
         <CustomAutocomplete
           multiple
+          selectOnlyOnMobile
           size="small"
           label="Council"
           placeholder="All councils"
@@ -445,6 +457,7 @@ const Teams = () => {
         />
         <CustomAutocomplete
           multiple
+          selectOnlyOnMobile
           size="small"
           label="Sport"
           placeholder="All sports"
@@ -454,6 +467,7 @@ const Teams = () => {
         />
         <CustomAutocomplete
           multiple
+          selectOnlyOnMobile
           size="small"
           label="Type"
           placeholder="All types"
@@ -474,6 +488,7 @@ const Teams = () => {
             team={row}
             isAdmin={isAdmin}
             onView={() => setViewRow(row)}
+            onAccommodation={() => setAccommodationTeam(row)}
             onEdit={() => navigate(`/teams/${row.id}/edit`)}
             onDelete={() => setDeleteTarget(row)}
             onPreviewPhoto={setPreviewImage}
@@ -495,6 +510,26 @@ const Teams = () => {
         scrollBottomOnly
         maxWidth="760px"
         fullScreenOnMobile
+      />
+
+      <TeamAccommodationModal
+        open={Boolean(accommodationTeam)}
+        team={accommodationTeam}
+        onClose={() => setAccommodationTeam(null)}
+        onSuccess={(updated) => {
+          if (!updated?.id) {
+            loadTeams(q);
+            return;
+          }
+          setRows((prev) =>
+            prev.map((row) =>
+              String(row.id) === String(updated.id) ? updated : row,
+            ),
+          );
+          setViewRow((prev) =>
+            prev && String(prev.id) === String(updated.id) ? updated : prev,
+          );
+        }}
       />
 
       <ConfirmModal

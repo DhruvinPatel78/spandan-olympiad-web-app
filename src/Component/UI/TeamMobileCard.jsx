@@ -5,6 +5,7 @@ import GroupsOutlinedIcon from "@mui/icons-material/GroupsOutlined";
 import BadgeOutlinedIcon from "@mui/icons-material/BadgeOutlined";
 import BusinessOutlinedIcon from "@mui/icons-material/BusinessOutlined";
 import SportsScoreOutlinedIcon from "@mui/icons-material/SportsScoreOutlined";
+import HotelOutlinedIcon from "@mui/icons-material/HotelOutlined";
 import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
 import ModeEditOutlineOutlinedIcon from "@mui/icons-material/ModeEditOutlineOutlined";
 import DeleteOutlineOutlinedIcon from "@mui/icons-material/DeleteOutlineOutlined";
@@ -34,6 +35,7 @@ export default function TeamMobileCard({
   team,
   isAdmin = false,
   onView,
+  onAccommodation,
   onEdit,
   onDelete,
   onPreviewPhoto,
@@ -91,7 +93,7 @@ export default function TeamMobileCard({
                 title={getRegionLabel(team.region)}
                 className="max-w-[46%] shrink truncate rounded-full bg-primary-soft px-2.5 py-0.5 text-[11px] font-semibold text-primary"
               >
-                {getRegionLabel(team.region)}
+                {team.region}
               </span>
             ) : null}
           </div>
@@ -145,7 +147,7 @@ export default function TeamMobileCard({
         </div>
       </div>
 
-      <div className="grid grid-cols-3 gap-2 border-t border-line px-3 py-2.5">
+      <div className="grid grid-cols-2 gap-2 border-t border-line px-3 py-2.5">
         <button
           type="button"
           onClick={onView}
@@ -154,6 +156,16 @@ export default function TeamMobileCard({
           <VisibilityOutlinedIcon sx={{ fontSize: 16 }} />
           View
         </button>
+        {onAccommodation ? (
+          <button
+            type="button"
+            onClick={onAccommodation}
+            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-primary/40 bg-white px-2 text-[13px] font-semibold text-primary"
+          >
+            <HotelOutlinedIcon sx={{ fontSize: 16 }} />
+            Accommodation
+          </button>
+        ) : null}
         {isAdmin ? (
           <>
             <button
@@ -173,9 +185,7 @@ export default function TeamMobileCard({
               Delete
             </button>
           </>
-        ) : (
-          <div className="col-span-2" />
-        )}
+        ) : null}
       </div>
     </div>
   );

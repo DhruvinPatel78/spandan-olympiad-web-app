@@ -51,7 +51,7 @@ const AppHeader = () => {
             className="flex min-w-0 items-center gap-3"
           >
             <div className="min-w-0">
-              <p className="truncate text-lg font-semibold leading-none tracking-wide">
+              <p className="truncate text-sm font-semibold leading-none tracking-wide md:text-lg">
                 Kushal Neo Yuva Khel Mahotsav 2027
               </p>
               <p className="mt-0.5 text-[11px] uppercase tracking-[0.18em] text-white/70">

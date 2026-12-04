@@ -788,6 +788,13 @@ const Players = () => {
             />
 
             <SearchToolbar
+                mobileFilterModal
+                activeFilterCount={
+                    filters.regions.length +
+                    filters.councils.length +
+                    filters.genders.length +
+                    filters.tShirtSizes.length
+                }
                 value={q}
                 onChange={(e) => {
                     const next = e.target.value;
@@ -807,6 +814,7 @@ const Players = () => {
             >
                 <CustomAutocomplete
                     multiple
+                    selectOnlyOnMobile
                     size="small"
                     label="Region"
                     placeholder="All regions"
@@ -816,6 +824,7 @@ const Players = () => {
                 />
                 <CustomAutocomplete
                     multiple
+                    selectOnlyOnMobile
                     size="small"
                     label="Council"
                     placeholder="All councils"
@@ -825,6 +834,7 @@ const Players = () => {
                 />
                 <CustomAutocomplete
                     multiple
+                    selectOnlyOnMobile
                     size="small"
                     label="Gender"
                     placeholder="All genders"
@@ -834,6 +844,7 @@ const Players = () => {
                 />
                 <CustomAutocomplete
                     multiple
+                    selectOnlyOnMobile
                     size="small"
                     label="T-shirt size"
                     placeholder="All sizes"
