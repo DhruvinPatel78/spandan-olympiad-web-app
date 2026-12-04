@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useSelector } from "react-redux";
 import AddIcon from "@mui/icons-material/Add";
-import CloseIcon from "@mui/icons-material/Close";
 import { PageShell } from "../../Component/layout";
 import {
   Button,
@@ -12,13 +11,17 @@ import {
   DetailModal,
   getDeleteDescription,
   PageHeader,
+  PhotoPreviewModal,
   PlayerSelectCard,
   SearchToolbar,
   TableActions,
   TeamMobileCard,
 } from "../../Component/UI";
 import { deleteTeams, listTeams } from "../../util/teamApi";
-import { findPlayerIdByName } from "../../util/teamCaptain";
+import {
+  findPlayerIdByName,
+  sortTeamPlayersByRole,
+} from "../../util/teamCaptain";
 import { getAllSports } from "../../util/sportApi";
 import {
   COUNCIL_OPTIONS,
@@ -167,15 +170,6 @@ const Teams = () => {
     };
   }, []);
 
-  useEffect(() => {
-    if (!previewImage) return undefined;
-    const onKeyDown = (event) => {
-      if (event.key === "Escape") setPreviewImage(null);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [previewImage]);
-
   const handleDelete = async () => {
     if (!isAdmin || !deleteTarget?.id) return;
     setError("");
@@ -201,6 +195,7 @@ const Teams = () => {
             onClick={() =>
               setPreviewImage({
                 url: row.photo.url,
+                awsId: row.photo.awsId || "",
                 alt: row.teamName || "Team photo",
               })
             }
@@ -289,9 +284,13 @@ const Teams = () => {
     },
   ];
 
-  const viewPlayers = Array.isArray(viewRow?.players)
+  const rawViewPlayers = Array.isArray(viewRow?.players)
     ? viewRow.players.filter((player) => player && typeof player === "object")
     : [];
+  const viewPlayers = sortTeamPlayersByRole(rawViewPlayers, {
+    captainName: viewRow?.captain,
+    viceCaptainName: viewRow?.viceCaptain,
+  });
   const viewCaptainId = findPlayerIdByName(viewPlayers, viewRow?.captain);
   const viewViceCaptainId = findPlayerIdByName(
     viewPlayers,
@@ -327,7 +326,6 @@ const Teams = () => {
               {
                 label: "Accommodation address",
                 value: viewRow.accommodation.address,
-                fullWidth: true,
               },
             ]
           : []),
@@ -336,7 +334,6 @@ const Teams = () => {
               {
                 label: "Accommodation note",
                 value: viewRow.accommodationNote,
-                fullWidth: true,
               },
             ]
           : []),
@@ -346,22 +343,16 @@ const Teams = () => {
         { label: "Vice captain", value: viewRow.viceCaptain },
         { label: "Contact person", value: viewRow.contactPersonName },
         { label: "Contact number", value: viewRow.contactPersonNumber },
-        {
-          label: "Total players",
-          value: String(
-            Array.isArray(viewRow.players) ? viewRow.players.length : 0,
-          ),
-        },
       ]
     : [];
 
   const viewPlayersContent = (
-    <div>
-      <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-muted">
+    <div className="md:flex md:min-h-0 md:flex-auto md:flex-col">
+      <p className="shrink-0 text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-muted">
         Players ({viewPlayers.length})
       </p>
       {viewPlayers.length ? (
-        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        <div className="mt-3 grid gap-3 pr-1 sm:grid-cols-2 md:min-h-0 md:flex-auto md:overflow-y-auto md:overscroll-contain">
           {viewPlayers.map((player) => (
             <PlayerSelectCard
               key={player.id}
@@ -382,20 +373,21 @@ const Teams = () => {
       onClick={() =>
         setPreviewImage({
           url: viewRow.photo.url,
+          awsId: viewRow.photo.awsId || "",
           alt: viewRow.teamName || "Team photo",
         })
       }
-      className="mx-auto block cursor-zoom-in rounded-xl border border-line p-0"
+      className="block cursor-zoom-in rounded-xl border border-line p-0"
       aria-label="View team photo full screen"
     >
       <img
         src={viewRow.photo.url}
         alt={viewRow.teamName || "Team photo"}
-        className="h-40 w-40 rounded-xl object-cover"
+        className="h-20 w-20 rounded-xl object-cover"
       />
     </button>
   ) : (
-    <div className="mx-auto flex h-40 w-40 items-center justify-center rounded-xl border border-line bg-surface-muted text-sm text-ink-muted">
+    <div className="flex h-20 w-20 items-center justify-center rounded-xl border border-line bg-surface-muted text-xs text-ink-muted">
       No photo
     </div>
   );
@@ -493,10 +485,15 @@ const Teams = () => {
         open={Boolean(viewRow)}
         onClose={() => setViewRow(null)}
         title={viewRow?.teamName || "Team details"}
+        badge={
+          viewRow ? `Total players: ${viewPlayers.length}` : undefined
+        }
         items={viewItems}
         topContent={viewRow ? viewPhotoContent : null}
         bottomContent={viewRow ? viewPlayersContent : null}
-        maxWidth="720px"
+        compact
+        scrollBottomOnly
+        maxWidth="760px"
         fullScreenOnMobile
       />
 
@@ -508,30 +505,10 @@ const Teams = () => {
         onConfirm={handleDelete}
       />
 
-      {previewImage ? (
-        <div
-          className="fixed inset-0 z-[1500] flex items-center justify-center bg-black/80 p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Photo preview"
-          onClick={() => setPreviewImage(null)}
-        >
-          <button
-            type="button"
-            aria-label="Close photo preview"
-            className="absolute right-4 top-4 flex h-11 w-11 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25"
-            onClick={() => setPreviewImage(null)}
-          >
-            <CloseIcon />
-          </button>
-          <img
-            src={previewImage.url}
-            alt={previewImage.alt || "Team photo"}
-            className="max-h-[90vh] max-w-[92vw] rounded-lg object-contain shadow-2xl"
-            onClick={(event) => event.stopPropagation()}
-          />
-        </div>
-      ) : null}
+      <PhotoPreviewModal
+        image={previewImage}
+        onClose={() => setPreviewImage(null)}
+      />
     </PageShell>
   );
 };

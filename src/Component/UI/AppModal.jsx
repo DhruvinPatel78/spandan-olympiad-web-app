@@ -23,7 +23,7 @@ export default function AppModal({
       open={open}
       onClose={handleClose}
       disableAutoFocus={disableAutoFocus}
-      className={`flex justify-center p-0 md:items-center md:p-4 ${
+      className={`flex justify-center p-0 md:items-center md:px-4 md:py-8 ${
         fullScreenOnMobile ? "items-stretch" : "items-end"
       }`}
       sx={{
@@ -38,9 +38,13 @@ export default function AppModal({
         className={`app-modal-paper flex w-full flex-col overflow-hidden outline-none md:!rounded-xl ${
           fullScreenOnMobile
             ? `!rounded-none !max-h-[100dvh] md:!rounded-xl ${
-                height ? "md:!max-h-none" : "md:!max-h-[min(92dvh,92vh)]"
+                height ? "" : "md:!max-h-[calc(100dvh-4rem)]"
               }`
-            : `!rounded-t-2xl ${height ? "" : "!max-h-[min(92dvh,92vh)]"}`
+            : `!rounded-t-2xl ${
+                height
+                  ? ""
+                  : "!max-h-[min(92dvh,92vh)] md:!max-h-[calc(100dvh-4rem)]"
+              }`
         } ${paperClassName}`}
         sx={{
           maxWidth,

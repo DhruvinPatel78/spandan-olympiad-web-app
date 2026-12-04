@@ -52,6 +52,7 @@ export default function PlayerMobileCard({
             if (!photoUrl) return;
             onPreviewPhoto?.({
               url: photoUrl,
+              awsId: player?.photo?.awsId || "",
               alt: fullName,
             });
           }}

@@ -53,6 +53,7 @@ export default function TeamMobileCard({
             if (!photoUrl) return;
             onPreviewPhoto?.({
               url: photoUrl,
+              awsId: team?.photo?.awsId || "",
               alt: teamName,
             });
           }}
