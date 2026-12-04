@@ -4,6 +4,7 @@ import { useDispatch, useSelector } from "react-redux";
 import { CssBaseline, ThemeProvider } from "@mui/material";
 import theme from "./theme";
 import PrivateRoute from "./util/PrivateRoute";
+import ExportProvider from "./util/export/ExportProvider";
 import { getCurrentUser } from "./util/authApi";
 import { logout, setUser } from "./store/authSlice";
 import Login from "./Pages/Login";
@@ -40,6 +41,7 @@ function App() {
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
+      <ExportProvider>
       <InstallPrompt />
       <Routes>
         <Route path="/" element={<RootRedirect />} />
@@ -151,6 +153,7 @@ function App() {
         />
         <Route path="*" element={<RootRedirect />} />
       </Routes>
+      </ExportProvider>
     </ThemeProvider>
   );
 }

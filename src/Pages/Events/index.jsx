@@ -22,6 +22,19 @@ import {
   TableActions,
 } from "../../Component/UI";
 import { deleteEvents, listEvents, startEvent } from "../../util/eventApi";
+import { getTeam } from "../../util/teamApi";
+import { useExportRegistration } from "../../util/export/exportContext";
+import {
+  buildEventExtraTables,
+  buildEventItems,
+  buildEventMatchData,
+  eventStatusText,
+  getEventTeamIds,
+  sportLabel,
+  teamLabel,
+} from "../../util/export/exportRecords";
+import usePagination from "../../util/usePagination";
+import useRowSelection from "../../util/useRowSelection";
 import { getAllSports } from "../../util/sportApi";
 import toPascalCase from "../../util/toPascalCase";
 
@@ -75,12 +88,6 @@ const formatDateTime = (value) => {
   return `${date.toLocaleDateString()}, ${time}`;
 };
 
-const teamLabel = (team) => {
-  if (!team) return "—";
-  if (typeof team === "object") return team.teamName || "—";
-  return String(team);
-};
-
 const teamIdOf = (team) =>
   team && typeof team === "object"
     ? String(team.id || team._id || "")
@@ -97,12 +104,6 @@ const WinnerMark = ({ row, team }) => {
       className="text-amber-500"
     />
   );
-};
-
-const sportLabel = (sport) => {
-  if (!sport) return "—";
-  if (typeof sport === "object") return sport.sportName || "—";
-  return String(sport);
 };
 
 const Events = () => {
@@ -124,15 +125,25 @@ const Events = () => {
   const [sportsOpen, setSportsOpen] = useState(false);
   const [q, setQ] = useState("");
   const [filters, setFilters] = useState(emptyEventFilters);
+  const [appliedParams, setAppliedParams] = useState({});
   const [sports, setSports] = useState([]);
   const [error, setError] = useState("");
   const filtersRef = useRef(emptyEventFilters);
+  const { page, limit, pageRef, limitRef, loadPage } = usePagination();
+  const { selectedIds, setSelectedIds } = useRowSelection(rows);
+
+  useExportRegistration({
+    module: "events",
+    selectedIds,
+    params: appliedParams,
+    total,
+  });
 
   const resetEventList = () => {
     setQ("");
     filtersRef.current = emptyEventFilters;
     setFilters(emptyEventFilters);
-    loadEvents("", emptyEventFilters);
+    loadEvents("", emptyEventFilters, 1);
   };
 
   const commitEventFilters = (previous, next) => {
@@ -178,30 +189,39 @@ const Events = () => {
     [sports, filters.sports],
   );
 
-  const loadEvents = useCallback(async (search = "", activeFilters = filtersRef.current) => {
-    const applied = activeFilters || emptyEventFilters;
-    const asList = (items) => (items?.length ? items.join(",") : undefined);
-    setLoading(true);
-    setError("");
-    try {
-      const res = await listEvents({
-        q: search || undefined,
-        eventType: asList(applied.eventTypes),
-        sport: asList(applied.sports),
-        ground: asList(applied.grounds),
-        status: asList(applied.statuses),
-        limit: 100,
-      });
-      setRows(res.data || []);
-      setTotal(res.total || 0);
-    } catch (err) {
-      setError(err.response?.data?.message || "Could not load events.");
-      setRows([]);
-      setTotal(0);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const loadEvents = useCallback(
+    async (
+      search = "",
+      activeFilters = filtersRef.current,
+      nextPage = pageRef.current,
+      nextLimit = limitRef.current,
+    ) => {
+      const applied = activeFilters || emptyEventFilters;
+      const asList = (items) => (items?.length ? items.join(",") : undefined);
+      setLoading(true);
+      setError("");
+      try {
+        const params = {
+          q: search || undefined,
+          eventType: asList(applied.eventTypes),
+          sport: asList(applied.sports),
+          ground: asList(applied.grounds),
+          status: asList(applied.statuses),
+        };
+        const result = await loadPage(listEvents, params, nextPage, nextLimit);
+        setAppliedParams(params);
+        setRows(result.rows);
+        setTotal(result.total);
+      } catch (err) {
+        setError(err.response?.data?.message || "Could not load events.");
+        setRows([]);
+        setTotal(0);
+      } finally {
+        setLoading(false);
+      }
+    },
+    [limitRef, loadPage, pageRef],
+  );
 
   useEffect(() => {
     loadEvents();
@@ -352,11 +372,7 @@ const Events = () => {
     {
       key: "status",
       label: "Status",
-      render: (row) => {
-        if (row.eventEnd) return "Ended";
-        if (row.eventStarted) return "Started";
-        return "Scheduled";
-      },
+      render: (row) => eventStatusText(row),
     },
     {
       key: "action",
@@ -388,46 +404,7 @@ const Events = () => {
     },
   ];
 
-  const viewItems = viewRow
-    ? [
-        {
-          label: "Start",
-          value: formatDateTime(viewRow.eventStartDateTime),
-        },
-        {
-          label: "Event type",
-          value: toPascalCase(viewRow.eventType) || "—",
-        },
-        {
-          label: "Sport",
-          value: sportLabel(viewRow.sport),
-        },
-        { label: "Ground", value: viewRow.eventGround },
-        { label: "Team 1", value: teamLabel(viewRow.team1) },
-        { label: "Team 2", value: teamLabel(viewRow.team2) },
-        {
-          label: "Team 1 checked in",
-          value: viewRow.isTeam1CheckedIn ? "Yes" : "No",
-        },
-        {
-          label: "Team 2 checked in",
-          value: viewRow.isTeam2CheckedIn ? "Yes" : "No",
-        },
-        {
-          label: "Event started",
-          value: viewRow.eventStarted ? "Yes" : "No",
-        },
-        {
-          label: "Event ended",
-          value: viewRow.eventEnd ? "Yes" : "No",
-        },
-        {
-          label: "Winning team",
-          value: teamLabel(viewRow.winningTeam),
-          fullWidth: true,
-        },
-      ]
-    : [];
+  const viewItems = viewRow ? buildEventItems(viewRow) : [];
 
   return (
     <PageShell>
@@ -463,12 +440,13 @@ const Events = () => {
           filters.grounds.length +
           filters.statuses.length
         }
+        exportable
         value={q}
         onChange={(e) => {
           const next = e.target.value;
           setQ(next);
           if (!next.trim() && eventFiltersEmpty(filtersRef.current)) {
-            loadEvents("", emptyEventFilters);
+            loadEvents("", emptyEventFilters, 1);
           }
         }}
         onApply={() => {
@@ -476,7 +454,7 @@ const Events = () => {
             resetEventList();
             return;
           }
-          loadEvents(q);
+          loadEvents(q, filtersRef.current, 1);
         }}
         onReset={resetEventList}
       >
@@ -528,6 +506,16 @@ const Events = () => {
         columns={columns}
         rows={rows}
         emptyText={loading ? "Loading events..." : "No events found."}
+        selectable
+        selectedIds={selectedIds}
+        onSelectionChange={setSelectedIds}
+        pagination={{
+          page,
+          limit,
+          total,
+          onPageChange: (nextPage) => loadEvents(q, filtersRef.current, nextPage),
+          onLimitChange: (nextLimit) => loadEvents(q, filtersRef.current, 1, nextLimit),
+        }}
         renderMobileCard={(row) => (
           <EventMobileCard
             event={row}
@@ -557,14 +545,21 @@ const Events = () => {
         onClose={() => setViewRow(null)}
         title={viewRow?.eventName || "Event details"}
         subtitle={`${teamLabel(viewRow?.team1)} vs ${teamLabel(viewRow?.team2)}`}
-        badge={
-          viewRow?.eventEnd
-            ? "Ended"
-            : viewRow?.eventStarted
-              ? "Started"
-              : "Scheduled"
-        }
+        badge={viewRow ? eventStatusText(viewRow) : ""}
         items={viewItems}
+        exportRecordType="event"
+        prepareExport={async () => {
+          if (!viewRow) return null;
+          const { team1Id, team2Id } = getEventTeamIds(viewRow);
+          const [team1Full, team2Full] = await Promise.all([
+            team1Id ? getTeam(team1Id).catch(() => null) : Promise.resolve(null),
+            team2Id ? getTeam(team2Id).catch(() => null) : Promise.resolve(null),
+          ]);
+          return {
+            matchData: buildEventMatchData(viewRow, team1Full, team2Full),
+            extraTables: buildEventExtraTables(viewRow, team1Full, team2Full),
+          };
+        }}
         maxWidth="640px"
         fullScreenOnMobile
       />

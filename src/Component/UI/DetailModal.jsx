@@ -1,5 +1,10 @@
+import { useState } from "react";
+import { useSelector } from "react-redux";
 import CloseIcon from "@mui/icons-material/Close";
+import PictureAsPdfOutlinedIcon from "@mui/icons-material/PictureAsPdfOutlined";
+import TableChartOutlinedIcon from "@mui/icons-material/TableChartOutlined";
 import AppModal from "./AppModal";
+import Button from "./Button";
 
 /** Displays a labeled read-only detail field inside DetailModal. */
 function DetailItem({ label, value, fullWidth = false, compact = false, className = "" }) {
@@ -20,7 +25,7 @@ function DetailItem({ label, value, fullWidth = false, compact = false, classNam
   );
 }
 
-/** Read-only record detail modal with name on left, close on right, and details in body. */
+/** Read-only record detail modal with name on left, close on right, details in body, and PDF/Excel export. */
 export default function DetailModal({
   open,
   onClose,
@@ -34,8 +39,68 @@ export default function DetailModal({
   bottomContent = null,
   scrollBottomOnly = false,
   compact = false,
+  exportable = true,
+  exportRecordType = "default",
+  exportItems = null,
+  exportImages = [],
+  exportExtraTables = [],
+  exportMeta = null,
+  prepareExport = null,
   children,
 }) {
+  const { user } = useSelector((state) => state.auth);
+  const [exporting, setExporting] = useState("");
+  const [exportError, setExportError] = useState("");
+
+  const handleExport = async (format) => {
+    setExporting(format);
+    setExportError("");
+    try {
+      const prepared =
+        typeof prepareExport === "function" ? await prepareExport(format) : null;
+      const {
+        extraTables: preparedExtraTables,
+        meta: preparedMeta,
+        ...preparedRest
+      } = prepared || {};
+      const payload = {
+        recordType: exportRecordType,
+        title: title || "Record Details",
+        subtitle,
+        badge,
+        items: exportItems || items,
+        images: exportImages,
+        extraTables: Array.isArray(preparedExtraTables)
+          ? preparedExtraTables
+          : exportExtraTables,
+        meta: {
+          ...(exportMeta || {}),
+          ...(preparedMeta || {}),
+          ...preparedRest,
+        },
+        generatedBy: user?.name || user?.userName || "Portal Staff",
+      };
+      if (format === "pdf") {
+        const { exportRecordToPDF } = await import(
+          "../../util/export/exportPDF"
+        );
+        await exportRecordToPDF(payload);
+      } else {
+        const { exportRecordToExcel } = await import(
+          "../../util/export/exportExcel"
+        );
+        await exportRecordToExcel(payload);
+      }
+    } catch (err) {
+      console.error("record-export-failed", err);
+      setExportError(
+        err?.message || "Could not export file. Please try again.",
+      );
+    } finally {
+      setExporting("");
+    }
+  };
+
   const titleBlock = (
     <div className={compact && topContent ? "min-w-0 flex-1" : "min-w-0 pr-8"}>
       <h2 className="break-words text-lg font-semibold leading-snug text-primary">
@@ -123,6 +188,40 @@ export default function DetailModal({
           }`}
         >
           {bottomContent}
+        </div>
+      ) : null}
+
+      {exportable && items.length > 0 ? (
+        <div
+          className={`border-t border-line ${
+            compact ? "mt-3 pt-3" : "mt-5 pt-4"
+          } ${scrollBottomOnly ? "md:shrink-0" : ""}`}
+        >
+          {exportError ? (
+            <p className="mb-2 text-right text-xs text-red-600">
+              {exportError}
+            </p>
+          ) : null}
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <Button
+              variant="secondary"
+              loading={exporting === "pdf"}
+              disabled={Boolean(exporting)}
+              icon={<PictureAsPdfOutlinedIcon fontSize="small" />}
+              onClick={() => handleExport("pdf")}
+            >
+              Export PDF
+            </Button>
+            <Button
+              variant="secondary"
+              loading={exporting === "excel"}
+              disabled={Boolean(exporting)}
+              icon={<TableChartOutlinedIcon fontSize="small" />}
+              onClick={() => handleExport("excel")}
+            >
+              Export Excel
+            </Button>
+          </div>
         </div>
       ) : null}
     </AppModal>

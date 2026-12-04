@@ -2,7 +2,8 @@ import { useState } from "react";
 import { TextField } from "@mui/material";
 import FilterListIcon from "@mui/icons-material/FilterList";
 import Card from "./Card";
-import Button, { FilterActions } from "./Button";
+import  Button, { FilterActions } from "./Button";
+import ExportButton from "./ExportButton";
 import { FormModal } from "./AppModal";
 
 /**
@@ -21,6 +22,8 @@ const SearchToolbar = ({
   className = "",
   mobileFilterModal = false,
   activeFilterCount = 0,
+  // Shows the Export button at the end of the card (page must call useExportRegistration).
+  exportable = false,
   children,
 }) => {
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -77,7 +80,9 @@ const SearchToolbar = ({
             />
           )}
           <FilterActions onSubmit={onApply} onReset={onReset} showReset />
+            {exportable ? <ExportButton className="max-md:w-full md:ml-auto" /> : null}
         </div>
+
       </div>
 
       {collapseOnMobile ? (

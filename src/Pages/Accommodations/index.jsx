@@ -22,6 +22,9 @@ import {
   listAccommodations,
   updateAccommodation,
 } from "../../util/accommodationApi";
+import { useExportRegistration } from "../../util/export/exportContext";
+import usePagination from "../../util/usePagination";
+import useRowSelection from "../../util/useRowSelection";
 
 const emptyForm = {
   name: "",
@@ -39,32 +42,53 @@ const Accommodations = () => {
   const [loading, setLoading] = useState(false);
   const [q, setQ] = useState("");
   const [error, setError] = useState("");
+  const [appliedParams, setAppliedParams] = useState({});
+  const { page, limit, pageRef, limitRef, loadPage } = usePagination();
+  const { selectedIds, setSelectedIds } = useRowSelection(rows);
+
+  useExportRegistration({
+    module: "accommodations",
+    selectedIds,
+    params: appliedParams,
+    total,
+  });
   const [formError, setFormError] = useState("");
   const [viewRow, setViewRow] = useState(null);
   const [editingRow, setEditingRow] = useState(null);
   const [formOpen, setFormOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
 
-  const loadAccommodations = useCallback(async (search = "") => {
-    setLoading(true);
-    setError("");
-    try {
-      const res = await listAccommodations({
-        q: search || undefined,
-        limit: 100,
-      });
-      setRows(res.data || []);
-      setTotal(res.total || 0);
-    } catch (err) {
-      setError(
-        err.response?.data?.message || "Could not load accommodations.",
-      );
-      setRows([]);
-      setTotal(0);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const loadAccommodations = useCallback(
+    async (
+      search = "",
+      nextPage = pageRef.current,
+      nextLimit = limitRef.current,
+    ) => {
+      setLoading(true);
+      setError("");
+      try {
+        const params = { q: search || undefined };
+        const result = await loadPage(
+          listAccommodations,
+          params,
+          nextPage,
+          nextLimit,
+        );
+        setAppliedParams(params);
+        setRows(result.rows);
+        setTotal(result.total);
+      } catch (err) {
+        setError(
+          err.response?.data?.message || "Could not load accommodations.",
+        );
+        setRows([]);
+        setTotal(0);
+      } finally {
+        setLoading(false);
+      }
+    },
+    [limitRef, loadPage, pageRef],
+  );
 
   useEffect(() => {
     loadAccommodations();
@@ -155,7 +179,7 @@ const Accommodations = () => {
 
   const resetList = () => {
     setQ("");
-    loadAccommodations("");
+    loadAccommodations("", 1);
   };
 
   const columns = [
@@ -235,13 +259,14 @@ const Accommodations = () => {
       />
 
       <SearchToolbar
+        exportable
         value={q}
         onChange={(e) => {
           const next = e.target.value;
           setQ(next);
-          if (!next.trim()) loadAccommodations("");
+          if (!next.trim()) loadAccommodations("", 1);
         }}
-        onApply={() => loadAccommodations(q)}
+        onApply={() => loadAccommodations(q, 1)}
         onReset={resetList}
       />
 
@@ -253,6 +278,16 @@ const Accommodations = () => {
         emptyText={
           loading ? "Loading accommodations..." : "No accommodations found."
         }
+        selectable
+        selectedIds={selectedIds}
+        onSelectionChange={setSelectedIds}
+        pagination={{
+          page,
+          limit,
+          total,
+          onPageChange: (nextPage) => loadAccommodations(q, nextPage),
+          onLimitChange: (nextLimit) => loadAccommodations(q, 1, nextLimit),
+        }}
       />
 
       <DetailModal

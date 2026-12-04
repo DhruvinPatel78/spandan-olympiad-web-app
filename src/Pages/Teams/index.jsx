@@ -33,6 +33,10 @@ import {
   regionsForCouncils,
 } from "../../util/locationOptions";
 import toPascalCase from "../../util/toPascalCase";
+import { useExportRegistration } from "../../util/export/exportContext";
+import { buildTeamRecord } from "../../util/export/exportRecords";
+import usePagination from "../../util/usePagination";
+import useRowSelection from "../../util/useRowSelection";
 
 const TEAM_TYPE_OPTIONS = [
   { value: "male", label: "Male" },
@@ -65,16 +69,26 @@ const Teams = () => {
   const [accommodationTeam, setAccommodationTeam] = useState(null);
   const [q, setQ] = useState("");
   const [filters, setFilters] = useState(emptyTeamFilters);
+  const [appliedParams, setAppliedParams] = useState({});
   const [sports, setSports] = useState([]);
   const [error, setError] = useState("");
   const [previewImage, setPreviewImage] = useState(null);
   const filtersRef = useRef(emptyTeamFilters);
+  const { page, limit, pageRef, limitRef, loadPage } = usePagination();
+  const { selectedIds, setSelectedIds } = useRowSelection(rows);
+
+  useExportRegistration({
+    module: "teams",
+    selectedIds,
+    params: appliedParams,
+    total,
+  });
 
   const resetTeamList = () => {
     setQ("");
     filtersRef.current = emptyTeamFilters;
     setFilters(emptyTeamFilters);
-    loadTeams("", emptyTeamFilters);
+    loadTeams("", emptyTeamFilters, 1);
   };
 
   const commitTeamFilters = (previous, next) => {
@@ -126,30 +140,39 @@ const Teams = () => {
     [sports],
   );
 
-  const loadTeams = useCallback(async (search = "", activeFilters = filtersRef.current) => {
-    const applied = activeFilters || emptyTeamFilters;
-    const asList = (items) => (items?.length ? items.join(",") : undefined);
-    setLoading(true);
-    setError("");
-    try {
-      const res = await listTeams({
-        q: search || undefined,
-        region: asList(applied.regions),
-        council: asList(applied.councils),
-        sport: asList(applied.sports),
-        teamType: asList(applied.teamTypes),
-        limit: 100,
-      });
-      setRows(res.data || []);
-      setTotal(res.total || 0);
-    } catch (err) {
-      setError(err.response?.data?.message || "Could not load teams.");
-      setRows([]);
-      setTotal(0);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const loadTeams = useCallback(
+    async (
+      search = "",
+      activeFilters = filtersRef.current,
+      nextPage = pageRef.current,
+      nextLimit = limitRef.current,
+    ) => {
+      const applied = activeFilters || emptyTeamFilters;
+      const asList = (items) => (items?.length ? items.join(",") : undefined);
+      setLoading(true);
+      setError("");
+      try {
+        const params = {
+          q: search || undefined,
+          region: asList(applied.regions),
+          council: asList(applied.councils),
+          sport: asList(applied.sports),
+          teamType: asList(applied.teamTypes),
+        };
+        const result = await loadPage(listTeams, params, nextPage, nextLimit);
+        setAppliedParams(params);
+        setRows(result.rows);
+        setTotal(result.total);
+      } catch (err) {
+        setError(err.response?.data?.message || "Could not load teams.");
+        setRows([]);
+        setTotal(0);
+      } finally {
+        setLoading(false);
+      }
+    },
+    [limitRef, loadPage, pageRef],
+  );
 
   useEffect(() => {
     loadTeams();
@@ -310,6 +333,9 @@ const Teams = () => {
     return null;
   };
 
+  // Same builder as the bulk Export, so the card and the exports never drift apart.
+  const viewRecord = viewRow ? buildTeamRecord(viewRow) : null;
+  // const viewItems = viewRecord?.items || [];
   const viewItems = viewRow
     ? [
         {
@@ -401,12 +427,14 @@ const Teams = () => {
         title="Teams"
         description={`${total} total teams`}
         actions={
-          <Button
-            icon={<AddIcon fontSize="small" />}
-            onClick={() => navigate("/teams/new")}
-          >
-            Add team
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              icon={<AddIcon fontSize="small" />}
+              onClick={() => navigate("/teams/new")}
+            >
+              Add team
+            </Button>
+          </div>
         }
       />
 
@@ -418,12 +446,13 @@ const Teams = () => {
           filters.sports.length +
           filters.teamTypes.length
         }
+        exportable
         value={q}
         onChange={(e) => {
           const next = e.target.value;
           setQ(next);
           if (!next.trim() && teamFiltersEmpty(filtersRef.current)) {
-            loadTeams("", emptyTeamFilters);
+            loadTeams("", emptyTeamFilters, 1);
           }
         }}
         onApply={() => {
@@ -431,7 +460,7 @@ const Teams = () => {
             resetTeamList();
             return;
           }
-          loadTeams(q);
+          loadTeams(q, filtersRef.current, 1);
         }}
         onReset={resetTeamList}
       >
@@ -483,6 +512,16 @@ const Teams = () => {
         columns={columns}
         rows={rows}
         emptyText={loading ? "Loading teams..." : "No teams found."}
+        selectable
+        selectedIds={selectedIds}
+        onSelectionChange={setSelectedIds}
+        pagination={{
+          page,
+          limit,
+          total,
+          onPageChange: (nextPage) => loadTeams(q, filtersRef.current, nextPage),
+          onLimitChange: (nextLimit) => loadTeams(q, filtersRef.current, 1, nextLimit),
+        }}
         renderMobileCard={(row) => (
           <TeamMobileCard
             team={row}
@@ -506,6 +545,11 @@ const Teams = () => {
         items={viewItems}
         topContent={viewRow ? viewPhotoContent : null}
         bottomContent={viewRow ? viewPlayersContent : null}
+        exportRecordType="team"
+        exportItems={viewRecord?.items || []}
+        exportMeta={viewRecord?.meta || null}
+        exportImages={viewRecord?.images || []}
+        exportExtraTables={viewRecord?.extraTables || []}
         compact
         scrollBottomOnly
         maxWidth="760px"
