@@ -326,7 +326,6 @@ const Teams = () => {
               {
                 label: "Accommodation address",
                 value: viewRow.accommodation.address,
-                fullWidth: true,
               },
             ]
           : []),
@@ -335,7 +334,6 @@ const Teams = () => {
               {
                 label: "Accommodation note",
                 value: viewRow.accommodationNote,
-                fullWidth: true,
               },
             ]
           : []),
@@ -345,22 +343,16 @@ const Teams = () => {
         { label: "Vice captain", value: viewRow.viceCaptain },
         { label: "Contact person", value: viewRow.contactPersonName },
         { label: "Contact number", value: viewRow.contactPersonNumber },
-        {
-          label: "Total players",
-          value: String(
-            Array.isArray(viewRow.players) ? viewRow.players.length : 0,
-          ),
-        },
       ]
     : [];
 
   const viewPlayersContent = (
-    <div>
-      <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-muted">
+    <div className="md:flex md:min-h-0 md:flex-auto md:flex-col">
+      <p className="shrink-0 text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-muted">
         Players ({viewPlayers.length})
       </p>
       {viewPlayers.length ? (
-        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        <div className="mt-3 grid gap-3 pr-1 sm:grid-cols-2 md:min-h-0 md:flex-auto md:overflow-y-auto md:overscroll-contain">
           {viewPlayers.map((player) => (
             <PlayerSelectCard
               key={player.id}
@@ -385,17 +377,17 @@ const Teams = () => {
           alt: viewRow.teamName || "Team photo",
         })
       }
-      className="mx-auto block cursor-zoom-in rounded-xl border border-line p-0"
+      className="block cursor-zoom-in rounded-xl border border-line p-0"
       aria-label="View team photo full screen"
     >
       <img
         src={viewRow.photo.url}
         alt={viewRow.teamName || "Team photo"}
-        className="h-40 w-40 rounded-xl object-cover"
+        className="h-20 w-20 rounded-xl object-cover"
       />
     </button>
   ) : (
-    <div className="mx-auto flex h-40 w-40 items-center justify-center rounded-xl border border-line bg-surface-muted text-sm text-ink-muted">
+    <div className="flex h-20 w-20 items-center justify-center rounded-xl border border-line bg-surface-muted text-xs text-ink-muted">
       No photo
     </div>
   );
@@ -493,10 +485,15 @@ const Teams = () => {
         open={Boolean(viewRow)}
         onClose={() => setViewRow(null)}
         title={viewRow?.teamName || "Team details"}
+        badge={
+          viewRow ? `Total players: ${viewPlayers.length}` : undefined
+        }
         items={viewItems}
         topContent={viewRow ? viewPhotoContent : null}
         bottomContent={viewRow ? viewPlayersContent : null}
-        maxWidth="720px"
+        compact
+        scrollBottomOnly
+        maxWidth="760px"
         fullScreenOnMobile
       />
 
