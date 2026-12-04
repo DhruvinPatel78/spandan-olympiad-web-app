@@ -48,12 +48,40 @@ const CustomInput = ({
   maxLength,
 }) => {
   const [showPassword, setShowPassword] = useState(false);
+  const [dragActive, setDragActive] = useState(false);
   const isPassword = type === "password";
   const isDate = type === "date" || type === "datetime-local";
   const isFile = type === "file";
 
   if (isFile) {
     const fileName = typeof value === "string" ? value : value?.name || "";
+
+    const allowDrop = (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+    };
+
+    const handleDragEnter = (event) => {
+      allowDrop(event);
+      if (disabled) return;
+      setDragActive(true);
+    };
+
+    const handleDragLeave = (event) => {
+      allowDrop(event);
+      if (event.currentTarget.contains(event.relatedTarget)) return;
+      setDragActive(false);
+    };
+
+    const handleDrop = (event) => {
+      allowDrop(event);
+      setDragActive(false);
+      if (disabled) return;
+      const file = event.dataTransfer?.files?.[0];
+      if (!file) return;
+      onChange?.({ target: { files: [file], value: "" } });
+    };
+
     return (
       <div className="w-full">
         <FieldLabel
@@ -64,12 +92,22 @@ const CustomInput = ({
         />
         <label
           htmlFor={name}
+          onDragEnter={handleDragEnter}
+          onDragOver={allowDrop}
+          onDragLeave={handleDragLeave}
+          onDrop={handleDrop}
           className={`flex min-h-[40px] cursor-pointer items-center justify-between gap-3 rounded-[10px] border bg-white px-3 py-2 text-sm transition hover:border-primary ${
-            error ? "border-error" : "border-line"
+            dragActive
+              ? "border-primary bg-primary-soft"
+              : error
+                ? "border-error"
+                : "border-line"
           } ${disabled ? "pointer-events-none opacity-60" : ""}`}
         >
           <span className={`truncate ${fileName ? "text-ink" : "text-ink-muted"}`}>
-            {fileName || "No file chosen"}
+            {dragActive
+              ? "Drop image to upload"
+              : fileName || "Drag & drop or browse"}
           </span>
           <span className="shrink-0 rounded-md bg-primary-soft px-2.5 py-1 text-xs font-semibold text-primary">
             Browse
