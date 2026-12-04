@@ -1,5 +1,5 @@
 import toPascalCase from "../toPascalCase";
-import { getCouncilLabel, getRegionCode, getRegionLabel } from "../locationOptions";
+import { getCouncilLabel, getRegionCode } from "../locationOptions";
 import { findPlayerIdByName } from "../teamCaptain";
 
 /**
@@ -57,7 +57,7 @@ export const buildPlayerRecord = (player) => {
       { label: "YSK No", value: player?.yskNo },
       { label: "T-shirt size", value: player?.tShirtSize },
       { label: "Gender", value: toPascalCase(player?.gender) || "—" },
-      { label: "Region", value: getRegionLabel(player?.region) },
+      { label: "Region", value: getRegionCode(player?.region) },
       { label: "Council", value: getCouncilLabel(player?.council) },
     ],
     // Aadhaar is intentionally never exported.
@@ -84,6 +84,7 @@ const TEAM_PLAYER_COLUMNS = [
   { header: "Photo", key: "photo", type: "image", minWidth: 12 },
   { header: "Player Name", key: "name", minWidth: 20 },
   { header: "Role", key: "role", minWidth: 14 },
+  { header: "Date of birth", key: "dateOfBirth", minWidth: 14 },
   { header: "YSK No", key: "yskNo", minWidth: 14 },
   { header: "Mobile", key: "mobile", minWidth: 14 },
   { header: "Gender", key: "gender", minWidth: 10 },
@@ -131,7 +132,7 @@ export const buildTeamRecord = (team) => {
           },
         ]
       : []),
-    { label: "Region", value: getRegionLabel(team?.region) },
+    { label: "Region", value: getRegionCode(team?.region) },
     { label: "Council", value: getCouncilLabel(team?.council) },
     { label: "Captain", value: team?.captain },
     { label: "Vice captain", value: team?.viceCaptain },
@@ -166,7 +167,7 @@ export const buildTeamRecord = (team) => {
         teamType: toPascalCase(team?.teamType),
         sportName: team?.sport?.sportName || "",
         sponsor: team?.sponsor || "",
-        region: getRegionLabel(team?.region),
+        region: getRegionCode(team?.region),
         council: getCouncilLabel(team?.council),
         captain: team?.captain || "",
         viceCaptain: team?.viceCaptain || "",
@@ -186,6 +187,7 @@ export const buildTeamRecord = (team) => {
                 ? "VICE CAPTAIN"
                 : "PLAYER",
           roleShort: role === "captain" ? "C" : role === "viceCaptain" ? "VC" : "",
+          dateOfBirth: player.dateOfBirth || "",
           mobile: player.mobile || "",
           yskNo: player.yskNo || "",
           tShirtSize: player.tShirtSize || "",
@@ -205,6 +207,7 @@ export const buildTeamRecord = (team) => {
               photo: player.photo || null,
               name: fullName(player) || "—",
               role: roleLabel(roleOf(player.id)),
+              dateOfBirth: player.dateOfBirth || "—",
               yskNo: player.yskNo || "—",
               mobile: player.mobile || "—",
               gender: toPascalCase(player.gender) || "—",
@@ -247,6 +250,7 @@ const normalizeMatchTeam = (full, fallback) => {
                   ? "Vice Captain"
                   : "Player",
             roleShort,
+            dateOfBirth: p.dateOfBirth != null ? String(p.dateOfBirth) : "",
             mobile: p.mobile != null ? String(p.mobile) : "",
             yskNo: p.yskNo != null ? String(p.yskNo) : "",
             gender: toPascalCase(p.gender) || "",
@@ -257,7 +261,7 @@ const normalizeMatchTeam = (full, fallback) => {
     : [];
   return {
     teamName: String(src.teamName || "—"),
-    region: getRegionLabel(src.region),
+    region: getRegionCode(src.region),
     council: getCouncilLabel(src.council),
     captain: src.captain != null ? String(src.captain) : "",
     viceCaptain: src.viceCaptain != null ? String(src.viceCaptain) : "",
@@ -308,6 +312,7 @@ export const buildEventExtraTables = (event, team1Full, team2Full) => {
         photo: player.photo || null,
         name: player.name || "—",
         role: player.role || "Player",
+        dateOfBirth: player.dateOfBirth || "—",
         yskNo: player.yskNo || "—",
         mobile: player.mobile || "—",
         gender: player.gender || "—",
@@ -708,7 +713,8 @@ export const buildTeamSportSections = (teams = []) =>
 
 /**
  * Builds the Teams Excel workbook sheets divided by sport:
- * for each sport, first `<Sport> - Teams` list, then `<Sport> - Players` for those teams.
+ * for each sport, first `<Sport> - Teams` list, then one sheet tab per team
+ * listing that team's players (matching the PDF structure).
  */
 export const buildTeamSheets = (teams = []) => {
   const sections = buildTeamSportSections(teams);
@@ -724,42 +730,29 @@ export const buildTeamSheets = (teams = []) => {
       centerCols: [0, 9],
     });
 
-    const childTables = records
-      .map((record) =>
-        (record.extraTables || []).find((table) => table.sheetName === "Players"),
-      )
-      .filter(Boolean);
-    const template = childTables[0];
-    if (template) {
-      const childColumns = [
-        { header: "#", key: "__srNo", minWidth: 6 },
-        { header: "Team Name", key: "__parent", minWidth: 24 },
-        ...template.columns.filter((col) => col.key !== "srNo"),
-      ];
-      const childRows = [];
-      records.forEach((record) => {
-        const table = (record.extraTables || []).find(
-          (entry) => entry.sheetName === "Players",
-        );
-        (table?.rows || []).forEach((row) => {
-          childRows.push({
-            ...row,
-            __srNo: childRows.length + 1,
-            __parent: cellText(record.title),
-          });
-        });
+    records.forEach((record) => {
+      const table = (record.extraTables || []).find(
+        (entry) => entry.sheetName === "Players",
+      );
+      const teamName = cellText(record.title);
+      const teamMeta = record.meta?.team || {};
+      const playerRows = table?.rows || [];
+      const metaParts = [
+        sportName,
+        teamMeta.region,
+        teamMeta.council,
+        teamMeta.captain ? `Captain: ${teamMeta.captain}` : "",
+      ].filter(Boolean);
+
+      sheets.push({
+        name: teamName === "—" ? "Team Players" : teamName,
+        title: `${teamName} Players`,
+        subtitle: `${metaParts.join(" • ")} — Players [Total - ${playerRows.length}]`,
+        columns: table?.columns || TEAM_PLAYER_COLUMNS,
+        rows: playerRows,
+        centerCols: [0],
       });
-      if (childRows.length) {
-        sheets.push({
-          name: `${sportName} - Players`,
-          title: `${sportName} Team Players`,
-          subtitle: `${sportName} Players Records - [Total - ${childRows.length}]`,
-          columns: childColumns,
-          rows: childRows,
-          centerCols: [0],
-        });
-      }
-    }
+    });
   });
 
   return sheets;
@@ -800,7 +793,7 @@ export const recordsToSheets = ({
   const columns = [
     { header: "#", key: "srNo", minWidth: 6, pdfWidth: 7 },
     ...(includePhoto
-      ? [{ header: "Photo", key: "__photo", type: "image", minWidth: 11, pdfWidth: 14 }]
+      ? [{ header: "Photo", key: "__photo", type: "image", minWidth: 11, pdfWidth: 18 }]
       : []),
     { header: nameHeader, key: "__name", minWidth: 24 },
     ...(hasSubtitle ? [{ header: "Summary", key: "__subtitle", minWidth: 28 }] : []),

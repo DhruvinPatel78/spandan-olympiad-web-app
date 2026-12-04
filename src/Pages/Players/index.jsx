@@ -34,6 +34,7 @@ import {
 import toPascalCase from "../../util/toPascalCase.js";
 import { useExportRegistration } from "../../util/export/exportContext";
 import { buildPlayerRecord } from "../../util/export/exportRecords";
+import usePagination from "../../util/usePagination";
 import useRowSelection from "../../util/useRowSelection";
 import {
     COUNCIL_OPTIONS,
@@ -177,6 +178,7 @@ const Players = () => {
     const [uploadingAadhar, setUploadingAadhar] = useState(false);
     const [cropState, setCropState] = useState(null);
     const [previewImage, setPreviewImage] = useState(null);
+    const { page, limit, pageRef, limitRef, loadPage } = usePagination();
     const { selectedIds, setSelectedIds } = useRowSelection(rows);
 
     useExportRegistration({
@@ -198,7 +200,7 @@ const Players = () => {
         setQ("");
         filtersRef.current = emptyPlayerFilters;
         setFilters(emptyPlayerFilters);
-        loadPlayers("", emptyPlayerFilters);
+        loadPlayers("", emptyPlayerFilters, 1);
     };
 
     const commitPlayerFilters = (previous, next) => {
@@ -241,31 +243,44 @@ const Players = () => {
         return REGION_OPTIONS.filter((option) => allowed.has(option.value));
     }, [filters.councils, filters.regions]);
 
-    const loadPlayers = useCallback(async (search = "", activeFilters = filtersRef.current) => {
-        const applied = activeFilters || emptyPlayerFilters;
-        const asList = (items) => (items?.length ? items.join(",") : undefined);
-        setLoading(true);
-        setError("");
-        try {
-            const params = {
-                q: search || undefined,
-                region: asList(applied.regions),
-                council: asList(applied.councils),
-                gender: asList(applied.genders),
-                tShirtSize: asList(applied.tShirtSizes),
-            };
-            const res = await listPlayers({ ...params, limit: 100 });
-            setAppliedParams(params);
-            setRows(res.data || []);
-            setTotal(res.total || 0);
-        } catch (err) {
-            setError(err.response?.data?.message || "Could not load players.");
-            setRows([]);
-            setTotal(0);
-        } finally {
-            setLoading(false);
-        }
-    }, []);
+    const loadPlayers = useCallback(
+        async (
+            search = "",
+            activeFilters = filtersRef.current,
+            nextPage = pageRef.current,
+            nextLimit = limitRef.current,
+        ) => {
+            const applied = activeFilters || emptyPlayerFilters;
+            const asList = (items) => (items?.length ? items.join(",") : undefined);
+            setLoading(true);
+            setError("");
+            try {
+                const params = {
+                    q: search || undefined,
+                    region: asList(applied.regions),
+                    council: asList(applied.councils),
+                    gender: asList(applied.genders),
+                    tShirtSize: asList(applied.tShirtSizes),
+                };
+                const result = await loadPage(
+                    listPlayers,
+                    params,
+                    nextPage,
+                    nextLimit,
+                );
+                setAppliedParams(params);
+                setRows(result.rows);
+                setTotal(result.total);
+            } catch (err) {
+                setError(err.response?.data?.message || "Could not load players.");
+                setRows([]);
+                setTotal(0);
+            } finally {
+                setLoading(false);
+            }
+        },
+        [limitRef, loadPage, pageRef],
+    );
 
     useEffect(() => {
         loadPlayers();
@@ -722,7 +737,13 @@ const Players = () => {
 
     // Same builder as the bulk Export, so the card and the exports never drift apart.
     const viewRecord = viewRow ? buildPlayerRecord(viewRow) : null;
-    const viewItems = viewRecord?.items || [];
+    const viewItems = viewRecord
+        ? viewRecord.items.map((item) =>
+              item.label === "Region"
+                  ? { ...item, value: getRegionLabel(viewRow.region) }
+                  : item,
+          )
+        : [];
 
     const viewPhotoContent = viewRow?.photo?.url ? (
         <button
@@ -807,7 +828,7 @@ const Players = () => {
                     const next = e.target.value;
                     setQ(next);
                     if (!next.trim() && playerFiltersEmpty(filtersRef.current)) {
-                        loadPlayers("", emptyPlayerFilters);
+                        loadPlayers("", emptyPlayerFilters, 1);
                     }
                 }}
                 onApply={() => {
@@ -815,7 +836,7 @@ const Players = () => {
                         resetPlayerList();
                         return;
                     }
-                    loadPlayers(q);
+                    loadPlayers(q, filtersRef.current, 1);
                 }}
                 onReset={resetPlayerList}
             >
@@ -872,6 +893,13 @@ const Players = () => {
                 selectable
                 selectedIds={selectedIds}
                 onSelectionChange={setSelectedIds}
+                pagination={{
+                    page,
+                    limit,
+                    total,
+                    onPageChange: (nextPage) => loadPlayers(q, filtersRef.current, nextPage),
+                    onLimitChange: (nextLimit) => loadPlayers(q, filtersRef.current, 1, nextLimit),
+                }}
                 renderMobileCard={(row) => (
                     <PlayerMobileCard
                         player={row}
@@ -1150,6 +1178,7 @@ const Players = () => {
                 topContent={viewRow ? viewPhotoContent : null}
                 bottomContent={viewRow ? viewAadhaarContent : null}
                 exportRecordType="player"
+                exportItems={viewRecord?.items || []}
                 exportImages={viewRecord?.images || []}
                 maxWidth="640px"
                 fullScreenOnMobile

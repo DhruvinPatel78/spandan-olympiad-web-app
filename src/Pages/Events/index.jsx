@@ -34,6 +34,7 @@ import {
   sportLabel,
   teamLabel,
 } from "../../util/export/exportRecords";
+import usePagination from "../../util/usePagination";
 import useRowSelection from "../../util/useRowSelection";
 import { getAllSports } from "../../util/sportApi";
 import toPascalCase from "../../util/toPascalCase";
@@ -141,6 +142,7 @@ const Events = () => {
   const [sports, setSports] = useState([]);
   const [error, setError] = useState("");
   const filtersRef = useRef(emptyEventFilters);
+  const { page, limit, pageRef, limitRef, loadPage } = usePagination();
   const { selectedIds, setSelectedIds } = useRowSelection(rows);
 
   useExportRegistration({
@@ -154,7 +156,7 @@ const Events = () => {
     setQ("");
     filtersRef.current = emptyEventFilters;
     setFilters(emptyEventFilters);
-    loadEvents("", emptyEventFilters);
+    loadEvents("", emptyEventFilters, 1);
   };
 
   const commitEventFilters = (previous, next) => {
@@ -200,31 +202,39 @@ const Events = () => {
     [sports, filters.sports],
   );
 
-  const loadEvents = useCallback(async (search = "", activeFilters = filtersRef.current) => {
-    const applied = activeFilters || emptyEventFilters;
-    const asList = (items) => (items?.length ? items.join(",") : undefined);
-    setLoading(true);
-    setError("");
-    try {
-      const params = {
-        q: search || undefined,
-        eventType: asList(applied.eventTypes),
-        sport: asList(applied.sports),
-        ground: asList(applied.grounds),
-        status: asList(applied.statuses),
-      };
-      const res = await listEvents({ ...params, limit: 100 });
-      setAppliedParams(params);
-      setRows(res.data || []);
-      setTotal(res.total || 0);
-    } catch (err) {
-      setError(err.response?.data?.message || "Could not load events.");
-      setRows([]);
-      setTotal(0);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const loadEvents = useCallback(
+    async (
+      search = "",
+      activeFilters = filtersRef.current,
+      nextPage = pageRef.current,
+      nextLimit = limitRef.current,
+    ) => {
+      const applied = activeFilters || emptyEventFilters;
+      const asList = (items) => (items?.length ? items.join(",") : undefined);
+      setLoading(true);
+      setError("");
+      try {
+        const params = {
+          q: search || undefined,
+          eventType: asList(applied.eventTypes),
+          sport: asList(applied.sports),
+          ground: asList(applied.grounds),
+          status: asList(applied.statuses),
+        };
+        const result = await loadPage(listEvents, params, nextPage, nextLimit);
+        setAppliedParams(params);
+        setRows(result.rows);
+        setTotal(result.total);
+      } catch (err) {
+        setError(err.response?.data?.message || "Could not load events.");
+        setRows([]);
+        setTotal(0);
+      } finally {
+        setLoading(false);
+      }
+    },
+    [limitRef, loadPage, pageRef],
+  );
 
   useEffect(() => {
     loadEvents();
@@ -449,7 +459,7 @@ const Events = () => {
           const next = e.target.value;
           setQ(next);
           if (!next.trim() && eventFiltersEmpty(filtersRef.current)) {
-            loadEvents("", emptyEventFilters);
+            loadEvents("", emptyEventFilters, 1);
           }
         }}
         onApply={() => {
@@ -457,7 +467,7 @@ const Events = () => {
             resetEventList();
             return;
           }
-          loadEvents(q);
+          loadEvents(q, filtersRef.current, 1);
         }}
         onReset={resetEventList}
       >
@@ -512,6 +522,13 @@ const Events = () => {
         selectable
         selectedIds={selectedIds}
         onSelectionChange={setSelectedIds}
+        pagination={{
+          page,
+          limit,
+          total,
+          onPageChange: (nextPage) => loadEvents(q, filtersRef.current, nextPage),
+          onLimitChange: (nextLimit) => loadEvents(q, filtersRef.current, 1, nextLimit),
+        }}
         renderMobileCard={(row) => (
           <EventMobileCard
             event={row}

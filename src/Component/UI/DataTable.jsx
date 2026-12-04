@@ -4,6 +4,7 @@ import {
   TableBody,
   TableCell,
   TableHead,
+  TablePagination,
   TableRow,
 } from "@mui/material";
 import Card from "./Card";
@@ -156,73 +157,128 @@ const MobileCards = ({
   );
 };
 
-const DesktopTable = ({ columns, rows, emptyText, getRowId, selection }) => (
-  <Card padded={false} className="hidden overflow-auto md:block">
-    <Table size="small">
-      <TableHead>
-        <TableRow>
-          {selection ? (
-            <TableCell padding="checkbox" sx={{ width: 48 }}>
-              <Checkbox
-                size="small"
-                checked={selection.allSelected}
-                indeterminate={selection.someSelected && !selection.allSelected}
-                disabled={!rows.length}
-                onChange={selection.toggleAll}
-                slotProps={{ input: { "aria-label": "Select all rows" } }}
-              />
-            </TableCell>
-          ) : null}
-          {columns.map((col) => (
-            <TableCell key={col.key || col.label} align={col.align}>
-              {col.label}
-            </TableCell>
-          ))}
-        </TableRow>
-      </TableHead>
-      <TableBody>
-        {rows.length === 0 ? (
+const DEFAULT_PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
+
+const PaginationControl = ({ pagination, mobile = false }) => {
+  const limit = Math.max(1, Number(pagination.limit) || 10);
+  const totalCount = Math.max(0, Number(pagination.total) || 0);
+  const maxPage = Math.max(0, Math.ceil(totalCount / limit) - 1);
+  const currentPage = Math.min(Math.max(0, (Number(pagination.page) || 1) - 1), maxPage);
+
+  return (
+    <TablePagination
+      component="div"
+      count={totalCount}
+      page={currentPage}
+      onPageChange={(_, nextPage) => pagination.onPageChange?.(nextPage + 1)}
+      rowsPerPage={limit}
+      onRowsPerPageChange={(event) => {
+        const nextSize = parseInt(event.target.value, 10) || 10;
+        pagination.onLimitChange?.(nextSize);
+      }}
+      rowsPerPageOptions={pagination.pageSizeOptions || DEFAULT_PAGE_SIZE_OPTIONS}
+      labelRowsPerPage={mobile ? "" : "Rows per page:"}
+      sx={
+        mobile
+          ? {
+              width: "100%",
+              "& .MuiTablePagination-toolbar": {
+                paddingLeft: 1,
+                paddingRight: 1,
+              },
+            }
+          : undefined
+      }
+    />
+  );
+};
+
+const DesktopTable = ({
+  columns,
+  rows,
+  emptyText,
+  getRowId,
+  selection,
+  pagination,
+}) => {
+  const showPagination = Boolean(
+    pagination && (Number(pagination.total) > 0 || rows.length > 0),
+  );
+
+  return (
+    <Card padded={false} className="hidden overflow-auto md:block">
+      <Table size="small">
+        <TableHead>
           <TableRow>
-            <TableCell
-              colSpan={(columns.length || 1) + (selection ? 1 : 0)}
-              align="center"
-            >
-              <span className="block py-10 text-ink-muted">{emptyText}</span>
-            </TableCell>
+            {selection ? (
+              <TableCell padding="checkbox" sx={{ width: 48 }}>
+                <Checkbox
+                  size="small"
+                  checked={selection.allSelected}
+                  indeterminate={selection.someSelected && !selection.allSelected}
+                  disabled={!rows.length}
+                  onChange={selection.toggleAll}
+                  slotProps={{ input: { "aria-label": "Select all rows" } }}
+                />
+              </TableCell>
+            ) : null}
+            {columns.map((col) => (
+              <TableCell key={col.key || col.label} align={col.align}>
+                {col.label}
+              </TableCell>
+            ))}
           </TableRow>
-        ) : (
-          rows.map((row) => {
-            const id = String(getRowId(row));
-            const isSelected = Boolean(selection?.selected.has(id));
-            return (
-              <TableRow key={id} hover selected={isSelected}>
-                {selection ? (
-                  <TableCell padding="checkbox">
-                    <Checkbox
-                      size="small"
-                      checked={isSelected}
-                      onChange={() => selection.toggle(id)}
-                      slotProps={{ input: { "aria-label": "Select row" } }}
-                    />
-                  </TableCell>
-                ) : null}
-                {columns.map((col) => (
-                  <TableCell key={col.key || col.label} align={col.align}>
-                    {cellValue(col, row)}
-                  </TableCell>
-                ))}
-              </TableRow>
-            );
-          })
-        )}
-      </TableBody>
-    </Table>
-  </Card>
-);
+        </TableHead>
+        <TableBody>
+          {rows.length === 0 ? (
+            <TableRow>
+              <TableCell
+                colSpan={(columns.length || 1) + (selection ? 1 : 0)}
+                align="center"
+              >
+                <span className="block py-10 text-ink-muted">{emptyText}</span>
+              </TableCell>
+            </TableRow>
+          ) : (
+            rows.map((row) => {
+              const id = String(getRowId(row));
+              const isSelected = Boolean(selection?.selected.has(id));
+              return (
+                <TableRow key={id} hover selected={isSelected}>
+                  {selection ? (
+                    <TableCell padding="checkbox">
+                      <Checkbox
+                        size="small"
+                        checked={isSelected}
+                        onChange={() => selection.toggle(id)}
+                        slotProps={{ input: { "aria-label": "Select row" } }}
+                      />
+                    </TableCell>
+                  ) : null}
+                  {columns.map((col) => (
+                    <TableCell key={col.key || col.label} align={col.align}>
+                      {cellValue(col, row)}
+                    </TableCell>
+                  ))}
+                </TableRow>
+              );
+            })
+          )}
+        </TableBody>
+      </Table>
+      {showPagination ? (
+        <div className="flex w-full justify-end overflow-x-auto border-t border-line bg-surface p-2">
+          <PaginationControl pagination={pagination} />
+        </div>
+      ) : null}
+    </Card>
+  );
+};
 
 /**
  * Responsive data table. Pass `selectable`, `selectedIds` and `onSelectionChange`
  * to show row checkboxes (the selection bar then offers "Export PDF" / "Export Excel" for the ticked rows).
+ * Pass `pagination` (`{ page, limit, total, onPageChange, onLimitChange }`) to show page controls.
  */
 const DataTable = ({
   columns = [],
@@ -233,6 +289,7 @@ const DataTable = ({
   selectable = false,
   selectedIds = [],
   onSelectionChange,
+  pagination = null,
 }) => {
   let selection = null;
   if (selectable && typeof onSelectionChange === "function") {
@@ -281,12 +338,18 @@ const DataTable = ({
         renderMobileCard={renderMobileCard}
         selection={selection}
       />
+      {pagination && (Number(pagination.total) > 0 || rows.length > 0) ? (
+        <div className="mt-3 w-full overflow-x-auto rounded-xl border border-line bg-surface md:hidden">
+          <PaginationControl pagination={pagination} mobile />
+        </div>
+      ) : null}
       <DesktopTable
         columns={columns}
         rows={rows}
         emptyText={emptyText}
         getRowId={getRowId}
         selection={selection}
+        pagination={pagination}
       />
     </>
   );

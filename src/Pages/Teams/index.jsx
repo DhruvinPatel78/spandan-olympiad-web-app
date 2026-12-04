@@ -35,6 +35,7 @@ import {
 import toPascalCase from "../../util/toPascalCase";
 import { useExportRegistration } from "../../util/export/exportContext";
 import { buildTeamRecord } from "../../util/export/exportRecords";
+import usePagination from "../../util/usePagination";
 import useRowSelection from "../../util/useRowSelection";
 
 const TEAM_TYPE_OPTIONS = [
@@ -73,6 +74,7 @@ const Teams = () => {
   const [error, setError] = useState("");
   const [previewImage, setPreviewImage] = useState(null);
   const filtersRef = useRef(emptyTeamFilters);
+  const { page, limit, pageRef, limitRef, loadPage } = usePagination();
   const { selectedIds, setSelectedIds } = useRowSelection(rows);
 
   useExportRegistration({
@@ -86,7 +88,7 @@ const Teams = () => {
     setQ("");
     filtersRef.current = emptyTeamFilters;
     setFilters(emptyTeamFilters);
-    loadTeams("", emptyTeamFilters);
+    loadTeams("", emptyTeamFilters, 1);
   };
 
   const commitTeamFilters = (previous, next) => {
@@ -138,31 +140,39 @@ const Teams = () => {
     [sports],
   );
 
-  const loadTeams = useCallback(async (search = "", activeFilters = filtersRef.current) => {
-    const applied = activeFilters || emptyTeamFilters;
-    const asList = (items) => (items?.length ? items.join(",") : undefined);
-    setLoading(true);
-    setError("");
-    try {
-      const params = {
-        q: search || undefined,
-        region: asList(applied.regions),
-        council: asList(applied.councils),
-        sport: asList(applied.sports),
-        teamType: asList(applied.teamTypes),
-      };
-      const res = await listTeams({ ...params, limit: 100 });
-      setAppliedParams(params);
-      setRows(res.data || []);
-      setTotal(res.total || 0);
-    } catch (err) {
-      setError(err.response?.data?.message || "Could not load teams.");
-      setRows([]);
-      setTotal(0);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const loadTeams = useCallback(
+    async (
+      search = "",
+      activeFilters = filtersRef.current,
+      nextPage = pageRef.current,
+      nextLimit = limitRef.current,
+    ) => {
+      const applied = activeFilters || emptyTeamFilters;
+      const asList = (items) => (items?.length ? items.join(",") : undefined);
+      setLoading(true);
+      setError("");
+      try {
+        const params = {
+          q: search || undefined,
+          region: asList(applied.regions),
+          council: asList(applied.councils),
+          sport: asList(applied.sports),
+          teamType: asList(applied.teamTypes),
+        };
+        const result = await loadPage(listTeams, params, nextPage, nextLimit);
+        setAppliedParams(params);
+        setRows(result.rows);
+        setTotal(result.total);
+      } catch (err) {
+        setError(err.response?.data?.message || "Could not load teams.");
+        setRows([]);
+        setTotal(0);
+      } finally {
+        setLoading(false);
+      }
+    },
+    [limitRef, loadPage, pageRef],
+  );
 
   useEffect(() => {
     loadTeams();
@@ -442,7 +452,7 @@ const Teams = () => {
           const next = e.target.value;
           setQ(next);
           if (!next.trim() && teamFiltersEmpty(filtersRef.current)) {
-            loadTeams("", emptyTeamFilters);
+            loadTeams("", emptyTeamFilters, 1);
           }
         }}
         onApply={() => {
@@ -450,7 +460,7 @@ const Teams = () => {
             resetTeamList();
             return;
           }
-          loadTeams(q);
+          loadTeams(q, filtersRef.current, 1);
         }}
         onReset={resetTeamList}
       >
@@ -505,6 +515,13 @@ const Teams = () => {
         selectable
         selectedIds={selectedIds}
         onSelectionChange={setSelectedIds}
+        pagination={{
+          page,
+          limit,
+          total,
+          onPageChange: (nextPage) => loadTeams(q, filtersRef.current, nextPage),
+          onLimitChange: (nextLimit) => loadTeams(q, filtersRef.current, 1, nextLimit),
+        }}
         renderMobileCard={(row) => (
           <TeamMobileCard
             team={row}
@@ -529,6 +546,7 @@ const Teams = () => {
         topContent={viewRow ? viewPhotoContent : null}
         bottomContent={viewRow ? viewPlayersContent : null}
         exportRecordType="team"
+        exportItems={viewRecord?.items || []}
         exportMeta={viewRecord?.meta || null}
         exportImages={viewRecord?.images || []}
         exportExtraTables={viewRecord?.extraTables || []}

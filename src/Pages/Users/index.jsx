@@ -26,6 +26,7 @@ import {
   updateUser,
 } from "../../util/userApi";
 import { useExportRegistration } from "../../util/export/exportContext";
+import usePagination from "../../util/usePagination";
 import useRowSelection from "../../util/useRowSelection";
 
 const buildAutoUserName = (firstName = "", lastName = "") => {
@@ -63,6 +64,7 @@ const Users = () => {
   const [q, setQ] = useState("");
   const [error, setError] = useState("");
   const [appliedParams, setAppliedParams] = useState({});
+  const { page, limit, pageRef, limitRef, loadPage } = usePagination();
   const { selectedIds, setSelectedIds } = useRowSelection(rows);
 
   useExportRegistration({
@@ -72,26 +74,33 @@ const Users = () => {
     total,
   });
 
-  const loadUsers = useCallback(async (search = "") => {
-    setLoading(true);
-    setError("");
-    try {
-      const params = {
-        staffOnly: true,
-        q: search || undefined,
-      };
-      const res = await listUsers({ ...params, limit: 100 });
-      setAppliedParams(params);
-      setRows(res.data || []);
-      setTotal(res.total || 0);
-    } catch (err) {
-      setError(err.response?.data?.message || "Could not load users.");
-      setRows([]);
-      setTotal(0);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const loadUsers = useCallback(
+    async (
+      search = "",
+      nextPage = pageRef.current,
+      nextLimit = limitRef.current,
+    ) => {
+      setLoading(true);
+      setError("");
+      try {
+        const params = {
+          staffOnly: true,
+          q: search || undefined,
+        };
+        const result = await loadPage(listUsers, params, nextPage, nextLimit);
+        setAppliedParams(params);
+        setRows(result.rows);
+        setTotal(result.total);
+      } catch (err) {
+        setError(err.response?.data?.message || "Could not load users.");
+        setRows([]);
+        setTotal(0);
+      } finally {
+        setLoading(false);
+      }
+    },
+    [limitRef, loadPage, pageRef],
+  );
 
   useEffect(() => {
     loadUsers();
@@ -391,10 +400,10 @@ const Users = () => {
         exportable
         value={q}
         onChange={(e) => setQ(e.target.value)}
-        onApply={() => loadUsers(q)}
+        onApply={() => loadUsers(q, 1)}
         onReset={() => {
           setQ("");
-          loadUsers("");
+          loadUsers("", 1);
         }}
       />
 
@@ -409,6 +418,13 @@ const Users = () => {
         selectable
         selectedIds={selectedIds}
         onSelectionChange={setSelectedIds}
+        pagination={{
+          page,
+          limit,
+          total,
+          onPageChange: (nextPage) => loadUsers(q, nextPage),
+          onLimitChange: (nextLimit) => loadUsers(q, 1, nextLimit),
+        }}
       />
 
       <FormModal

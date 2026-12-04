@@ -41,6 +41,7 @@ export default function DetailModal({
   compact = false,
   exportable = true,
   exportRecordType = "default",
+  exportItems = null,
   exportImages = [],
   exportExtraTables = [],
   exportMeta = null,
@@ -67,7 +68,7 @@ export default function DetailModal({
         title: title || "Record Details",
         subtitle,
         badge,
-        items,
+        items: exportItems || items,
         images: exportImages,
         extraTables: Array.isArray(preparedExtraTables)
           ? preparedExtraTables

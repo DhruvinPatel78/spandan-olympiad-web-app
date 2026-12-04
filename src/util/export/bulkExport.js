@@ -39,6 +39,7 @@ const EXPORT_MODULES = {
     kind: "cards",
     listFn: listPlayers,
     maxRecords: 5000,
+    pdfRowsPerPage: 10,
     buildRecords: async (rows) => rows.map(buildPlayerRecord),
     excel: {
       sheetName: "Players",
@@ -250,6 +251,7 @@ export const runBulkExport = async ({
       subtitle: `${scopeLabel} • ${count} ${config.label}`,
       columns: mainSheet.columns,
       rows: mainSheet.rows,
+      rowsPerPage: config.pdfRowsPerPage || 0,
       fileBase,
       filtered,
       generatedBy,

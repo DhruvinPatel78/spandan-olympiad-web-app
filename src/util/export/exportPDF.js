@@ -175,7 +175,7 @@ const drawStadiumHeader = (doc, { title, pillText, logoDataUrl, titleFontSize = 
     w: 22,
     h: 25,
     imgDataUrl: logoDataUrl,
-    caption: "2025-27",
+    caption: "2027",
   });
 
   doc.setFont("helvetica", "bold");
@@ -329,7 +329,7 @@ const renderTeamPosterPDF = async (
       w: 23,
       h: 26,
       imgDataUrl: logoDataUrl,
-      caption: "2025-27",
+      caption: "2027",
     });
 
     // Center header typography
@@ -468,7 +468,7 @@ const renderTeamPosterPDF = async (
     const photoX = x + 1.8;
     const photoY = y + 1.8;
     const photoW = cardW - 3.6;
-    const photoH = 32.5;
+    const photoH = 30.5;
     if (player.photoInfo?.dataUrl) {
       drawFittedImage(doc, player.photoInfo, photoX, photoY, photoW, photoH);
     } else if (silhouetteDataUrl) {
@@ -481,8 +481,8 @@ const renderTeamPosterPDF = async (
 
     const plateX = x - 0.6;
     const plateW = cardW + 1.2;
-    const plateY = y + 33.2;
-    const plateH = 16.5;
+    const plateY = y + 31.2;
+    const plateH = 18.8;
 
     doc.setFillColor(...(isLeader ? PDF_COLORS.primary : PDF_COLORS.softTint));
     doc.setDrawColor(...(isLeader ? PDF_COLORS.primaryDark : PDF_COLORS.border));
@@ -491,32 +491,37 @@ const renderTeamPosterPDF = async (
 
     doc.setDrawColor(...(isLeader ? PDF_COLORS.softTint : PDF_COLORS.border));
     doc.setLineWidth(0.25);
-    doc.line(plateX + 2.5, plateY + 6.4, plateX + plateW - 2.5, plateY + 6.4);
+    doc.line(plateX + 2.5, plateY + 5.8, plateX + plateW - 2.5, plateY + 5.8);
 
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(7.1);
+    doc.setFontSize(7.0);
     doc.setTextColor(...(isLeader ? PDF_COLORS.white : PDF_COLORS.ink));
     const nameStr = doc.splitTextToSize(String(player.name || "—").toUpperCase(), plateW - 3.5)[0] || "—";
-    doc.text(nameStr, plateX + plateW / 2, plateY + 4.7, { align: "center" });
+    doc.text(nameStr, plateX + plateW / 2, plateY + 4.3, { align: "center" });
 
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(5.7);
+    doc.setFontSize(5.5);
     doc.setTextColor(...(isLeader ? PDF_COLORS.softTint : PDF_COLORS.primaryDark));
     const roleLabel = player.role || "PLAYER";
     const mobPart = player.mobile ? `Mo: ${player.mobile}` : "";
     const line2 = mobPart ? `${roleLabel} | ${mobPart}` : roleLabel;
-    doc.text(doc.splitTextToSize(line2, plateW - 3)[0] || "", plateX + plateW / 2, plateY + 10.3, {
+    doc.text(doc.splitTextToSize(line2, plateW - 3)[0] || "", plateX + plateW / 2, plateY + 9.4, {
       align: "center",
     });
 
     doc.setFont("helvetica", "normal");
-    doc.setFontSize(5.7);
+    doc.setFontSize(5.5);
     doc.setTextColor(...(isLeader ? PDF_COLORS.white : PDF_COLORS.muted));
     const subParts = [];
     if (player.yskNo) subParts.push(`YSK: ${player.yskNo}`);
     if (player.tShirtSize) subParts.push(`Size: ${player.tShirtSize}`);
     const line3 = subParts.length ? subParts.join(" | ") : player.gender || "";
-    doc.text(doc.splitTextToSize(line3, plateW - 3)[0] || "", plateX + plateW / 2, plateY + 14.3, {
+    doc.text(doc.splitTextToSize(line3, plateW - 3)[0] || "", plateX + plateW / 2, plateY + 13.2, {
+      align: "center",
+    });
+
+    const dobLine = player.dateOfBirth ? `DOB: ${player.dateOfBirth}` : "DOB: —";
+    doc.text(doc.splitTextToSize(dobLine, plateW - 3)[0] || "", plateX + plateW / 2, plateY + 17.0, {
       align: "center",
     });
   };
@@ -612,7 +617,7 @@ const renderEventPosterPDF = async (doc, { title, items, meta, logoDataUrl }) =>
     w: 22,
     h: 24,
     imgDataUrl: logoDataUrl,
-    caption: "ESTD 1972",
+    caption: "2027",
   });
   drawShieldBadge(doc, {
     x: pageWidth - 32.5,
@@ -620,7 +625,7 @@ const renderEventPosterPDF = async (doc, { title, items, meta, logoDataUrl }) =>
     w: 22,
     h: 24,
     imgDataUrl: logoDataUrl,
-    caption: "2025-27",
+    caption: "2027",
   });
 
   doc.setFont("helvetica", "bold");
@@ -754,6 +759,7 @@ const renderEventPosterPDF = async (doc, { title, items, meta, logoDataUrl }) =>
         if (p.mobile != null && String(p.mobile).trim()) details.push(String(p.mobile));
         if (p.yskNo != null && String(p.yskNo).trim()) details.push(`YSK: ${String(p.yskNo)}`);
         if (p.tShirtSize != null && String(p.tShirtSize).trim()) details.push(`Size: ${String(p.tShirtSize)}`);
+        if (p.dateOfBirth != null && String(p.dateOfBirth).trim()) details.push(`DOB: ${String(p.dateOfBirth)}`);
         doc.setFont("helvetica", "normal");
         doc.setFontSize(6.2);
         doc.setTextColor(...PDF_COLORS.muted);
@@ -1071,6 +1077,7 @@ const renderRowsTable = (
     thumbMap,
     logoDataUrl,
     onPageDrawn,
+    rowsPerPage = 0,
   },
 ) => {
   const margin = 8;
@@ -1122,62 +1129,93 @@ const renderRowsTable = (
           ? 1.5
           : 1.2;
 
-  autoTable(doc, {
-    startY: STADIUM_CONTENT_TOP,
-    margin: { left: margin, right: margin, top: STADIUM_COMPACT_TOP, bottom: STADIUM_BOTTOM_MARGIN },
-    tableWidth: printableWidth,
-    head: [columns.map((col) => col.header)],
-    body: rows.map((row) =>
-      columns.map((col) => {
-        if (col.type === "image") {
-          const info = thumbMap.get(imageRefKey(row[col.key]));
-          return info?.dataUrl ? "" : "—";
+  const rowChunks =
+    rowsPerPage > 0
+      ? Array.from({ length: Math.ceil(rows.length / rowsPerPage) }, (_, i) =>
+          rows.slice(i * rowsPerPage, (i + 1) * rowsPerPage),
+        )
+      : [rows];
+  const minCellHeight = hasImageCol
+    ? rowsPerPage > 0 && rowsPerPage <= 10
+      ? 20.5
+      : rowsPerPage > 0
+        ? 16.5
+        : 14
+    : undefined;
+
+  rowChunks.forEach((chunkRows, chunkIdx) => {
+    if (chunkIdx > 0) doc.addPage();
+    autoTable(doc, {
+      startY: chunkIdx === 0 ? STADIUM_CONTENT_TOP : STADIUM_COMPACT_TOP,
+      margin: {
+        left: margin,
+        right: margin,
+        top: STADIUM_COMPACT_TOP,
+        bottom: STADIUM_BOTTOM_MARGIN,
+      },
+      tableWidth: printableWidth,
+      head: [columns.map((col) => col.header)],
+      body: chunkRows.map((row) =>
+        columns.map((col) => {
+          if (col.type === "image") {
+            const info = thumbMap.get(imageRefKey(row[col.key]));
+            return info?.dataUrl ? "" : "—";
+          }
+          return String(row[col.key] ?? "—") || "—";
+        }),
+      ),
+      showHead: "everyPage",
+      rowPageBreak: "avoid",
+      theme: "grid",
+      ...STADIUM_TABLE_STYLES,
+      styles: {
+        ...STADIUM_TABLE_STYLES.styles,
+        fontSize: bodyFontSize,
+        cellPadding,
+        ...(minCellHeight ? { minCellHeight } : {}),
+      },
+      headStyles: {
+        ...STADIUM_TABLE_STYLES.headStyles,
+        fontSize: Math.min(8.8, bodyFontSize + 0.5),
+        cellPadding: Math.max(1.2, cellPadding),
+      },
+      columnStyles,
+      didDrawCell: (data) => {
+        if (data.section !== "body") return;
+        const col = columns[data.column.index];
+        if (col?.type !== "image") return;
+        const row = chunkRows[data.row.index];
+        const info = thumbMap.get(imageRefKey(row?.[col.key]));
+        if (!info?.dataUrl) return;
+        const pad = rowsPerPage > 0 && rowsPerPage <= 10 ? 0.8 : 1.2;
+        const innerPad = rowsPerPage > 0 && rowsPerPage <= 10 ? 0.25 : 0.4;
+        const boxW = Math.max(4, data.cell.width - pad * 2);
+        const boxH = Math.max(4, data.cell.height - pad * 2);
+        const boxX = data.cell.x + pad;
+        const boxY = data.cell.y + pad;
+        doc.setFillColor(...PDF_COLORS.white);
+        doc.setDrawColor(...PDF_COLORS.border);
+        doc.setLineWidth(0.2);
+        doc.roundedRect(boxX, boxY, boxW, boxH, 1, 1, "FD");
+        drawFittedImage(
+          doc,
+          info,
+          boxX + innerPad,
+          boxY + innerPad,
+          boxW - innerPad * 2,
+          boxH - innerPad * 2,
+        );
+      },
+      willDrawPage: ({ pageNumber }) => {
+        drawStadiumBackground(doc, "team");
+        if (chunkIdx === 0 && pageNumber === 1) {
+          drawStadiumHeader(doc, { title, pillText, logoDataUrl });
+        } else {
+          drawStadiumCompactHeader(doc, { title });
         }
-        return String(row[col.key] ?? "—") || "—";
-      }),
-    ),
-    showHead: "everyPage",
-    theme: "grid",
-    ...STADIUM_TABLE_STYLES,
-    styles: {
-      ...STADIUM_TABLE_STYLES.styles,
-      fontSize: bodyFontSize,
-      cellPadding,
-      ...(hasImageCol ? { minCellHeight: 14 } : {}),
-    },
-    headStyles: {
-      ...STADIUM_TABLE_STYLES.headStyles,
-      fontSize: Math.min(8.8, bodyFontSize + 0.5),
-      cellPadding: Math.max(1.2, cellPadding),
-    },
-    columnStyles,
-    didDrawCell: (data) => {
-      if (data.section !== "body") return;
-      const col = columns[data.column.index];
-      if (col?.type !== "image") return;
-      const row = rows[data.row.index];
-      const info = thumbMap.get(imageRefKey(row?.[col.key]));
-      if (!info?.dataUrl) return;
-      const pad = 1.2;
-      const boxW = Math.max(4, data.cell.width - pad * 2);
-      const boxH = Math.max(4, data.cell.height - pad * 2);
-      const boxX = data.cell.x + pad;
-      const boxY = data.cell.y + pad;
-      doc.setFillColor(...PDF_COLORS.white);
-      doc.setDrawColor(...PDF_COLORS.border);
-      doc.setLineWidth(0.2);
-      doc.roundedRect(boxX, boxY, boxW, boxH, 1, 1, "FD");
-      drawFittedImage(doc, info, boxX + 0.4, boxY + 0.4, boxW - 0.8, boxH - 0.8);
-    },
-    willDrawPage: ({ pageNumber }) => {
-      drawStadiumBackground(doc, "team");
-      if (pageNumber === 1) {
-        drawStadiumHeader(doc, { title, pillText, logoDataUrl });
-      } else {
-        drawStadiumCompactHeader(doc, { title });
-      }
-      onPageDrawn?.(doc.getNumberOfPages());
-    },
+        onPageDrawn?.(doc.getNumberOfPages());
+      },
+    });
   });
 };
 
@@ -1190,6 +1228,7 @@ export const exportRowsToPDF = async ({
   subtitle = "",
   columns = [],
   rows = [],
+  rowsPerPage = 0,
   fileBase = "Records",
   filtered = false,
   generatedBy = "",
@@ -1219,6 +1258,7 @@ export const exportRowsToPDF = async ({
     pillText,
     columns,
     rows,
+    rowsPerPage,
     thumbMap,
     logoDataUrl,
   });
