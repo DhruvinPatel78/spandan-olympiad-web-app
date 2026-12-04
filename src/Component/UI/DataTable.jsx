@@ -53,7 +53,7 @@ const SelectableCard = ({ selection, id, label, children }) => {
         size="small"
         checked={selection.selected.has(id)}
         onChange={() => selection.toggle(id)}
-        inputProps={{ "aria-label": `Select ${label}` }}
+        slotProps={{ input: { "aria-label": `Select ${label}` } }}
         sx={{ mt: 0.5, p: 0.75 }}
       />
       <div className="min-w-0 flex-1">{children}</div>
@@ -84,7 +84,7 @@ const MobileCards = ({
         checked={selection.allSelected}
         indeterminate={selection.someSelected && !selection.allSelected}
         onChange={selection.toggleAll}
-        inputProps={{ "aria-label": "Select all rows" }}
+        slotProps={{ input: { "aria-label": "Select all rows" } }}
         sx={{ p: 0.75 }}
       />
       Select all
@@ -169,7 +169,7 @@ const DesktopTable = ({ columns, rows, emptyText, getRowId, selection }) => (
                 indeterminate={selection.someSelected && !selection.allSelected}
                 disabled={!rows.length}
                 onChange={selection.toggleAll}
-                inputProps={{ "aria-label": "Select all rows" }}
+                slotProps={{ input: { "aria-label": "Select all rows" } }}
               />
             </TableCell>
           ) : null}
@@ -202,7 +202,7 @@ const DesktopTable = ({ columns, rows, emptyText, getRowId, selection }) => (
                       size="small"
                       checked={isSelected}
                       onChange={() => selection.toggle(id)}
-                      inputProps={{ "aria-label": "Select row" }}
+                      slotProps={{ input: { "aria-label": "Select row" } }}
                     />
                   </TableCell>
                 ) : null}

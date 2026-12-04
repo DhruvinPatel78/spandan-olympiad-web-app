@@ -98,7 +98,7 @@ export default function ExportButton({ className = "" }) {
                 <ListItemIcon>
                   <CancelOutlinedIcon fontSize="small" className="text-primary" />
                 </ListItemIcon>
-                <ListItemText primary="Cancel export" primaryTypographyProps={{ fontSize: 14, fontWeight: 600 }} />
+                <ListItemText primary="Cancel export" slotProps={{ primary: { fontSize: 14, fontWeight: 600 } }} />
               </MenuItem>,
             ]
           : [
@@ -121,7 +121,7 @@ export default function ExportButton({ className = "" }) {
                   <ListItemIcon>
                     <Icon fontSize="small" className="text-primary" />
                   </ListItemIcon>
-                  <ListItemText primary={formatLabel} primaryTypographyProps={{ fontSize: 14, fontWeight: 600 }} />
+                  <ListItemText primary={formatLabel} slotProps={{ primary: { fontSize: 14, fontWeight: 600 } }} />
                 </MenuItem>
               )),
             ]}

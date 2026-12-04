@@ -44,7 +44,6 @@ const EXPORT_MODULES = {
       sheetName: "Players",
       title: "Players Report",
       nameHeader: "Player Name",
-      totalLabel: "Total Players",
       badgeHeader: null,
       includePhoto: true,
     },
@@ -72,7 +71,7 @@ const EXPORT_MODULES = {
     maxRecords: 5000,
     columns: USER_EXPORT_COLUMNS,
     buildRow: buildUserRow,
-    excel: { sheetName: "Users", title: "Portal Users Report", totalLabel: "Total Users" },
+    excel: { sheetName: "Users", title: "Portal Users Report" },
   },
   accommodations: {
     label: "Accommodations",
@@ -84,7 +83,6 @@ const EXPORT_MODULES = {
     excel: {
       sheetName: "Accommodations",
       title: "Accommodations Report",
-      totalLabel: "Total Accommodations",
     },
   },
 };
@@ -238,7 +236,6 @@ export const runBulkExport = async ({
         title: config.excel.title,
         columns: config.columns,
         rows: rows.map((row, index) => config.buildRow(row, index)),
-        totalLabel: config.excel.totalLabel,
         centerCols: [0],
       },
     ];

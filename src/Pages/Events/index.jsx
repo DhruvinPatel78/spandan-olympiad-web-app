@@ -21,6 +21,7 @@ import { deleteEvents, listEvents } from "../../util/eventApi";
 import { getTeam } from "../../util/teamApi";
 import { useExportRegistration } from "../../util/export/exportContext";
 import {
+  buildEventExtraTables,
   buildEventItems,
   buildEventMatchData,
   eventStatusText,
@@ -394,6 +395,7 @@ const Events = () => {
           ]);
           return {
             matchData: buildEventMatchData(viewRow, team1Full, team2Full),
+            extraTables: buildEventExtraTables(viewRow, team1Full, team2Full),
           };
         }}
         maxWidth="640px"

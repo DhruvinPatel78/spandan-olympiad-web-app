@@ -212,16 +212,14 @@ const loadImageUncached = async (awsId, url, profile) => {
 const cachedStadiumBgs = new Map();
 
 /**
- * Generates a high-DPI royal-blue & gold stadium night poster background
- * matching the attached Yuva Khel Mahotsav / Match Day poster aesthetic.
+ * Generates a high-DPI white-paper & primary-plum (#6B1A78) printable A4 background
+ * with crisp accents that stay clean in both color and B&W laser printing.
  */
 export const getStadiumBackgroundDataUrl = (variant = "team", orientation = "portrait") => {
   const cacheKey = `${variant}:${orientation}`;
   if (cachedStadiumBgs.has(cacheKey)) return cachedStadiumBgs.get(cacheKey);
   if (typeof document === "undefined") return null;
 
-  // Exact A4 aspect ratio at 4 px/mm, so corner ribbons and footer bars have the same
-  // physical size in portrait and landscape.
   const landscape = orientation === "landscape";
   const w = landscape ? 1188 : 840;
   const h = landscape ? 840 : 1188;
@@ -231,144 +229,23 @@ export const getStadiumBackgroundDataUrl = (variant = "team", orientation = "por
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;
 
-  // 1. Rich royal-navy vertical gradient base
-  const bg = ctx.createLinearGradient(0, 0, 0, h);
-  if (variant === "match") {
-    bg.addColorStop(0, "#07143A");
-    bg.addColorStop(0.28, "#0D2466");
-    bg.addColorStop(0.75, "#0B1E54");
-    bg.addColorStop(0.92, "#123A32"); // subtle stadium turf glow at bottom
-    bg.addColorStop(1, "#081430");
-  } else {
-    bg.addColorStop(0, "#0A1D56");
-    bg.addColorStop(0.32, "#123082");
-    bg.addColorStop(0.7, "#0D2468");
-    bg.addColorStop(1, "#07153E");
-  }
-  ctx.fillStyle = bg;
+  // Crisp white paper base (zero wasted ink when printing B&W)
+  ctx.fillStyle = "#FFFFFF";
   ctx.fillRect(0, 0, w, h);
 
-  // 2. Central radiant stadium glow
-  const centerGlow = ctx.createRadialGradient(w / 2, h * 0.24, 30, w / 2, h * 0.24, w * 0.65);
-  centerGlow.addColorStop(0, "rgba(56, 118, 255, 0.28)");
-  centerGlow.addColorStop(0.55, "rgba(25, 65, 165, 0.10)");
-  centerGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
-  ctx.fillStyle = centerGlow;
-  ctx.fillRect(0, 0, w, h);
+  // Subtle top primary (#6B1A78) bar & corner accents
+  ctx.fillStyle = "#6B1A78";
+  ctx.fillRect(0, 0, w, 10);
 
-  // 3. Stadium floodlight towers (left & right beams)
-  const drawFloodlight = (x, y, dir) => {
-    ctx.save();
-    // Soft light cone
-    const cone = ctx.createRadialGradient(x, y, 8, x + dir * 130, y + 110, 260);
-    cone.addColorStop(0, "rgba(255, 245, 200, 0.34)");
-    cone.addColorStop(0.35, "rgba(180, 215, 255, 0.12)");
-    cone.addColorStop(1, "rgba(255, 255, 255, 0)");
-    ctx.fillStyle = cone;
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.lineTo(x + dir * 320, y + 40);
-    ctx.lineTo(x + dir * 260, y + 260);
-    ctx.closePath();
-    ctx.fill();
-
-    // Light dots grid
-    ctx.fillStyle = "rgba(255, 248, 220, 0.85)";
-    for (let r = 0; r < 3; r++) {
-      for (let c = 0; c < 4; c++) {
-        ctx.beginPath();
-        ctx.arc(x + dir * (c * 11), y + r * 10 - 12, 3, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-    ctx.restore();
-  };
-
-  drawFloodlight(38, 178, 1);
-  drawFloodlight(w - 38, 178, -1);
-
-  // 4. Golden sweeping corner ribbons at top (matching reference poster)
-  const goldGrad = ctx.createLinearGradient(0, 0, 220, 150);
-  goldGrad.addColorStop(0, "#F7D358");
-  goldGrad.addColorStop(0.55, "#E0A422");
-  goldGrad.addColorStop(1, "#B86B14");
-
-  ctx.save();
-  ctx.fillStyle = goldGrad;
-  ctx.beginPath();
-  ctx.moveTo(0, 0);
-  ctx.lineTo(205, 0);
-  ctx.quadraticCurveTo(95, 42, 0, 150);
-  ctx.closePath();
-  ctx.fill();
-
-  ctx.strokeStyle = "#FBE38A";
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  ctx.moveTo(208, 0);
-  ctx.quadraticCurveTo(98, 45, 0, 154);
-  ctx.stroke();
-
-  // Mirror top-right golden curve
-  const goldGradR = ctx.createLinearGradient(w, 0, w - 220, 150);
-  goldGradR.addColorStop(0, "#F7D358");
-  goldGradR.addColorStop(0.55, "#E0A422");
-  goldGradR.addColorStop(1, "#B86B14");
-  ctx.fillStyle = goldGradR;
-  ctx.beginPath();
-  ctx.moveTo(w, 0);
-  ctx.lineTo(w - 205, 0);
-  ctx.quadraticCurveTo(w - 95, 42, w, 150);
-  ctx.closePath();
-  ctx.fill();
-
-  ctx.beginPath();
-  ctx.moveTo(w - 208, 0);
-  ctx.quadraticCurveTo(w - 98, 45, w, 154);
-  ctx.stroke();
-  ctx.restore();
-
-  // 5. Subtle decorative stadium light dots along top arch
-  ctx.fillStyle = "rgba(255, 226, 130, 0.72)";
-  for (let i = 0; i < 18; i++) {
-    const t = i / 17;
-    const lx = 175 + t * (w - 350);
-    const ly = 16 + Math.sin(t * Math.PI) * 14;
-    ctx.beginPath();
-    ctx.arc(lx, ly, i % 2 === 0 ? 2.4 : 1.7, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // 6. Subtle horizontal stadium seating rings
-  ctx.strokeStyle = "rgba(255, 255, 255, 0.045)";
-  ctx.lineWidth = 2;
-  for (let i = 0; i < 6; i++) {
-    ctx.beginPath();
-    ctx.ellipse(w / 2, 340 + i * 24, w * 0.62, 70 + i * 10, 0, 0, Math.PI);
-    ctx.stroke();
-  }
-
-  // 7. Bottom subtle golden corner accents for Team/Player posters
   if (variant !== "match") {
-    ctx.fillStyle = "rgba(245, 195, 58, 0.92)";
-    ctx.beginPath();
-    ctx.moveTo(0, h);
-    ctx.lineTo(310, h);
-    ctx.lineTo(275, h - 42);
-    ctx.lineTo(0, h - 42);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.beginPath();
-    ctx.moveTo(w, h);
-    ctx.lineTo(w - 310, h);
-    ctx.lineTo(w - 275, h - 42);
-    ctx.lineTo(w, h - 42);
-    ctx.closePath();
-    ctx.fill();
+    // Clean bottom footer tint bar matching PDF_COLORS.softTint
+    ctx.fillStyle = "#F4ECF6";
+    ctx.fillRect(0, h - 46, w, 46);
+    ctx.fillStyle = "#6B1A78";
+    ctx.fillRect(0, h - 48, w, 3);
   }
 
-  const dataUrl = canvas.toDataURL("image/jpeg", 0.88);
+  const dataUrl = canvas.toDataURL("image/jpeg", 0.92);
   cachedStadiumBgs.set(cacheKey, dataUrl);
   return dataUrl;
 };
@@ -397,10 +274,10 @@ export const getPlayerSilhouetteDataUrl = (sportName = "cricket") => {
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;
 
-  // Cream card backdrop
+  // Soft tint card backdrop (print-safe)
   const bg = ctx.createLinearGradient(0, 0, 0, h);
-  bg.addColorStop(0, "#F8F6EF");
-  bg.addColorStop(1, "#E8E2D0");
+  bg.addColorStop(0, "#FAF7FB");
+  bg.addColorStop(1, "#F4ECF6");
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, w, h);
 
@@ -411,9 +288,9 @@ export const getPlayerSilhouetteDataUrl = (sportName = "cricket") => {
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, w, h);
 
-  // Navy athlete silhouette
-  ctx.fillStyle = "#203D78";
-  ctx.strokeStyle = "#203D78";
+  // Deep plum (#4E1159) athlete silhouette for strong grayscale contrast
+  ctx.fillStyle = "#4E1159";
+  ctx.strokeStyle = "#4E1159";
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
 
@@ -507,7 +384,7 @@ export const getPlayerSilhouetteDataUrl = (sportName = "cricket") => {
 let cachedVsEmblem = null;
 
 /**
- * Generates a glowing golden-orange VS emblem on deep navy for Match Day PDFs.
+ * Generates a print-safe #6B1A78 VS badge for Match Day PDFs.
  */
 export const getVsEmblemDataUrl = () => {
   if (cachedVsEmblem) return cachedVsEmblem;
@@ -521,41 +398,23 @@ export const getVsEmblemDataUrl = () => {
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;
 
-  // Deep navy matching match background
-  ctx.fillStyle = "#0B1E54";
+  ctx.fillStyle = "#FFFFFF";
   ctx.fillRect(0, 0, w, h);
 
-  // Glowing fiery burst behind VS
-  const glow = ctx.createRadialGradient(w / 2, h / 2, 6, w / 2, h / 2, 74);
-  glow.addColorStop(0, "rgba(255, 220, 110, 0.95)");
-  glow.addColorStop(0.35, "rgba(240, 110, 28, 0.55)");
-  glow.addColorStop(0.75, "rgba(180, 45, 18, 0.15)");
-  glow.addColorStop(1, "rgba(11, 30, 84, 0)");
-  ctx.fillStyle = glow;
-  ctx.fillRect(0, 0, w, h);
-
-  // Diagonal lightning streak
-  ctx.strokeStyle = "rgba(255, 232, 150, 0.85)";
-  ctx.lineWidth = 3;
+  // Circular badge outline in #6B1A78 with #F4ECF6 fill
   ctx.beginPath();
-  ctx.moveTo(w * 0.72, 22);
-  ctx.lineTo(w * 0.28, h - 22);
+  ctx.arc(w / 2, h / 2, 62, 0, Math.PI * 2);
+  ctx.fillStyle = "#F4ECF6";
+  ctx.fill();
+  ctx.lineWidth = 8;
+  ctx.strokeStyle = "#6B1A78";
   ctx.stroke();
 
-  // Metallic gold VS letters
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.font = "900 76px Impact, Arial Black, sans-serif";
-  ctx.lineWidth = 6;
-  ctx.strokeStyle = "#5C1F06";
-  ctx.strokeText("VS", w / 2, h / 2 + 4);
-
-  const textGrad = ctx.createLinearGradient(0, h / 2 - 42, 0, h / 2 + 42);
-  textGrad.addColorStop(0, "#FFF4C2");
-  textGrad.addColorStop(0.45, "#F7C948");
-  textGrad.addColorStop(1, "#D47514");
-  ctx.fillStyle = textGrad;
-  ctx.fillText("VS", w / 2, h / 2 + 4);
+  ctx.font = "900 56px Impact, Arial Black, sans-serif";
+  ctx.fillStyle = "#4E1159";
+  ctx.fillText("VS", w / 2, h / 2 + 3);
 
   cachedVsEmblem = canvas.toDataURL("image/jpeg", 0.92);
   return cachedVsEmblem;

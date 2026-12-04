@@ -57,6 +57,11 @@ export default function DetailModal({
     try {
       const prepared =
         typeof prepareExport === "function" ? await prepareExport(format) : null;
+      const {
+        extraTables: preparedExtraTables,
+        meta: preparedMeta,
+        ...preparedRest
+      } = prepared || {};
       const payload = {
         recordType: exportRecordType,
         title: title || "Record Details",
@@ -64,10 +69,13 @@ export default function DetailModal({
         badge,
         items,
         images: exportImages,
-        extraTables: exportExtraTables,
+        extraTables: Array.isArray(preparedExtraTables)
+          ? preparedExtraTables
+          : exportExtraTables,
         meta: {
           ...(exportMeta || {}),
-          ...(prepared || {}),
+          ...(preparedMeta || {}),
+          ...preparedRest,
         },
         generatedBy: user?.name || user?.userName || "Portal Staff",
       };

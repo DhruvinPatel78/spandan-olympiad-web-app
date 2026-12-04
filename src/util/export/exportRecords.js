@@ -79,6 +79,17 @@ export const buildPlayerRecord = (player) => {
 
 /* ---------------------------------- teams --------------------------------- */
 
+const TEAM_PLAYER_COLUMNS = [
+  { header: "#", key: "srNo", minWidth: 6 },
+  { header: "Photo", key: "photo", type: "image", minWidth: 12 },
+  { header: "Player Name", key: "name", minWidth: 20 },
+  { header: "Role", key: "role", minWidth: 14 },
+  { header: "YSK No", key: "yskNo", minWidth: 14 },
+  { header: "Mobile", key: "mobile", minWidth: 14 },
+  { header: "Gender", key: "gender", minWidth: 10 },
+  { header: "T-Shirt", key: "tShirtSize", minWidth: 10 },
+];
+
 export const buildTeamRecord = (team) => {
   const players = Array.isArray(team?.players)
     ? team.players.filter((player) => player && typeof player === "object")
@@ -188,16 +199,7 @@ export const buildTeamRecord = (team) => {
           {
             title: `Team Players (${players.length})`,
             sheetName: "Players",
-            columns: [
-              { header: "#", key: "srNo", minWidth: 6 },
-              { header: "Photo", key: "photo", type: "image", minWidth: 12 },
-              { header: "Player Name", key: "name", minWidth: 20 },
-              { header: "Role", key: "role", minWidth: 14 },
-              { header: "YSK No", key: "yskNo", minWidth: 14 },
-              { header: "Mobile", key: "mobile", minWidth: 14 },
-              { header: "Gender", key: "gender", minWidth: 10 },
-              { header: "T-Shirt", key: "tShirtSize", minWidth: 10 },
-            ],
+            columns: TEAM_PLAYER_COLUMNS,
             rows: players.map((player, idx) => ({
               srNo: idx + 1,
               photo: player.photo || null,
@@ -238,9 +240,16 @@ const normalizeMatchTeam = (full, fallback) => {
           return {
             id: p.id || p._id,
             name,
+            role:
+              roleShort === "C"
+                ? "Captain"
+                : roleShort === "VC"
+                  ? "Vice Captain"
+                  : "Player",
             roleShort,
             mobile: p.mobile != null ? String(p.mobile) : "",
             yskNo: p.yskNo != null ? String(p.yskNo) : "",
+            gender: toPascalCase(p.gender) || "",
             tShirtSize: p.tShirtSize != null ? String(p.tShirtSize) : "",
             photo: p.photo || null,
           };
@@ -277,6 +286,37 @@ export const buildEventMatchData = (event, team1Full, team2Full) => ({
   team2: normalizeMatchTeam(team2Full, event?.team2),
 });
 
+/**
+ * Builds Excel player roster tables for Team 1 & Team 2 of a single Event.
+ */
+export const buildEventExtraTables = (event, team1Full, team2Full) => {
+  const teams = [
+    { slot: "Team 1", team: normalizeMatchTeam(team1Full, event?.team1) },
+    { slot: "Team 2", team: normalizeMatchTeam(team2Full, event?.team2) },
+  ];
+
+  return teams.map(({ slot, team }) => {
+    const teamTitle = team.teamName && team.teamName !== "—" ? team.teamName : slot;
+    const players = Array.isArray(team.players) ? team.players : [];
+    return {
+      title: `${slot}: ${teamTitle} (${players.length})`,
+      sheetName: teamTitle,
+      subtitle: `${slot}: ${teamTitle} — Players Records - [Total - ${players.length}]`,
+      columns: TEAM_PLAYER_COLUMNS,
+      rows: players.map((player, idx) => ({
+        srNo: idx + 1,
+        photo: player.photo || null,
+        name: player.name || "—",
+        role: player.role || "Player",
+        yskNo: player.yskNo || "—",
+        mobile: player.mobile || "—",
+        gender: player.gender || "—",
+        tShirtSize: player.tShirtSize || "—",
+      })),
+    };
+  });
+};
+
 export const getEventTeamIds = (event) => ({
   team1Id: String(idOfRef(event?.team1) || ""),
   team2Id: String(idOfRef(event?.team2) || ""),
@@ -302,6 +342,8 @@ export const buildEventItems = (event) => [
  */
 export const buildEventRecord = (event, teamsById = {}) => {
   const { team1Id, team2Id } = getEventTeamIds(event);
+  const team1Full = teamsById[team1Id] || null;
+  const team2Full = teamsById[team2Id] || null;
   return {
     recordType: "event",
     title: event?.eventName || "Event details",
@@ -310,13 +352,9 @@ export const buildEventRecord = (event, teamsById = {}) => {
     items: buildEventItems(event),
     images: [],
     meta: {
-      matchData: buildEventMatchData(
-        event,
-        teamsById[team1Id] || null,
-        teamsById[team2Id] || null,
-      ),
+      matchData: buildEventMatchData(event, team1Full, team2Full),
     },
-    extraTables: [],
+    extraTables: buildEventExtraTables(event, team1Full, team2Full),
   };
 };
 
@@ -527,7 +565,6 @@ export const buildEventSheets = (events = []) => {
       columns: EVENT_EXPORT_COLUMNS,
       rows,
       totalCount: totalEvents,
-      totalLabel: "Total Events",
       centerCols: [0, 4],
     };
   });
@@ -684,7 +721,6 @@ export const buildTeamSheets = (teams = []) => {
       subtitle: `${sportName} Teams Records - [Total - ${rows.length}]`,
       columns: TEAM_EXPORT_COLUMNS,
       rows,
-      totalLabel: "Total Teams",
       centerCols: [0, 9],
     });
 
@@ -720,7 +756,6 @@ export const buildTeamSheets = (teams = []) => {
           subtitle: `${sportName} Players Records - [Total - ${childRows.length}]`,
           columns: childColumns,
           rows: childRows,
-          totalLabel: "Total Players",
           centerCols: [0],
         });
       }
@@ -747,7 +782,6 @@ export const recordsToSheets = ({
   sheetName,
   title,
   nameHeader,
-  totalLabel,
   childSheetName,
   includePhoto = false,
   // Header for the card badge column; `null` omits it (e.g. players, where the
@@ -810,7 +844,6 @@ export const recordsToSheets = ({
       title,
       columns,
       rows,
-      totalLabel,
       centerCols: [0],
     },
   ];

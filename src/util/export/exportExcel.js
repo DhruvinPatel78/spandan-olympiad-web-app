@@ -31,31 +31,31 @@ const solidFill = (hex) => ({
 const STYLES = {
   titleBanner: {
     font: { bold: true, size: 15, color: { argb: argb(EXCEL_COLORS.white) }, name: "Calibri" },
-    fill: solidFill(EXCEL_COLORS.maroon),
+    fill: solidFill(EXCEL_COLORS.primary),
     alignment: { horizontal: "center", vertical: "middle" },
   },
   subBanner: {
-    font: { bold: true, size: 10.5, color: { argb: argb(EXCEL_COLORS.maroonDark) }, name: "Calibri" },
-    fill: solidFill(EXCEL_COLORS.goldSoft),
+    font: { bold: true, size: 10.5, color: { argb: argb(EXCEL_COLORS.primaryDark) }, name: "Calibri" },
+    fill: solidFill(EXCEL_COLORS.softTint),
     alignment: { horizontal: "center", vertical: "middle" },
     border: {
-      bottom: { style: "medium", color: { argb: argb(EXCEL_COLORS.gold) } },
+      bottom: { style: "medium", color: { argb: argb(EXCEL_COLORS.primary) } },
     },
   },
   sectionBanner: {
-    font: { bold: true, size: 10.5, color: { argb: argb(EXCEL_COLORS.maroonDark) }, name: "Calibri" },
-    fill: solidFill(EXCEL_COLORS.goldSoft),
+    font: { bold: true, size: 10.5, color: { argb: argb(EXCEL_COLORS.primaryDark) }, name: "Calibri" },
+    fill: solidFill(EXCEL_COLORS.softTint),
     alignment: { horizontal: "left", vertical: "middle" },
     border: {
-      top: { style: "thin", color: { argb: argb(EXCEL_COLORS.gold) } },
-      bottom: { style: "thin", color: { argb: argb(EXCEL_COLORS.gold) } },
+      top: { style: "thin", color: { argb: argb(EXCEL_COLORS.primary) } },
+      bottom: { style: "thin", color: { argb: argb(EXCEL_COLORS.primary) } },
       left: THIN_BORDER.left,
       right: THIN_BORDER.right,
     },
   },
   tableHeader: {
     font: { bold: true, size: 10.5, color: { argb: argb(EXCEL_COLORS.white) }, name: "Calibri" },
-    fill: solidFill(EXCEL_COLORS.maroon),
+    fill: solidFill(EXCEL_COLORS.primary),
     alignment: { horizontal: "center", vertical: "middle", wrapText: true },
     border: THIN_BORDER,
   },
@@ -80,17 +80,6 @@ const STYLES = {
     fill: solidFill(EXCEL_COLORS.rowAlt),
     alignment: { horizontal: "center", vertical: "middle", wrapText: true },
     border: THIN_BORDER,
-  },
-  totalRow: {
-    font: { bold: true, size: 10.5, color: { argb: argb(EXCEL_COLORS.maroonDark) }, name: "Calibri" },
-    fill: solidFill(EXCEL_COLORS.goldSoft),
-    alignment: { horizontal: "center", vertical: "middle" },
-    border: {
-      top: { style: "medium", color: { argb: argb(EXCEL_COLORS.gold) } },
-      bottom: { style: "medium", color: { argb: argb(EXCEL_COLORS.maroon) } },
-      left: THIN_BORDER.left,
-      right: THIN_BORDER.right,
-    },
   },
 };
 
@@ -163,8 +152,8 @@ const addImageToCell = (wb, ws, imageIdCache, imgInfo, rowIdxZeroBased, colIdxZe
 };
 
 /**
- * Builds a styled ExcelJS worksheet with maroon/gold title banner, frozen header row,
- * AutoFilter, alternating rows, embedded images, and optional totals footer.
+ * Builds a styled ExcelJS worksheet with primary title banner, frozen header row,
+ * AutoFilter, alternating rows, and embedded images.
  */
 const buildDataSheet = ({
   wb,
@@ -174,7 +163,6 @@ const buildDataSheet = ({
   columns,
   rows,
   centerCols = new Set([0]),
-  totalsRow = null,
   thumbMap = new Map(),
   imageIdCache = new Map(),
 }) => {
@@ -280,21 +268,8 @@ const buildDataSheet = ({
 
   const dataEndRow = 3 + dataMatrix.length;
 
-  // 5. Optional totals footer
-  if (totalsRow && hasDataRows) {
-    const totalExcelRow = ws.addRow(totalsRow);
-    totalExcelRow.height = 23;
-    for (let c = 1; c <= colCount; c += 1) {
-      applyStyle(totalExcelRow.getCell(c), STYLES.totalRow);
-    }
-  }
-
   const widthMatrix = dataMatrix.filter((_, idx) => !rows[idx]?.__sectionTitle);
-  const colWidths = computeColWidths(
-    headers,
-    totalsRow && hasDataRows ? [...widthMatrix, totalsRow] : widthMatrix,
-    columns,
-  );
+  const colWidths = computeColWidths(headers, widthMatrix, columns);
   colWidths.forEach((width, idx) => {
     ws.getColumn(idx + 1).width = width;
   });
@@ -371,12 +346,14 @@ export const exportRecordToExcel = async ({
         (img?.url || img?.awsId),
     ) || null;
 
+  const detailsName = uniqueSheetName("Details", usedNames);
   const extraSheets = extraTables.map((tbl, idx) => ({
     name: uniqueSheetName(tbl.sheetName || tbl.title || `Sheet ${idx + 2}`, usedNames),
     title: `${title} — ${tbl.title || tbl.sheetName || `Sheet ${idx + 2}`}`,
+    subtitle: tbl.subtitle || "",
     columns: tbl.columns || [],
     rows: tbl.rows || [],
-    centerCols: [0],
+    centerCols: tbl.centerCols || [0],
   }));
 
   const refs = [
@@ -408,7 +385,6 @@ export const exportRecordToExcel = async ({
   }
   detailRows.push({ field: "Generated On", value: generatedAt });
 
-  const detailsName = uniqueSheetName("Details", usedNames);
   buildDataSheet({
     wb,
     sheetName: detailsName,
@@ -425,11 +401,12 @@ export const exportRecordToExcel = async ({
   });
 
   extraSheets.forEach((sheet) => {
+    const rowCount = (sheet.rows || []).filter((r) => !r?.__sectionTitle).length;
     buildDataSheet({
       wb,
       sheetName: sheet.name,
       sheetTitle: sheet.name,
-      subtitle: `${sheet.name} Records - [Total - ${sheet.rows.length}]`,
+      subtitle: sheet.subtitle || `${sheet.name} Records - [Total - ${rowCount}]`,
       columns: sheet.columns,
       rows: sheet.rows,
       centerCols: new Set(sheet.centerCols || [0]),
@@ -478,16 +455,6 @@ export const exportSheetsToExcel = async ({
       typeof sheet.totalCount === "number"
         ? sheet.totalCount
         : rows.filter((row) => !row?.__sectionTitle).length;
-    const totalColIdx = Math.max(
-      1,
-      columns.findIndex((c) => c.key !== "srNo" && c.type !== "image"),
-    );
-    const totalsRow =
-      sheet.totalLabel && rowCount
-        ? columns.map((_, idx) =>
-            idx === totalColIdx ? `${sheet.totalLabel}: ${rowCount}` : "",
-          )
-        : null;
 
     buildDataSheet({
       wb,
@@ -497,7 +464,6 @@ export const exportSheetsToExcel = async ({
       columns,
       rows,
       centerCols: new Set(sheet.centerCols || [0]),
-      totalsRow,
       thumbMap,
       imageIdCache,
     });
