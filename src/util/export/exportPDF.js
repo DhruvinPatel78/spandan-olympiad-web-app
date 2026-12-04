@@ -532,14 +532,19 @@ const renderTeamPosterPDF = async (
     doc.setFontSize(5.5);
     doc.setTextColor(...(isLeader ? PDF_COLORS.white : PDF_COLORS.muted));
     const subParts = [];
+    if (player.familyId) subParts.push(`Family ID: ${player.familyId}`);
     if (player.yskNo) subParts.push(`YSK: ${player.yskNo}`);
-    if (player.tShirtSize) subParts.push(`Size: ${player.tShirtSize}`);
     const line3 = subParts.length ? subParts.join(" | ") : player.gender || "";
     doc.text(doc.splitTextToSize(line3, plateW - 3)[0] || "", plateX + plateW / 2, plateY + 13.2, {
       align: "center",
     });
 
-    const dobLine = player.dateOfBirth ? `DOB: ${player.dateOfBirth}` : "DOB: —";
+    const dobLine = [
+      player.dateOfBirth ? `DOB: ${player.dateOfBirth}` : "DOB: —",
+      player.tShirtSize ? `Size: ${player.tShirtSize}` : "",
+    ]
+      .filter(Boolean)
+      .join(" | ");
     doc.text(doc.splitTextToSize(dobLine, plateW - 3)[0] || "", plateX + plateW / 2, plateY + 17.0, {
       align: "center",
     });
@@ -776,6 +781,7 @@ const renderEventPosterPDF = async (doc, { title, items, meta, logoDataUrl }) =>
 
         const details = [];
         if (p.mobile != null && String(p.mobile).trim()) details.push(String(p.mobile));
+        if (p.familyId != null && String(p.familyId).trim()) details.push(`Family ID: ${String(p.familyId)}`);
         if (p.yskNo != null && String(p.yskNo).trim()) details.push(`YSK: ${String(p.yskNo)}`);
         if (p.tShirtSize != null && String(p.tShirtSize).trim()) details.push(`Size: ${String(p.tShirtSize)}`);
         if (p.dateOfBirth != null && String(p.dateOfBirth).trim()) details.push(`DOB: ${String(p.dateOfBirth)}`);
