@@ -16,6 +16,7 @@ import {
     FormSectionHeading,
     getDeleteDescription,
     ImageCropModal,
+    ImageDropZone,
     PageHeader,
     PhotoPreviewModal,
     PlayerMobileCard,
@@ -536,7 +537,10 @@ const Players = () => {
     };
 
     const openCropForFile = (file, kind) => {
-        if (!file?.type?.startsWith("image/")) {
+        const looksLikeImage =
+            file?.type?.startsWith("image/") ||
+            /\.(avif|bmp|gif|heic|heif|jpe?g|png|webp)$/i.test(file?.name || "");
+        if (!looksLikeImage) {
             setError("Please choose an image file.");
             return;
         }
@@ -548,29 +552,21 @@ const Players = () => {
         });
     };
 
-    const handlePhotoSelect = (event) => {
-        const file = event.target.files?.[0] || null;
-        event.target.value = "";
+    const handlePhotoFile = (file) => {
         if (!file) return;
-
         if (!canUploadImages) {
             setError("Fill all fields above before uploading photos.");
             return;
         }
-
         openCropForFile(file, "photo");
     };
 
-    const handleAadharSelect = (event) => {
-        const file = event.target.files?.[0] || null;
-        event.target.value = "";
+    const handleAadharFile = (file) => {
         if (!file) return;
-
         if (!canUploadImages) {
             setError("Fill all fields above before uploading photos.");
             return;
         }
-
         openCropForFile(file, "aadhaar");
     };
 
@@ -1035,74 +1031,49 @@ const Players = () => {
 
                     <div className="flex flex-col gap-3">
                         <FormSectionHeading title="Documents" />
-                        <div className="grid gap-3 sm:grid-cols-2">
-                        <div>
-                            <CustomInput
+                        <div className="grid gap-4 sm:grid-cols-2">
+                            <ImageDropZone
                                 label="Photo"
                                 name="photoFile"
-                                type="file"
-                                value={photoFileName}
-                                onChange={handlePhotoSelect}
+                                previewUrl={photoPreview}
+                                emptyHint="or click to browse · passport size"
+                                frameClassName="aspect-[35/45] w-36"
                                 disabled={
                                     !canUploadImages ||
-                                    uploadingPhoto ||
                                     formik.isSubmitting ||
                                     Boolean(cropState)
                                 }
+                                uploading={uploadingPhoto}
                                 helperText={
                                     !canUploadImages
                                         ? "Fill all fields above to enable photo upload."
-                                        : uploadingPhoto
-                                            ? "Uploading photo..."
-                                            : photo.awsId
-                                                ? photo.name
-                                                : " "
+                                        : photo.awsId
+                                            ? photoFileName || photo.name
+                                            : " "
                                 }
+                                onFile={handlePhotoFile}
                             />
-                            {photoPreview ? (
-                                <img
-                                    src={photoPreview}
-                                    alt="Player photo preview"
-                                    className="mt-2 aspect-[35/45] w-28 rounded-lg border border-line object-cover"
-                                />
-                            ) : null}
-                        </div>
-
-                        <div>
-                            <CustomInput
+                            <ImageDropZone
                                 label="Aadhaar card"
                                 name="aadharFile"
-                                type="file"
-                                value={aadharFileName}
-                                onChange={handleAadharSelect}
+                                previewUrl={aadharPreview}
+                                emptyHint="or click to browse"
+                                frameClassName="aspect-[1.586/1] w-full max-w-[280px]"
                                 disabled={
                                     !canUploadImages ||
-                                    uploadingAadhar ||
                                     formik.isSubmitting ||
                                     Boolean(cropState)
                                 }
+                                uploading={uploadingAadhar}
                                 helperText={
                                     !canUploadImages
                                         ? "Fill all fields above to enable Aadhaar upload."
-                                        : uploadingAadhar
-                                            ? "Uploading Aadhaar..."
-                                            : aadharCard.awsId
-                                                ? aadharCard.name
-                                                : " "
+                                        : aadharCard.awsId
+                                            ? aadharFileName || aadharCard.name
+                                            : " "
                                 }
+                                onFile={handleAadharFile}
                             />
-                            {aadharPreview ? (
-                                <img
-                                    src={aadharPreview}
-                                    alt="Aadhaar preview"
-                                    className="mt-2 h-28 w-full max-w-[220px] rounded-lg border border-line object-cover"
-                                />
-                            ) : aadharCard.awsId ? (
-                                <p className="mt-2 text-xs text-ink-muted">
-                                    Uploaded: {aadharCard.name}
-                                </p>
-                            ) : null}
-                        </div>
                         </div>
                     </div>
 
