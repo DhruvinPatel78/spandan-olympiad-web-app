@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useFormik } from "formik";
 import * as Yup from "yup";
 import { Alert } from "@mui/material";
@@ -8,14 +8,16 @@ import {
   sendPasswordOtp,
   verifyPasswordOtp,
 } from "../../util/authApi";
+import { maskMobile } from "../../util/maskMobile";
 
 const STEPS = {
-  MOBILE: 0,
+  CONFIRM: 0,
   OTP: 1,
   PASSWORD: 2,
 };
 
-const STEP_LABELS = ["Mobile", "Verify OTP", "New password"];
+const STEP_LABELS = ["Send OTP", "Verify OTP", "New password"];
+const RESEND_SECONDS = 30;
 
 export default function ChangePasswordModal({
   open,
@@ -24,40 +26,48 @@ export default function ChangePasswordModal({
   onSuccess,
 }) {
   const otpRef = useRef(null);
-  const [step, setStep] = useState(STEPS.MOBILE);
-  const [verifiedMobile, setVerifiedMobile] = useState("");
+  const [step, setStep] = useState(STEPS.CONFIRM);
   const [otp, setOtp] = useState("");
   const [resetToken, setResetToken] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [resendIn, setResendIn] = useState(0);
+  const [maskedFromServer, setMaskedFromServer] = useState("");
+  const [delivery, setDelivery] = useState("");
 
-  const mobileForm = useFormik({
-    initialValues: {
-      mobile: String(defaultMobile || "").replace(/\D/g, "").slice(-10),
-    },
-    validateOnMount: true,
-    validationSchema: Yup.object({
-      mobile: Yup.string()
-        .trim()
-        .required("Mobile number is required")
-        .matches(/^\d{10}$/, "Enter a valid 10-digit mobile number"),
-    }),
-    onSubmit: async (values) => {
-      setError("");
-      setBusy(true);
-      try {
-        const cleanMobile = values.mobile.trim();
-        await sendPasswordOtp({ mobile: cleanMobile });
-        setVerifiedMobile(cleanMobile);
-        setOtp("");
+  const maskedMobile = maskedFromServer || maskMobile(defaultMobile);
+
+  useEffect(() => {
+    if (resendIn <= 0) return undefined;
+    const timer = setTimeout(() => setResendIn((prev) => prev - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [resendIn]);
+
+  const requestOtp = async ({ resend = false } = {}) => {
+    if (busy || resendIn > 0) return;
+    setError("");
+    setBusy(true);
+    try {
+      const res = await sendPasswordOtp();
+      if (res?.maskedMobile) setMaskedFromServer(res.maskedMobile);
+      setDelivery(res?.delivery || "");
+      setOtp("");
+      setResendIn(RESEND_SECONDS);
+      if (resend) {
+        otpRef.current?.resetOtp();
+      } else {
         setStep(STEPS.OTP);
-      } catch (err) {
-        setError(err?.response?.data?.message || "Could not send OTP.");
-      } finally {
-        setBusy(false);
       }
-    },
-  });
+    } catch (err) {
+      if (err?.response?.status === 429) setResendIn(RESEND_SECONDS);
+      setError(
+        err?.response?.data?.message ||
+          (resend ? "Could not resend OTP." : "Could not send OTP."),
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const passwordForm = useFormik({
     initialValues: {
@@ -110,21 +120,6 @@ export default function ChangePasswordModal({
     }
   };
 
-  const handleResendOtp = async () => {
-    if (!verifiedMobile || busy) return;
-    setError("");
-    setBusy(true);
-    try {
-      await sendPasswordOtp({ mobile: verifiedMobile });
-      setOtp("");
-      otpRef.current?.resetOtp();
-    } catch (err) {
-      setError(err?.response?.data?.message || "Could not resend OTP.");
-    } finally {
-      setBusy(false);
-    }
-  };
-
   return (
     <FormModal
       open={open}
@@ -166,57 +161,55 @@ export default function ChangePasswordModal({
           </Alert>
         ) : null}
 
-        {step === STEPS.MOBILE ? (
-          <form
-            onSubmit={mobileForm.handleSubmit}
-            noValidate
-            autoComplete="off"
-            className="flex flex-col gap-4"
-          >
-            <p className="text-sm text-ink-muted">
-              Enter your registered 10-digit mobile number to receive a 6-digit
-              verification OTP.
-            </p>
-            <CustomInput
-              label="Mobile number"
-              name="mobile"
-              type="tel"
-              inputMode="numeric"
-              maxLength={10}
-              placeholder="10-digit mobile number"
-              required
-              value={mobileForm.values.mobile}
-              onChange={mobileForm.handleChange}
-              onBlur={mobileForm.handleBlur}
-              error={mobileForm.touched.mobile && Boolean(mobileForm.errors.mobile)}
-              helperText={
-                mobileForm.touched.mobile ? mobileForm.errors.mobile : ""
-              }
-            />
+        {step === STEPS.CONFIRM ? (
+          <div className="flex flex-col gap-4">
+            {maskedMobile ? (
+              <>
+                <p className="text-sm text-ink-muted">
+                  For your security, we will send a 6-digit verification OTP to
+                  the mobile number registered on your account.
+                </p>
+                <div className="rounded-lg bg-primary-soft px-3.5 py-3 text-center">
+                  <p className="text-xs text-ink-muted">OTP will be sent to</p>
+                  <p className="mt-0.5 text-lg font-semibold tracking-wider text-primary">
+                    {maskedMobile}
+                  </p>
+                </div>
+              </>
+            ) : (
+              <p className="text-sm text-ink-muted">
+                No mobile number is saved on your account, so an OTP cannot be
+                sent. Ask an admin to add your mobile number.
+              </p>
+            )}
             <div className="flex flex-col-reverse gap-2 border-t border-line pt-4 sm:flex-row sm:justify-end">
               <Button variant="secondary" type="button" onClick={onClose}>
                 Cancel
               </Button>
               <Button
-                type="submit"
-                disabled={!mobileForm.isValid || busy}
+                type="button"
+                disabled={!maskedMobile || busy || resendIn > 0}
                 loading={busy}
+                onClick={() => requestOtp()}
               >
-                Send OTP
+                {resendIn > 0 ? `Send OTP (${resendIn}s)` : "Send OTP"}
               </Button>
             </div>
-          </form>
+          </div>
         ) : null}
 
         {step === STEPS.OTP ? (
           <div className="flex flex-col gap-4">
             <div className="rounded-lg bg-primary-soft px-3.5 py-2.5 text-center">
-              <p className="text-xs text-ink-muted">
-                OTP generated — check backend server logs
+              <p className="text-xs text-ink-muted">OTP sent to</p>
+              <p className="text-sm font-semibold tracking-wider text-primary">
+                {maskedMobile}
               </p>
-              <p className="text-sm font-semibold text-primary">
-                {verifiedMobile}
-              </p>
+              {delivery === "console" ? (
+                <p className="mt-1 text-[11px] text-ink-muted">
+                  Dev: SMS is not configured. Check the backend server log.
+                </p>
+              ) : null}
             </div>
 
             <OTPInput
@@ -230,11 +223,11 @@ export default function ChangePasswordModal({
               Didn&apos;t get the OTP?
               <button
                 type="button"
-                disabled={busy}
-                className="ml-1.5 font-semibold text-primary underline underline-offset-2 disabled:opacity-50"
-                onClick={handleResendOtp}
+                disabled={busy || resendIn > 0}
+                className="ml-1.5 font-semibold text-primary underline underline-offset-2 disabled:no-underline disabled:opacity-50"
+                onClick={() => requestOtp({ resend: true })}
               >
-                Resend OTP
+                {resendIn > 0 ? `Resend in ${resendIn}s` : "Resend OTP"}
               </button>
             </p>
 
@@ -246,7 +239,7 @@ export default function ChangePasswordModal({
                 onClick={() => {
                   setError("");
                   setOtp("");
-                  setStep(STEPS.MOBILE);
+                  setStep(STEPS.CONFIRM);
                 }}
               >
                 Back

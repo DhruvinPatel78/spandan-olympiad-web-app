@@ -52,7 +52,7 @@ const AppHeader = () => {
           >
             <div className="min-w-0">
               <p className="truncate text-lg font-semibold leading-none tracking-wide">
-                SPANDAN
+                Kushal Neo Yuva Khel Mahotsav 2027
               </p>
               <p className="mt-0.5 text-[11px] uppercase tracking-[0.18em] text-white/70">
                 Olympiad Portal
