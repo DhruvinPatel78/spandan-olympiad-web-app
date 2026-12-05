@@ -37,7 +37,7 @@ export const REGION_DATA = {
   KVR: {
     label: "KVR - KARNAVATI REGION",
     code: "KVR",
-    council: "NA",
+    council: "NARMADA",
   },
   MUR: {
     label: "MUR - MUMBAI REGION",
@@ -149,11 +149,11 @@ export const COUNCIL_DATA = {
   },
   NARMADA: {
     name: "NARMADA",
-    region: ["SBR", "SPR", "DGR", "MGR"],
+    region: ["SBR", "SPR", "DGR", "MGR", "KVR"],
   },
   NA: {
     name: "NA",
-    region: ["KVR", "FRR"],
+    region: ["FRR"],
   },
 };
 
