@@ -105,6 +105,8 @@ const emptyForm = {
 
 const emptyFileRef = () => ({ url: "", name: "", awsId: "" });
 
+const toCapitalName = (value) => String(value || "").toUpperCase();
+
 const sanitizeNamePart = (value) =>
     String(value || "")
         .trim()
@@ -377,8 +379,8 @@ const Players = () => {
             setError("");
             try {
                 const payload = {
-                    firstName: values.firstName.trim(),
-                    lastName: values.lastName.trim(),
+                    firstName: toCapitalName(values.firstName).trim(),
+                    lastName: toCapitalName(values.lastName).trim(),
                     mobile: values.mobile.trim(),
                     dateOfBirth: values.dateOfBirth,
                     familyId: values.familyId.trim(),
@@ -481,8 +483,8 @@ const Players = () => {
         setEditingRow(row);
         formik.resetForm({
             values: {
-                firstName: row.firstName || "",
-                lastName: row.lastName || "",
+                firstName: toCapitalName(row.firstName),
+                lastName: toCapitalName(row.lastName),
                 mobile: row.mobile || "",
                 dateOfBirth: row.dateOfBirth || "",
                 familyId: row.familyId || "",
@@ -930,9 +932,14 @@ const Players = () => {
                             <CustomInput
                                 label="First name"
                                 name="firstName"
-                                placeholder="e.g. Aarav"
+                                placeholder="e.g. AARAV"
                                 value={formik.values.firstName}
-                                onChange={formik.handleChange}
+                                onChange={(event) =>
+                                    formik.setFieldValue(
+                                        "firstName",
+                                        toCapitalName(event.target.value),
+                                    )
+                                }
                                 onBlur={formik.handleBlur}
                                 error={formik.touched.firstName && formik.errors.firstName}
                                 helperText={formik.touched.firstName && formik.errors.firstName}
@@ -941,9 +948,14 @@ const Players = () => {
                             <CustomInput
                                 label="Last name"
                                 name="lastName"
-                                placeholder="e.g. Patel"
+                                placeholder="e.g. PATEL"
                                 value={formik.values.lastName}
-                                onChange={formik.handleChange}
+                                onChange={(event) =>
+                                    formik.setFieldValue(
+                                        "lastName",
+                                        toCapitalName(event.target.value),
+                                    )
+                                }
                                 onBlur={formik.handleBlur}
                                 error={formik.touched.lastName && formik.errors.lastName}
                                 helperText={formik.touched.lastName && formik.errors.lastName}
