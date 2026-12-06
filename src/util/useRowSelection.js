@@ -28,7 +28,14 @@ export default function useRowSelection(rows = [], getId = defaultGetId) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows, selected]);
 
+  const selectedRows = useMemo(() => {
+    if (!selected.length) return [];
+    const chosen = new Set(selected.map(String));
+    return rows.filter((row) => chosen.has(String(getId(row))));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows, selected]);
+
   const clearSelection = useCallback(() => setSelected([]), []);
 
-  return { selectedIds, setSelectedIds: setSelected, clearSelection };
+  return { selectedIds, selectedRows, setSelectedIds: setSelected, clearSelection };
 }

@@ -52,6 +52,7 @@ export default function ExportProvider({ children }) {
         scope,
         format,
         ids: target.selectedIds,
+        selectedRows: target.selectedRows,
         params: target.params,
         user: userRef.current,
         signal: controller.signal,

@@ -24,12 +24,14 @@ export const useExportState = () => useContext(ExportStateContext);
  * A list page calls this to tell its Export button (in the filter card) what it can export:
  *  - module:      key from the export registry ("players", "teams", ...)
  *  - selectedIds: ids ticked in the table (drives "Export Selected")
+ *  - selectedRows: the ticked records already loaded on the page
  *  - params:      the currently APPLIED search + filters
  *  - total:       number of records matching those params
  */
 export const useExportRegistration = ({
   module,
   selectedIds = [],
+  selectedRows = [],
   params = {},
   total = 0,
 }) => {
@@ -38,10 +40,10 @@ export const useExportRegistration = ({
   const paramsKey = JSON.stringify(params ?? {});
 
   useEffect(() => {
-    setRegistration({ module, selectedIds, params, total });
+    setRegistration({ module, selectedIds, selectedRows, params, total });
     // selectedIds/params are tracked through their serialized keys.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [module, selectedKey, paramsKey, total, setRegistration]);
+  }, [module, selectedKey, selectedRows, paramsKey, total, setRegistration]);
 
   useEffect(() => () => setRegistration(null), [setRegistration]);
 };
