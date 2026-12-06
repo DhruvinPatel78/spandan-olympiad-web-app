@@ -10,6 +10,7 @@ import {
   CustomInput,
   CustomSelect,
   DataTable,
+  UserMobileCard,
   DetailModal,
   FormModal,
   FormSectionHeading,
@@ -416,6 +417,7 @@ const Users = () => {
         rows={rows}
         emptyText={loading ? "Loading users..." : "No users found."}
         selectable
+        embedMobileSelection
         selectedIds={selectedIds}
         onSelectionChange={setSelectedIds}
         pagination={{
@@ -424,6 +426,24 @@ const Users = () => {
           total,
           onPageChange: (nextPage) => loadUsers(q, nextPage),
           onLimitChange: (nextLimit) => loadUsers(q, 1, nextLimit),
+        }}
+        renderMobileCard={(row, selection) => {
+          const isSelf = String(row.id) === String(currentUser?.id);
+          return (
+            <UserMobileCard
+              user={row}
+              isAdmin={isAdmin}
+              selected={Boolean(selection?.selected)}
+              onToggleSelect={selection?.toggle}
+              onView={() => setViewRow(row)}
+              onEdit={() => openEdit(row)}
+              onDelete={() => setDeleteTarget(row)}
+              disableDelete={isSelf}
+              deleteTooltip={
+                isSelf ? "You cannot delete your own account" : "Delete"
+              }
+            />
+          );
         }}
       />
 

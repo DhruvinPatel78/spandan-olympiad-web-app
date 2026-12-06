@@ -11,6 +11,7 @@ import StopCircleOutlinedIcon from "@mui/icons-material/StopCircleOutlined";
 import ModeEditOutlineOutlinedIcon from "@mui/icons-material/ModeEditOutlineOutlined";
 import DeleteOutlineOutlinedIcon from "@mui/icons-material/DeleteOutlineOutlined";
 import toPascalCase from "../../util/toPascalCase";
+import SelectionCheckbox from "./SelectionCheckbox";
 
 const STATUS_STYLES = {
   Scheduled: "bg-primary-soft text-primary",
@@ -94,6 +95,8 @@ const actionBase =
 export default function EventMobileCard({
   event,
   isAdmin = false,
+  selected = false,
+  onToggleSelect,
   onView,
   onCheckIn,
   onStart,
@@ -114,6 +117,8 @@ export default function EventMobileCard({
 
   const actionCount = (onCheckIn ? 1 : 0) + (isAdmin ? 2 : 0);
   const hasLifecycle = Boolean(onStart || onEnd);
+  const selectable = typeof onToggleSelect === "function";
+  const eventName = event?.eventName || "Event";
   return (
     <div
       role="button"
@@ -126,13 +131,24 @@ export default function EventMobileCard({
           onView?.();
         }
       }}
-      aria-label={`View ${event?.eventName || "event"}`}
-      className="cursor-pointer overflow-hidden rounded-2xl border border-line bg-white shadow-card transition-colors active:bg-primary-soft/40"
+      aria-label={`View ${eventName}`}
+      className={`max-w-full min-w-0 cursor-pointer overflow-hidden rounded-2xl border bg-white shadow-card transition-colors active:bg-primary-soft/40 ${
+        selected ? "border-primary ring-2 ring-primary/15" : "border-line"
+      }`}
     >
       <div className="p-3">
-        <div className="flex items-start justify-between gap-2">
-          <h3 className="min-w-0 break-words text-left text-[17px] font-semibold leading-tight text-ink">
-            {event?.eventName || "Event"}
+        <div className="flex items-start gap-2">
+          {selectable ? (
+            <div className="pt-0.5" onClick={(e) => e.stopPropagation()}>
+              <SelectionCheckbox
+                checked={selected}
+                onChange={onToggleSelect}
+                label={`Select ${eventName}`}
+              />
+            </div>
+          ) : null}
+          <h3 className="min-w-0 flex-1 break-words text-left text-[17px] font-semibold leading-tight text-ink">
+            {eventName}
           </h3>
           <span
             className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${STATUS_STYLES[status]}`}

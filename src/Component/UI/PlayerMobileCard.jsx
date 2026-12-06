@@ -10,6 +10,7 @@ import ModeEditOutlineOutlinedIcon from "@mui/icons-material/ModeEditOutlineOutl
 import DeleteOutlineOutlinedIcon from "@mui/icons-material/DeleteOutlineOutlined";
 import { getCouncilLabel, getRegionLabel } from "../../util/locationOptions";
 import toPascalCase from "../../util/toPascalCase";
+import SelectionCheckbox from "./SelectionCheckbox";
 
 const initialsFromName = (firstName = "", lastName = "") => {
   const first = String(firstName).trim().charAt(0);
@@ -30,6 +31,8 @@ const Dot = () => <span className="text-ink-muted/70">·</span>;
 export default function PlayerMobileCard({
   player,
   isAdmin = false,
+  selected = false,
+  onToggleSelect,
   onView,
   onEdit,
   onDelete,
@@ -41,54 +44,70 @@ export default function PlayerMobileCard({
   const genderLabel = player?.gender
     ? toPascalCase(String(player.gender))
     : "—";
+  const councilLabel = getCouncilLabel(player?.council) || "—";
+  const selectable = typeof onToggleSelect === "function";
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-line bg-white shadow-card">
+    <div
+      className={`overflow-hidden rounded-2xl border bg-white shadow-card ${
+        selected ? "border-primary ring-2 ring-primary/15" : "border-line"
+      }`}
+    >
       <div className="flex gap-3 p-3">
-        <button
-          type="button"
-          disabled={!photoUrl}
-          onClick={() => {
-            if (!photoUrl) return;
-            onPreviewPhoto?.({
-              url: photoUrl,
-              awsId: player?.photo?.awsId || "",
-              alt: fullName,
-            });
-          }}
-          className={`relative h-[112px] w-[96px] shrink-0 overflow-hidden rounded-xl ${
-            photoUrl ? "cursor-zoom-in" : "cursor-default"
-          }`}
-          aria-label={photoUrl ? "View player photo" : "No player photo"}
-        >
-          {photoUrl ? (
-            <img
-              src={photoUrl}
-              alt={fullName}
-              className="h-full w-full object-cover"
+        <div className="relative h-[112px] w-[96px] shrink-0 self-start">
+          <button
+            type="button"
+            disabled={!photoUrl}
+            onClick={() => {
+              if (!photoUrl) return;
+              onPreviewPhoto?.({
+                url: photoUrl,
+                awsId: player?.photo?.awsId || "",
+                alt: fullName,
+              });
+            }}
+            className={`h-full w-full overflow-hidden rounded-xl ${
+              photoUrl ? "cursor-zoom-in" : "cursor-default"
+            }`}
+            aria-label={photoUrl ? "View player photo" : "No player photo"}
+          >
+            {photoUrl ? (
+              <img
+                src={photoUrl}
+                alt={fullName}
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              <div className="flex h-full w-full items-center justify-center bg-primary-soft">
+                <span className="text-3xl font-bold tracking-wide text-primary">
+                  {initialsFromName(player?.firstName, player?.lastName)}
+                </span>
+              </div>
+            )}
+          </button>
+          {selectable ? (
+            <SelectionCheckbox
+              checked={selected}
+              onChange={onToggleSelect}
+              label={`Select ${fullName}`}
+              className="absolute left-1.5 top-1.5 z-10 shadow-[0_1px_4px_rgba(31,18,36,0.28)]"
             />
-          ) : (
-            <div className="flex h-full w-full items-center justify-center bg-primary-soft">
-              <span className="text-3xl font-bold tracking-wide text-primary">
-                {initialsFromName(player?.firstName, player?.lastName)}
-              </span>
-            </div>
-          )}
-        </button>
+          ) : null}
+        </div>
 
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
             <button
               type="button"
               onClick={onView}
-              className="min-w-0 truncate text-left text-[17px] font-semibold leading-tight text-ink hover:text-primary hover:underline"
+              className="min-w-0 text-left text-[15px] font-semibold leading-tight text-ink hover:text-primary hover:underline"
             >
-              {fullName}
+              <span className="line-clamp-2 break-words">{fullName}</span>
             </button>
             {player?.region ? (
               <span
                 title={getRegionLabel(player.region)}
-                className="max-w-[46%] shrink truncate rounded-full bg-primary-soft px-2.5 py-0.5 text-[11px] font-semibold text-primary"
+                className="mt-0.5 shrink-0 rounded-full bg-primary-soft px-2 py-0.5 text-[11px] font-semibold leading-none text-primary"
               >
                 {player.region}
               </span>
@@ -97,10 +116,10 @@ export default function PlayerMobileCard({
 
           <div className="mt-1.5 flex items-center gap-1.5 text-[13px] text-ink-muted">
             <PhoneOutlinedIcon sx={{ fontSize: 15 }} />
-            <span>{player?.mobile || "—"}</span>
+            <span className="truncate">{player?.mobile || "—"}</span>
           </div>
 
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-ink">
+          <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] text-ink">
             <span className="inline-flex items-center gap-1">
               <GroupsOutlinedIcon sx={{ fontSize: 15 }} className="text-ink-muted" />
               <span>
@@ -115,7 +134,7 @@ export default function PlayerMobileCard({
             </span>
           </div>
 
-          <div className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[12px] text-ink-muted">
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[12px] text-ink-muted">
             <MetaItem icon={CakeOutlinedIcon}>
               {player?.dateOfBirth || "—"}
             </MetaItem>
@@ -125,10 +144,11 @@ export default function PlayerMobileCard({
             </MetaItem>
             <Dot />
             <MetaItem icon={PersonOutlineOutlinedIcon}>{genderLabel}</MetaItem>
-            <Dot />
-            <MetaItem icon={PlaceOutlinedIcon}>
-              {getCouncilLabel(player?.council) || "—"}
-            </MetaItem>
+          </div>
+
+          <div className="mt-1 flex items-center gap-1 text-[12px] text-ink-muted">
+            <PlaceOutlinedIcon sx={{ fontSize: 14 }} className="shrink-0" />
+            <span className="min-w-0 truncate">{councilLabel}</span>
           </div>
         </div>
       </div>

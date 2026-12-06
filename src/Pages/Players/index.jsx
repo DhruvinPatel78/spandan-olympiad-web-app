@@ -893,6 +893,7 @@ const Players = () => {
                 rows={rows}
                 emptyText={loading ? "Loading players..." : "No players found."}
                 selectable
+                embedMobileSelection
                 selectedIds={selectedIds}
                 onSelectionChange={setSelectedIds}
                 pagination={{
@@ -902,10 +903,12 @@ const Players = () => {
                     onPageChange: (nextPage) => loadPlayers(q, filtersRef.current, nextPage),
                     onLimitChange: (nextLimit) => loadPlayers(q, filtersRef.current, 1, nextLimit),
                 }}
-                renderMobileCard={(row) => (
+                renderMobileCard={(row, selection) => (
                     <PlayerMobileCard
                         player={row}
                         isAdmin={isAdmin}
+                        selected={Boolean(selection?.selected)}
+                        onToggleSelect={selection?.toggle}
                         onView={() => setViewRow(row)}
                         onEdit={() => openEdit(row)}
                         onDelete={() => setDeleteTarget(row)}

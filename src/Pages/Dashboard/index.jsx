@@ -102,11 +102,11 @@ const Dashboard = () => {
         icon: HotelOutlinedIcon,
         onClick: canManageUsers ? () => navigate("/accommodations") : undefined,
       },
-      {
-        title: "Visitors",
-        value: "—",
-        icon: VisibilityOutlinedIcon,
-      },
+      // {
+      //   title: "Visitors",
+      //   value: "—",
+      //   icon: VisibilityOutlinedIcon,
+      // },
     ];
 
     if (isAdmin) {
