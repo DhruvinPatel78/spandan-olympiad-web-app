@@ -513,6 +513,7 @@ const Teams = () => {
         rows={rows}
         emptyText={loading ? "Loading teams..." : "No teams found."}
         selectable
+        embedMobileSelection
         selectedIds={selectedIds}
         onSelectionChange={setSelectedIds}
         pagination={{
@@ -522,10 +523,12 @@ const Teams = () => {
           onPageChange: (nextPage) => loadTeams(q, filtersRef.current, nextPage),
           onLimitChange: (nextLimit) => loadTeams(q, filtersRef.current, 1, nextLimit),
         }}
-        renderMobileCard={(row) => (
+        renderMobileCard={(row, selection) => (
           <TeamMobileCard
             team={row}
             isAdmin={isAdmin}
+            selected={Boolean(selection?.selected)}
+            onToggleSelect={selection?.toggle}
             onView={() => setViewRow(row)}
             onAccommodation={() => setAccommodationTeam(row)}
             onEdit={() => navigate(`/teams/${row.id}/edit`)}

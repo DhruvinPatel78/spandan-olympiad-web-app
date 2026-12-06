@@ -507,6 +507,7 @@ const Events = () => {
         rows={rows}
         emptyText={loading ? "Loading events..." : "No events found."}
         selectable
+        embedMobileSelection
         selectedIds={selectedIds}
         onSelectionChange={setSelectedIds}
         pagination={{
@@ -516,10 +517,12 @@ const Events = () => {
           onPageChange: (nextPage) => loadEvents(q, filtersRef.current, nextPage),
           onLimitChange: (nextLimit) => loadEvents(q, filtersRef.current, 1, nextLimit),
         }}
-        renderMobileCard={(row) => (
+        renderMobileCard={(row, selection) => (
           <EventMobileCard
             event={row}
             isAdmin={isAdmin}
+            selected={Boolean(selection?.selected)}
+            onToggleSelect={selection?.toggle}
             onView={() => setViewRow(row)}
             onCheckIn={
               canCheckInRow(row) ? () => handleCheckInClick(row) : undefined

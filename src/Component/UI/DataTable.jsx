@@ -9,6 +9,7 @@ import {
 } from "@mui/material";
 import Card from "./Card";
 import { SelectionExportButtons } from "./ExportButton";
+import SelectionCheckbox from "./SelectionCheckbox";
 
 const cellValue = (col, row) =>
   typeof col.render === "function" ? col.render(row) : (row[col.key] ?? "—");
@@ -69,6 +70,7 @@ const MobileCards = ({
   getRowId,
   renderMobileCard,
   selection,
+  embedSelection = false,
 }) => {
   if (!rows.length) {
     return (
@@ -79,28 +81,60 @@ const MobileCards = ({
   }
 
   const selectAllRow = selection ? (
-    <label className="flex items-center gap-1 text-sm text-ink-muted">
-      <Checkbox
-        size="small"
-        checked={selection.allSelected}
-        indeterminate={selection.someSelected && !selection.allSelected}
-        onChange={selection.toggleAll}
-        slotProps={{ input: { "aria-label": "Select all rows" } }}
-        sx={{ p: 0.75 }}
-      />
-      Select all
-    </label>
+    embedSelection ? (
+      <div className="flex items-center gap-2.5 px-1">
+        <SelectionCheckbox
+          checked={selection.allSelected}
+          indeterminate={selection.someSelected && !selection.allSelected}
+          onChange={selection.toggleAll}
+          label="Select all rows"
+        />
+        <button
+          type="button"
+          onClick={selection.toggleAll}
+          className="text-sm font-medium text-ink-muted"
+        >
+          Select all
+        </button>
+      </div>
+    ) : (
+      <label className="flex items-center gap-1 text-sm text-ink-muted">
+        <Checkbox
+          size="small"
+          checked={selection.allSelected}
+          indeterminate={selection.someSelected && !selection.allSelected}
+          onChange={selection.toggleAll}
+          slotProps={{ input: { "aria-label": "Select all rows" } }}
+          sx={{ p: 0.75 }}
+        />
+        Select all
+      </label>
+    )
   ) : null;
 
   if (typeof renderMobileCard === "function") {
     return (
-      <div className="grid gap-3 md:hidden">
+      <div className="grid min-w-0 grid-cols-1 gap-3 md:hidden">
         {selectAllRow}
         {rows.map((row) => {
           const id = String(getRowId(row));
+          const selectionState = selection
+            ? {
+                selected: selection.selected.has(id),
+                toggle: () => selection.toggle(id),
+              }
+            : null;
+          const card = renderMobileCard(row, selectionState);
+          if (embedSelection) {
+            return (
+              <div key={id} className="min-w-0">
+                {card}
+              </div>
+            );
+          }
           return (
             <SelectableCard key={id} selection={selection} id={id} label="row">
-              {renderMobileCard(row)}
+              {card}
             </SelectableCard>
           );
         })}
@@ -112,7 +146,7 @@ const MobileCards = ({
     partitionColumns(columns);
 
   return (
-    <div className="grid gap-3 md:hidden">
+    <div className="grid min-w-0 grid-cols-1 gap-3 md:hidden">
       {selectAllRow}
       {rows.map((row) => {
         const id = String(getRowId(row));
@@ -290,6 +324,7 @@ const DataTable = ({
   selectedIds = [],
   onSelectionChange,
   pagination = null,
+  embedMobileSelection = false,
 }) => {
   let selection = null;
   if (selectable && typeof onSelectionChange === "function") {
@@ -337,6 +372,7 @@ const DataTable = ({
         getRowId={getRowId}
         renderMobileCard={renderMobileCard}
         selection={selection}
+        embedSelection={embedMobileSelection}
       />
       {pagination && (Number(pagination.total) > 0 || rows.length > 0) ? (
         <div className="mt-3 w-full overflow-x-auto rounded-xl border border-line bg-surface md:hidden">

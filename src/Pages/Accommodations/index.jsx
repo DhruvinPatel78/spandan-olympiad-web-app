@@ -8,6 +8,7 @@ import {
   Button,
   ConfirmModal,
   CustomInput,
+  AccommodationMobileCard,
   DataTable,
   DetailModal,
   FormModal,
@@ -279,6 +280,7 @@ const Accommodations = () => {
           loading ? "Loading accommodations..." : "No accommodations found."
         }
         selectable
+        embedMobileSelection
         selectedIds={selectedIds}
         onSelectionChange={setSelectedIds}
         pagination={{
@@ -288,6 +290,17 @@ const Accommodations = () => {
           onPageChange: (nextPage) => loadAccommodations(q, nextPage),
           onLimitChange: (nextLimit) => loadAccommodations(q, 1, nextLimit),
         }}
+        renderMobileCard={(row, selection) => (
+          <AccommodationMobileCard
+            accommodation={row}
+            isAdmin={isAdmin}
+            selected={Boolean(selection?.selected)}
+            onToggleSelect={selection?.toggle}
+            onView={() => setViewRow(row)}
+            onEdit={() => openEdit(row)}
+            onDelete={() => setDeleteTarget(row)}
+          />
+        )}
       />
 
       <DetailModal
