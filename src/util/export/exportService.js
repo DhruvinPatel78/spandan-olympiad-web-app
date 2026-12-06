@@ -77,17 +77,31 @@ export const fetchAllPages = async (
 
 /**
  * Fetches the given records by id (selected export), keeping the order of `ids`.
+ * The list endpoint may ignore `ids` and return the whole collection, so only
+ * requested ids are kept. Missing ids are found by walking later pages.
  */
 export const fetchByIds = async (listFn, ids = [], { onProgress, signal } = {}) => {
   const uniqueIds = [...new Set(ids.map(String).filter(Boolean))];
   if (!uniqueIds.length) return [];
+
+  const wanted = new Set(uniqueIds);
+  const collected = new Map();
+  const absorb = (list) => {
+    if (!Array.isArray(list)) return;
+    list.forEach((row) => {
+      const id = idOf(row);
+      if (wanted.has(id)) collected.set(id, row);
+    });
+  };
+  const report = () => {
+    if (typeof onProgress === "function") onProgress(collected.size, uniqueIds.length);
+  };
 
   const chunks = [];
   for (let i = 0; i < uniqueIds.length; i += IDS_PER_REQUEST) {
     chunks.push(uniqueIds.slice(i, i + IDS_PER_REQUEST));
   }
 
-  const rows = [];
   for (let i = 0; i < chunks.length; i += REQUEST_CONCURRENCY) {
     throwIfAborted(signal);
     const results = await Promise.all(
@@ -95,16 +109,37 @@ export const fetchByIds = async (listFn, ids = [], { onProgress, signal } = {}) 
         listFn({ ids: chunk.join(","), page: 1, limit: PAGE_LIMIT }),
       ),
     );
-    results.forEach((res) => {
-      if (Array.isArray(res?.data)) rows.push(...res.data);
-    });
-    if (typeof onProgress === "function") {
-      onProgress(Math.min(rows.length, uniqueIds.length), uniqueIds.length);
+    results.forEach((res) => absorb(res?.data));
+    report();
+  }
+
+  if (collected.size < uniqueIds.length) {
+    const first = await listFn({ page: 1, limit: PAGE_LIMIT });
+    absorb(first?.data);
+    report();
+    const totalPages = Math.max(1, Number(first?.totalPages) || 1);
+    for (
+      let page = 2;
+      page <= totalPages && collected.size < uniqueIds.length;
+      page += REQUEST_CONCURRENCY
+    ) {
+      throwIfAborted(signal);
+      const requests = [];
+      for (
+        let current = page;
+        current < page + REQUEST_CONCURRENCY && current <= totalPages;
+        current += 1
+      ) {
+        requests.push(listFn({ page: current, limit: PAGE_LIMIT }));
+      }
+      const results = await Promise.all(requests);
+      results.forEach((res) => absorb(res?.data));
+      report();
     }
   }
 
   const order = new Map(uniqueIds.map((id, index) => [id, index]));
-  return dedupeById(rows).sort(
+  return [...collected.values()].sort(
     (a, b) => (order.get(idOf(a)) ?? 0) - (order.get(idOf(b)) ?? 0),
   );
 };

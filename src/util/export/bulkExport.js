@@ -42,6 +42,8 @@ const EXPORT_MODULES = {
     listFn: listPlayers,
     maxRecords: 5000,
     pdfRowsPerPage: 10,
+    pdfHeader: "banner",
+    pdfLayout: "playerCards",
     buildRecords: async (rows) => rows.map(buildPlayerRecord),
     excel: {
       sheetName: "Players",
@@ -74,6 +76,7 @@ const EXPORT_MODULES = {
     maxRecords: 5000,
     columns: USER_EXPORT_COLUMNS,
     buildRow: buildUserRow,
+    pdfHeader: "banner",
     excel: { sheetName: "Users", title: "Portal Users Report" },
   },
   accommodations: {
@@ -257,6 +260,21 @@ export const runBulkExport = async ({
     return { fileName, count: rows.length };
   }
 
+  if (isPdf && config.pdfLayout === "playerCards") {
+    const { exportPlayerCardsToPDF } = await import("./exportPDF");
+    const fileName = await exportPlayerCardsToPDF({
+      players: rows,
+      title: config.excel?.title || "Players Report",
+      subtitle: `${scopeLabel} • ${rows.length} ${config.label}`,
+      fileBase,
+      filtered,
+      generatedBy,
+      signal,
+      onProgress: (done, total) => report("Building PDF", done, total),
+    });
+    return { fileName, count: rows.length };
+  }
+
   let sheets;
   if (
     config.kind === "teamSections" ||
@@ -289,6 +307,7 @@ export const runBulkExport = async ({
       columns: mainSheet.columns,
       rows: mainSheet.rows,
       rowsPerPage: config.pdfRowsPerPage || 0,
+      headerVariant: config.pdfHeader || "stadium",
       fileBase,
       filtered,
       generatedBy,

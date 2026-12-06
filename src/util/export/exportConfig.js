@@ -4,6 +4,8 @@
  */
 export const EXPORT_BRAND = {
   logoPath: "/logo.jpeg",
+  headerBannerPath: "/yuva-sangh-header.png",
+  headerBannerAspect: 802 / 146,
   organizationTop: "SHRI AKHIL BHARATIYA KUTCH KADVA PATIDAR",
   eventTitle: "Kushal Neo Yuva Khel Mahotsav 2027",
   portalTitle: "Spandan Olympiad Registration Portal",

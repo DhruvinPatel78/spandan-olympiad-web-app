@@ -24,6 +24,7 @@ export const buildFileName = (moduleKey, extension, filtered = false) => {
 };
 
 let cachedLogoDataUrl = null;
+let cachedHeaderBannerDataUrl = null;
 
 /**
  * Loads public/logo.jpeg once and caches its base64 DataURL for jsPDF embedding.
@@ -41,6 +42,26 @@ export const loadLogoDataUrl = async () => {
       reader.readAsDataURL(blob);
     });
     cachedLogoDataUrl = dataUrl;
+    return dataUrl;
+  } catch {
+    return null;
+  }
+};
+
+/** Loads the Yuvasangh banner used as the player PDF header. */
+export const loadHeaderBannerDataUrl = async () => {
+  if (cachedHeaderBannerDataUrl) return cachedHeaderBannerDataUrl;
+  try {
+    const response = await fetch(EXPORT_BRAND.headerBannerPath);
+    if (!response.ok) return null;
+    const blob = await response.blob();
+    const dataUrl = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onloadend = () => resolve(reader.result);
+      reader.onerror = reject;
+      reader.readAsDataURL(blob);
+    });
+    cachedHeaderBannerDataUrl = dataUrl;
     return dataUrl;
   } catch {
     return null;
