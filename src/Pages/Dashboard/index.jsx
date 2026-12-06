@@ -107,15 +107,16 @@ const Dashboard = () => {
         value: "—",
         icon: VisibilityOutlinedIcon,
       },
-      {
+    ];
+
+    if (isAdmin) {
+      cards.push({
         title: "Users",
         value: canManageUsers ? formatCount(counts.users, loading) : "—",
         icon: PeopleAltOutlinedIcon,
         onClick: canManageUsers ? () => navigate("/users") : undefined,
-      },
-    ];
-
-    if (isAdmin) {
+      });
+      
       cards.push({
         title: "Logs",
         icon: HistoryOutlinedIcon,
