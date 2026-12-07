@@ -104,8 +104,8 @@ const Accommodations = () => {
       contactPersonName: Yup.string(),
       contactPersonNumber: Yup.string()
         .trim()
-        .matches(/^(\+\d{1,3}[- ]?)?\d{10}$/, {
-          message: "Enter a valid mobile number",
+        .matches(/^\d{10}$/, {
+          message: "Enter a valid 10-digit mobile number",
           excludeEmptyString: true,
         }),
     }),
@@ -352,6 +352,10 @@ const Accommodations = () => {
             <CustomInput
               label="Contact person number"
               name="contactPersonNumber"
+              type="tel"
+              inputMode="numeric"
+              maxLength={10}
+              placeholder="10-digit mobile number"
               value={formik.values.contactPersonNumber}
               onChange={formik.handleChange}
               onBlur={formik.handleBlur}

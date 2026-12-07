@@ -18,6 +18,7 @@ export { default as ImageCropModal } from "./ImageCropModal";
 export { default as ImageDropZone } from "./ImageDropZone";
 export { default as PlayerMobileCard } from "./PlayerMobileCard";
 export { default as PlayerSelectCard } from "./PlayerSelectCard";
+export { default as PlayerFormModal } from "./PlayerFormModal";
 export { default as TeamMobileCard } from "./TeamMobileCard";
 export { default as EventMobileCard } from "./EventMobileCard";
 export { default as AccommodationMobileCard } from "./AccommodationMobileCard";

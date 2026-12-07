@@ -30,9 +30,8 @@ const Login = () => {
           (value) => {
             const trimmed = String(value || "").trim();
             if (!trimmed) return false;
-            const phoneRegex = /^(\+\d{1,3}[- ]?)?\d{10}$/;
-            const userNameRegex = /^[a-zA-Z0-9._@-]{3,}$/;
-            return phoneRegex.test(trimmed) || userNameRegex.test(trimmed);
+            if (/^\d+$/.test(trimmed)) return /^\d{10}$/.test(trimmed);
+            return /^[a-zA-Z0-9._@-]{3,}$/.test(trimmed);
           },
         ),
       password: Yup.string().required("Required"),

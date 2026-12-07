@@ -157,7 +157,7 @@ const Users = () => {
           )
           .required("Required"),
         mobile: Yup.string()
-          .matches(/^(\+\d{1,3}[- ]?)?\d{10}$/, "Enter a valid mobile number")
+          .matches(/^\d{10}$/, "Enter a valid 10-digit mobile number")
           .required("Required"),
         city: Yup.string().required("Required"),
         userType: Yup.string()
@@ -558,6 +558,7 @@ const Users = () => {
                 name="mobile"
                 type="tel"
                 inputMode="numeric"
+                maxLength={10}
                 placeholder="10-digit mobile number"
                 autoComplete="off"
                 value={formik.values.mobile}
