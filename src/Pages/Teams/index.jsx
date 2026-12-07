@@ -29,6 +29,7 @@ import {
   REGION_OPTIONS,
   councilsForRegions,
   getCouncilLabel,
+  getRegionCode,
   getRegionLabel,
   regionsForCouncils,
 } from "../../util/locationOptions";
@@ -263,19 +264,12 @@ const Teams = () => {
       label: "Sport",
       render: (row) => row.sport?.sportName || "—",
     },
-    { key: "sponsor", label: "Sponsor" },
     {
       key: "region",
       label: "Region",
-      render: (row) => getRegionLabel(row.region) || "—",
-    },
-    {
-      key: "council",
-      label: "Council",
-      render: (row) => getCouncilLabel(row.council) || "—",
+      render: (row) => getRegionCode(row.region) || "—",
     },
     { key: "captain", label: "Captain" },
-    { key: "viceCaptain", label: "Vice captain" },
     {
       key: "contact",
       label: "Contact person",
@@ -287,6 +281,25 @@ const Teams = () => {
           </div>
         </div>
       ),
+    },
+    {
+      key: "accommodation",
+      label: "Accommodation",
+      render: (row) => {
+        const name = row.hasAccommodation
+          ? row.accommodation?.name || "Yes"
+          : "";
+        const note = row.hasAccommodation ? row.accommodationNote : "";
+        if (!name && !note) return "—";
+        return (
+          <div>
+            <div>{name || "—"}</div>
+            {note ? (
+              <div className="text-xs text-ink-muted">{note}</div>
+            ) : null}
+          </div>
+        );
+      },
     },
     {
       key: "players",
