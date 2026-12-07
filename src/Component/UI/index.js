@@ -28,5 +28,7 @@ export { default as TeamAccommodationModal } from "./TeamAccommodationModal";
 export { default as SportsModal } from "./SportsModal";
 export { default as EventCheckInModal } from "./EventCheckInModal";
 export { default as EventWinnerModal } from "./EventWinnerModal";
+export { default as ManOfTheMatchCard } from "./ManOfTheMatchCard";
+export { default as PlayerAvatar } from "./PlayerAvatar";
 export { default as EventDateWarningModal } from "./EventDateWarningModal";
 export { default as PhotoPreviewModal } from "./PhotoPreviewModal";

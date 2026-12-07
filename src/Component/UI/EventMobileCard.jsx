@@ -19,6 +19,11 @@ const STATUS_STYLES = {
   Ended: "bg-gray-100 text-gray-600",
 };
 
+const scoreValue = (value) => {
+  const n = Number(value);
+  return Number.isFinite(n) ? String(n) : "0";
+};
+
 const teamName = (team) => {
   if (!team) return "—";
   if (typeof team === "object") return team.teamName || "—";
@@ -101,6 +106,7 @@ export default function EventMobileCard({
   onCheckIn,
   onStart,
   onEnd,
+  onScore,
   onEdit,
   onDelete,
 }) {
@@ -114,27 +120,36 @@ export default function EventMobileCard({
     typeof event?.sport === "object" ? event.sport?.sportName : event?.sport;
   const winnerId = event?.eventEnd ? teamId(event?.winningTeam) : "";
   const isWinner = (team) => Boolean(winnerId) && teamId(team) === winnerId;
+  const showScore = Boolean(event?.eventStarted || event?.eventEnd);
 
-  const actionCount = (onCheckIn ? 1 : 0) + (isAdmin ? 2 : 0);
+  const actionCount =
+    (onCheckIn ? 1 : 0) + (onScore ? 1 : 0) + (isAdmin ? 2 : 0);
   const hasLifecycle = Boolean(onStart || onEnd);
   const selectable = typeof onToggleSelect === "function";
   const eventName = event?.eventName || "Event";
+  const clickable = typeof onView === "function";
   return (
     <div
-      role="button"
-      tabIndex={0}
-      onClick={onView}
-      onKeyDown={(e) => {
-        if (e.target !== e.currentTarget) return;
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          onView?.();
-        }
-      }}
-      aria-label={`View ${eventName}`}
-      className={`max-w-full min-w-0 cursor-pointer overflow-hidden rounded-2xl border bg-white shadow-card transition-colors active:bg-primary-soft/40 ${
-        selected ? "border-primary ring-2 ring-primary/15" : "border-line"
-      }`}
+      role={clickable ? "button" : undefined}
+      tabIndex={clickable ? 0 : undefined}
+      onClick={clickable ? onView : undefined}
+      onKeyDown={
+        clickable
+          ? (e) => {
+              if (e.target !== e.currentTarget) return;
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                onView?.();
+              }
+            }
+          : undefined
+      }
+      aria-label={clickable ? `View ${eventName}` : undefined}
+      className={`max-w-full min-w-0 overflow-hidden rounded-2xl border bg-white shadow-card ${
+        clickable
+          ? "cursor-pointer transition-colors active:bg-primary-soft/40"
+          : ""
+      } ${selected ? "border-primary ring-2 ring-primary/15" : "border-line"}`}
     >
       <div className="p-3">
         <div className="flex items-start gap-2">
@@ -182,9 +197,15 @@ export default function EventMobileCard({
           />
           <div className="flex items-center gap-2" aria-hidden="true">
             <span className="h-px flex-1 bg-line" />
-            <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-bold tracking-wider text-primary shadow-sm">
-              VS
-            </span>
+            {showScore ? (
+              <span className="rounded-full bg-white px-2.5 py-0.5 text-[13px] font-bold tabular-nums text-primary shadow-sm">
+                {scoreValue(event?.team1Score)} – {scoreValue(event?.team2Score)}
+              </span>
+            ) : (
+              <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-bold tracking-wider text-primary shadow-sm">
+                VS
+              </span>
+            )}
             <span className="h-px flex-1 bg-line" />
           </div>
           <TeamRow
@@ -247,6 +268,16 @@ export default function EventMobileCard({
                 >
                   <HowToRegOutlinedIcon sx={{ fontSize: 16 }} />
                   Check-in
+                </button>
+              ) : null}
+              {onScore ? (
+                <button
+                  type="button"
+                  onClick={onScore}
+                  className={`${actionBase} border border-primary/40 bg-white text-primary`}
+                >
+                  <SportsScoreOutlinedIcon sx={{ fontSize: 16 }} />
+                  Score
                 </button>
               ) : null}
               {isAdmin ? (
