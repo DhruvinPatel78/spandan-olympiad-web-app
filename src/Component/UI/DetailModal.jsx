@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useSelector } from "react-redux";
 import CloseIcon from "@mui/icons-material/Close";
 import PictureAsPdfOutlinedIcon from "@mui/icons-material/PictureAsPdfOutlined";
@@ -38,6 +38,8 @@ export default function DetailModal({
   topContent = null,
   bottomContent = null,
   scrollBottomOnly = false,
+  stickyHeader = false,
+  tabs = null,
   compact = false,
   exportable = true,
   exportRecordType = "default",
@@ -51,6 +53,13 @@ export default function DetailModal({
   const { user } = useSelector((state) => state.auth);
   const [exporting, setExporting] = useState("");
   const [exportError, setExportError] = useState("");
+  const hasTabs = Array.isArray(tabs) && tabs.length > 0;
+  const [activeTab, setActiveTab] = useState(tabs?.[0]?.id || "");
+
+  useEffect(() => {
+    if (!open || !hasTabs) return;
+    setActiveTab(tabs[0].id);
+  }, [open, hasTabs, tabs?.[0]?.id]);
 
   const handleExport = async (format) => {
     setExporting(format);
@@ -119,53 +128,18 @@ export default function DetailModal({
     </div>
   );
 
-  return (
-    <AppModal
-      open={Boolean(open)}
-      onClose={onClose}
-      maxWidth={maxWidth}
-      fullScreenOnMobile={fullScreenOnMobile}
-      className={`min-h-0 flex-1 overscroll-contain ${
-        compact ? "p-4 pt-5 sm:p-5" : "p-4 pt-6 sm:p-6 sm:pt-7"
-      } ${
-        scrollBottomOnly ? "overflow-y-auto md:overflow-hidden" : "overflow-y-auto"
-      }`}
-    >
-      <button
-        type="button"
-        aria-label="Close"
-        onClick={onClose}
-        className="absolute right-3 top-3 flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md p-2 text-primary hover:bg-primary-soft md:right-4 md:top-4 md:min-h-0 md:min-w-0 md:p-1"
-      >
-        <CloseIcon fontSize="small" />
-      </button>
-
-      {compact && topContent ? (
-        <div
-          className={`flex items-center gap-4 pr-8 ${
-            scrollBottomOnly ? "md:shrink-0" : ""
-          }`}
-        >
-          <div className="shrink-0">{topContent}</div>
-          {titleBlock}
-        </div>
-      ) : (
-        <>
-          {topContent ? (
-            <div className={`mb-4 pr-8 ${scrollBottomOnly ? "md:shrink-0" : ""}`}>
-              {topContent}
-            </div>
-          ) : null}
-          <div className={scrollBottomOnly ? "md:shrink-0" : ""}>{titleBlock}</div>
-        </>
-      )}
-
+  const infoBody = (
+    <>
       <div
         className={`grid border-t border-line ${
           compact
             ? "mt-3 grid-cols-2 gap-x-5 gap-y-2.5 pt-3 sm:grid-cols-3"
             : "mt-4 grid-cols-1 gap-x-8 gap-y-4 pt-4 sm:grid-cols-2"
-        } ${scrollBottomOnly ? "md:shrink-0" : ""}`}
+        } ${
+          hasTabs
+            ? "mt-0 border-t-0 pt-1"
+            : ""
+        } ${scrollBottomOnly && !stickyHeader ? "md:shrink-0" : ""}`}
       >
         {items.map((item) => (
           <DetailItem
@@ -184,18 +158,20 @@ export default function DetailModal({
           className={`border-t border-line ${
             compact ? "mt-3 pt-3" : "mt-5 pt-5"
           } ${
-            scrollBottomOnly ? "md:flex md:min-h-0 md:flex-auto md:flex-col" : ""
+            scrollBottomOnly && !stickyHeader
+              ? "md:flex md:min-h-0 md:flex-auto md:flex-col"
+              : ""
           }`}
         >
           {bottomContent}
         </div>
       ) : null}
 
-      {exportable && items.length > 0 ? (
+      {exportable && (exportItems || items).length > 0 ? (
         <div
           className={`border-t border-line ${
             compact ? "mt-3 pt-3" : "mt-5 pt-4"
-          } ${scrollBottomOnly ? "md:shrink-0" : ""}`}
+          } ${scrollBottomOnly && !stickyHeader ? "md:shrink-0" : ""}`}
         >
           {exportError ? (
             <p className="mb-2 text-right text-xs text-red-600">
@@ -224,6 +200,110 @@ export default function DetailModal({
           </div>
         </div>
       ) : null}
+    </>
+  );
+
+  const activeTabConfig = hasTabs
+    ? tabs.find((tab) => tab.id === activeTab) || tabs[0]
+    : null;
+  const detailsBody = hasTabs
+    ? activeTabConfig?.content != null
+      ? activeTabConfig.content
+      : infoBody
+    : infoBody;
+
+  return (
+    <AppModal
+      open={Boolean(open)}
+      onClose={onClose}
+      maxWidth={maxWidth}
+      fullScreenOnMobile={fullScreenOnMobile}
+      className={`min-h-0 flex-1 overscroll-contain ${
+        compact ? "p-4 pt-5 sm:p-5" : "p-4 pt-6 sm:p-6 sm:pt-7"
+      } ${
+        stickyHeader
+          ? "overflow-hidden"
+          : scrollBottomOnly
+            ? "overflow-y-auto md:overflow-hidden"
+            : "overflow-y-auto"
+      }`}
+    >
+      <button
+        type="button"
+        aria-label="Close"
+        onClick={onClose}
+        className="absolute right-3 top-3 flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md p-2 text-primary hover:bg-primary-soft md:right-4 md:top-4 md:min-h-0 md:min-w-0 md:p-1"
+      >
+        <CloseIcon fontSize="small" />
+      </button>
+
+      {compact && topContent ? (
+        <div
+          className={`flex items-center gap-4 pr-8 ${
+            stickyHeader ? "shrink-0" : scrollBottomOnly ? "md:shrink-0" : ""
+          }`}
+        >
+          <div className="shrink-0">{topContent}</div>
+          {titleBlock}
+        </div>
+      ) : (
+        <>
+          {topContent ? (
+            <div
+              className={`mb-4 pr-8 ${
+                stickyHeader ? "shrink-0" : scrollBottomOnly ? "md:shrink-0" : ""
+              }`}
+            >
+              {topContent}
+            </div>
+          ) : null}
+          <div
+            className={
+              stickyHeader ? "shrink-0" : scrollBottomOnly ? "md:shrink-0" : ""
+            }
+          >
+            {titleBlock}
+          </div>
+        </>
+      )}
+
+      {hasTabs ? (
+        <div
+          className={`mt-4 flex gap-1 border-b border-line ${
+            stickyHeader ? "shrink-0" : ""
+          }`}
+          role="tablist"
+          aria-label="Detail sections"
+        >
+          {tabs.map((tab) => {
+            const selected = (activeTabConfig?.id || "") === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                onClick={() => setActiveTab(tab.id)}
+                className={`-mb-px px-3 py-2 text-sm font-semibold transition ${
+                  selected
+                    ? "border-b-2 border-primary text-primary"
+                    : "border-b-2 border-transparent text-ink-muted hover:text-primary"
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+
+      {stickyHeader ? (
+        <div className="mt-0 min-h-0 flex-1 overflow-y-auto overscroll-contain">
+          {hasTabs ? <div className="pt-4">{detailsBody}</div> : detailsBody}
+        </div>
+      ) : (
+        detailsBody
+      )}
     </AppModal>
   );
 }
