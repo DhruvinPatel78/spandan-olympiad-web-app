@@ -25,12 +25,19 @@ const emptyForm = {
   eventType: "",
   sport: "",
   eventGround: "",
+  maxOvers: "",
   isTeam1CheckedIn: false,
   isTeam2CheckedIn: false,
   eventStarted: false,
   winningTeam: "",
   eventEnd: false,
 };
+
+const isCricketSportName = (name = "") =>
+  String(name || "")
+    .trim()
+    .toLowerCase()
+    .includes("cricket");
 
 const eventTypeOptions = [
   { value: "male", label: "Male" },
@@ -101,8 +108,27 @@ const EventForm = () => {
         otherwise: (schema) => schema,
       }),
     }),
+    validate: (values) => {
+      const errors = {};
+      const sport = sports.find((s) => String(s.id) === String(values.sport));
+      if (isCricketSportName(sport?.sportName)) {
+        const n = Number(values.maxOvers);
+        if (
+          values.maxOvers === "" ||
+          values.maxOvers == null ||
+          !Number.isFinite(n) ||
+          !Number.isInteger(n) ||
+          n < 1
+        ) {
+          errors.maxOvers = "Required for cricket (whole number ≥ 1)";
+        }
+      }
+      return errors;
+    },
     onSubmit: async (values, { setSubmitting }) => {
       setError("");
+      const sport = sports.find((s) => String(s.id) === String(values.sport));
+      const cricket = isCricketSportName(sport?.sportName);
       const payload = {
         eventName: values.eventName.trim(),
         eventStartDateTime: new Date(values.eventStartDateTime).toISOString(),
@@ -111,6 +137,7 @@ const EventForm = () => {
         eventType: values.eventType,
         sport: values.sport,
         eventGround: values.eventGround,
+        maxOvers: cricket ? Number(values.maxOvers) : null,
         isTeam1CheckedIn: values.isTeam1CheckedIn,
         isTeam2CheckedIn: values.isTeam2CheckedIn,
         eventStarted: values.eventStarted,
@@ -181,6 +208,10 @@ const EventForm = () => {
             eventType: row?.eventType || "",
             sport: idOf(row?.sport),
             eventGround: row?.eventGround || "",
+            maxOvers:
+              row?.maxOvers != null && row?.maxOvers !== ""
+                ? String(row.maxOvers)
+                : "",
             isTeam1CheckedIn: Boolean(row?.isTeam1CheckedIn),
             isTeam2CheckedIn: Boolean(row?.isTeam2CheckedIn),
             eventStarted: Boolean(row?.eventStarted),
@@ -238,6 +269,8 @@ const EventForm = () => {
     [sports, formik.values.sport],
   );
 
+  const isCricket = isCricketSportName(selectedSport?.sportName);
+
   const groundOptions = useMemo(
     () =>
       (selectedSport?.grounds || []).map((ground) => ({
@@ -275,6 +308,11 @@ const EventForm = () => {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [formik.values.eventEnd]);
+
+  useEffect(() => {
+    if (sports.length) formik.validateForm();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sports, formik.values.sport, formik.values.maxOvers]);
 
   const goBack = () => navigate("/events");
 
@@ -357,6 +395,12 @@ const EventForm = () => {
                 onChange={(event) => {
                   formik.handleChange(event);
                   formik.setFieldValue("eventGround", "");
+                  const next = sports.find(
+                    (s) => String(s.id) === String(event.target.value),
+                  );
+                  if (!isCricketSportName(next?.sportName)) {
+                    formik.setFieldValue("maxOvers", "");
+                  }
                 }}
                 onBlur={formik.handleBlur}
                 error={formik.touched.sport && formik.errors.sport}
@@ -378,6 +422,24 @@ const EventForm = () => {
                 disabled={!formik.values.sport}
                 required
               />
+              {isCricket ? (
+                <CustomInput
+                  label="Max overs"
+                  name="maxOvers"
+                  type="number"
+                  min={1}
+                  step={1}
+                  value={formik.values.maxOvers}
+                  onChange={formik.handleChange}
+                  onBlur={formik.handleBlur}
+                  error={formik.touched.maxOvers && formik.errors.maxOvers}
+                  helperText={
+                    (formik.touched.maxOvers && formik.errors.maxOvers) ||
+                    "Limited overs per innings"
+                  }
+                  required
+                />
+              ) : null}
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <CustomSelect

@@ -32,8 +32,11 @@ const CustomSelect = ({
           if (!selected) {
             return <span className="text-ink-muted">{placeholder}</span>;
           }
-          const match = options.find((opt) => opt.value === selected);
-          return match?.label || selected;
+          const selectedId = String(selected);
+          const match = options.find(
+            (opt) => String(opt.value) === selectedId,
+          );
+          return match?.label || selectedId;
         },
       },
     }}
