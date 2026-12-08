@@ -10,6 +10,7 @@ import {
   Card,
   CustomInput,
   CustomSelect,
+  LoadingSpinner,
   PageHeader,
 } from "../../Component/UI";
 import { addEvent, getEvent, updateEvent } from "../../util/eventApi";
@@ -299,9 +300,7 @@ const EventForm = () => {
 
       <Card>
         {loading ? (
-          <p className="py-10 text-center text-sm text-ink-muted">
-            Loading event...
-          </p>
+          <LoadingSpinner label="Loading event..." />
         ) : (
           <form onSubmit={formik.handleSubmit} className="flex flex-col gap-3">
             {error ? <p className="text-sm text-red-600">{error}</p> : null}

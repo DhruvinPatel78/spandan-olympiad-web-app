@@ -13,7 +13,7 @@ import {
   preloadThumbnails,
 } from "./exportHelpers";
 import { throwIfAborted } from "./exportService";
-import { getCouncilLabel, getRegionCode } from "../locationOptions";
+import { getCouncilLabel, getRegionCode, getRegionLabel } from "../locationOptions";
 
 /* -------------------------------------------------------------------------- */
 /*  STADIUM POSTER HELPERS (Matching attached Yuva Khel Mahotsav posters)     */
@@ -915,12 +915,106 @@ const renderEventPosterPDF = async (doc, { title, items, meta, logoDataUrl }) =>
   );
 };
 
+const drawPlayerTeamCard = (doc, team, thumbInfo, x, y, w, h) => {
+  doc.setFillColor(...PDF_COLORS.white);
+  doc.setDrawColor(...PDF_COLORS.border);
+  doc.setLineWidth(0.45);
+  doc.roundedRect(x, y, w, h, 2.5, 2.5, "FD");
+
+  const photoSize = 22;
+  const photoX = x + 3.5;
+  const photoY = y + (h - photoSize) / 2;
+
+  doc.setFillColor(...PDF_COLORS.softTint);
+  doc.setDrawColor(...PDF_COLORS.border);
+  doc.setLineWidth(0.3);
+  doc.roundedRect(photoX, photoY, photoSize, photoSize, 2, 2, "FD");
+
+  if (thumbInfo?.dataUrl) {
+    drawFittedImage(doc, thumbInfo, photoX + 0.5, photoY + 0.5, photoSize - 1, photoSize - 1, {
+      cover: true,
+    });
+  } else {
+    const initials =
+      String(team?.teamName || "T")
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((part) => part.charAt(0).toUpperCase())
+        .join("") || "?";
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(11);
+    doc.setTextColor(...PDF_COLORS.primaryDark);
+    doc.text(initials, photoX + photoSize / 2, photoY + photoSize / 2 + 3.5, {
+      align: "center",
+    });
+  }
+
+  const textX = photoX + photoSize + 3.5;
+  const textW = w - (textX - x) - 3;
+
+  const teamName = String(team?.teamName || "Team").trim() || "Team";
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(...PDF_COLORS.primaryDark);
+  fitTextWidth(doc, teamName, textW, 9.2, 6.8);
+  doc.text(doc.splitTextToSize(teamName, textW)[0] || teamName, textX, y + 7.2);
+
+  doc.setDrawColor(...PDF_COLORS.border);
+  doc.setLineWidth(0.2);
+  doc.line(textX, y + 9.2, x + w - 3, y + 9.2);
+
+  const col1W = textW * 0.44;
+  const col2X = textX + col1W + 2;
+  const col2W = textW - col1W - 2;
+
+  const typeRaw = String(team?.teamType || "").trim();
+  const typeText = typeRaw
+    ? `${typeRaw.charAt(0).toUpperCase()}${typeRaw.slice(1).toLowerCase()}`
+    : "—";
+  const sportText = String(team?.sportName || "").trim() || "—";
+  const regionText = getRegionLabel(team?.region) || String(team?.region || "").trim() || "—";
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(5.4);
+  doc.setTextColor(...PDF_COLORS.muted);
+  doc.text("TYPE", textX, y + 13.0);
+  doc.text("SPORT", col2X, y + 13.0);
+
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(...PDF_COLORS.primary);
+  fitTextWidth(doc, typeText, col1W, 7.6, 5.8);
+  doc.text(doc.splitTextToSize(typeText, col1W)[0] || typeText, textX, y + 16.4);
+
+  fitTextWidth(doc, sportText, col2W, 7.6, 5.8);
+  doc.text(doc.splitTextToSize(sportText, col2W)[0] || sportText, col2X, y + 16.4);
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(5.4);
+  doc.setTextColor(...PDF_COLORS.muted);
+  doc.text("REGION", textX, y + 21.0);
+
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(6.9);
+  doc.setTextColor(...PDF_COLORS.ink);
+  const regionLines = doc.splitTextToSize(regionText, textW).slice(0, 2);
+  doc.text(regionLines, textX, y + 24.4);
+};
+
 /**
  * PLAYER PROFILE POSTER PDF — Print-safe #6B1A78 theme on white paper, NO Aadhaar Photo.
  */
-const renderPlayerPosterPDF = (doc, { title, badge, items, headerPhoto, generatedBy, logoDataUrl, bannerDataUrl }) => {
+const renderPlayerPosterPDF = async (
+  doc,
+  { title, badge, items, headerPhoto, meta, logoDataUrl, bannerDataUrl },
+) => {
   const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
   const silhouetteDataUrl = getPlayerSilhouetteDataUrl("cricket");
+  const teams = Array.isArray(meta?.teams) ? meta.teams : [];
+  const thumbMap = teams.some((team) => team?.photo?.url || team?.photo?.awsId)
+    ? await preloadThumbnails(teams.map((team) => team?.photo).filter(Boolean))
+    : new Map();
 
   drawStadiumBackground(doc, "team");
   const contentTop = drawPlayerBannerHeader(doc, {
@@ -930,11 +1024,15 @@ const renderPlayerPosterPDF = (doc, { title, badge, items, headerPhoto, generate
     logoDataUrl,
   });
 
-  // Left: #6B1A78-bordered Player Portrait Card
-  const cardX = 14;
+  // Left: #6B1A78-bordered Player Portrait Card & Right: Player Details Table
+  const outerX = 12;
+  const outerW = pageWidth - outerX * 2;
+  const cardX = outerX;
   const cardY = contentTop;
   const cardW = 64;
   const cardH = 88;
+
+  // Left: #6B1A78-bordered Player Portrait Card (design preserved)
   doc.setFillColor(...PDF_COLORS.white);
   doc.setDrawColor(...PDF_COLORS.primary);
   doc.setLineWidth(0.75);
@@ -965,20 +1063,21 @@ const renderPlayerPosterPDF = (doc, { title, badge, items, headerPhoto, generate
     doc.text(String(badge).toUpperCase(), cardX + cardW / 2, cardY + 84.5, { align: "center" });
   }
 
-  // Right: #6B1A78 Player Details Table
+  // Right: #6B1A78 Player Details Table (excluding Teams & Prepared By)
   const rightX = cardX + cardW + 8;
-  const rightW = pageWidth - rightX - 14;
-  const detailRows = items.map((item) => [
-    String(item.label || "—"),
-    String(item.value ?? "—") || "—",
-  ]);
-  if (generatedBy) detailRows.push(["Prepared By", generatedBy]);
+  const rightW = outerX + outerW - rightX;
+  const detailRows = items
+    .filter((item) => !/^(teams|prepared by)$/i.test(String(item?.label || "").trim()))
+    .map((item) => [
+      String(item.label || "—"),
+      String(item.value ?? "—") || "—",
+    ]);
 
   autoTable(doc, {
     startY: cardY,
     margin: {
       left: rightX,
-      right: 14,
+      right: outerX,
       top: STADIUM_COMPACT_TOP,
       bottom: STADIUM_BOTTOM_MARGIN,
     },
@@ -987,6 +1086,11 @@ const renderPlayerPosterPDF = (doc, { title, badge, items, headerPhoto, generate
     body: detailRows,
     theme: "grid",
     ...STADIUM_TABLE_STYLES,
+    styles: {
+      ...STADIUM_TABLE_STYLES.styles,
+      fontSize: 8.8,
+      cellPadding: 2.75,
+    },
     columnStyles: {
       0: {
         cellWidth: 38,
@@ -1006,6 +1110,82 @@ const renderPlayerPosterPDF = (doc, { title, badge, items, headerPhoto, generate
       }
     },
   });
+
+  const infoBottomY = Math.max(cardY + cardH, doc.lastAutoTable?.finalY || cardY + cardH);
+
+  // Teams Details List (2-column grid view per row) below Player Info
+  const drawTeamsHeader = (y, continued = false) => {
+    doc.setFillColor(...PDF_COLORS.primary);
+    doc.setDrawColor(...PDF_COLORS.primaryDark);
+    doc.setLineWidth(0.4);
+    doc.roundedRect(outerX, y, outerW, 8.2, 2, 2, "FD");
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(8.8);
+    doc.setTextColor(...PDF_COLORS.white);
+    doc.text(
+      continued ? `TEAMS (${teams.length}) — CONTINUED` : `TEAMS PARTICIPATING (${teams.length})`,
+      outerX + 4,
+      y + 5.4,
+    );
+    return y + 11.2;
+  };
+
+  let cursorY = infoBottomY + 7;
+  const maxContentY = pageHeight - STADIUM_BOTTOM_MARGIN;
+  const teamCols = 2;
+  const gapX = 5;
+  const gapY = 4;
+  const teamCardW = (outerW - gapX) / teamCols;
+  const teamCardH = 31;
+
+  if (cursorY + 24 > maxContentY) {
+    doc.addPage();
+    drawStadiumBackground(doc, "team");
+    cursorY = drawPlayerBannerHeader(doc, {
+      title: title || "PLAYER PROFILE",
+      bannerDataUrl,
+      logoDataUrl,
+      compact: true,
+    });
+  }
+
+  cursorY = drawTeamsHeader(cursorY, false);
+
+  if (!teams.length) {
+    doc.setFillColor(...PDF_COLORS.softTint);
+    doc.setDrawColor(...PDF_COLORS.border);
+    doc.setLineWidth(0.4);
+    doc.roundedRect(outerX, cursorY, outerW, 18, 2.5, 2.5, "FD");
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(9);
+    doc.setTextColor(...PDF_COLORS.muted);
+    doc.text("No teams linked to this player.", pageWidth / 2, cursorY + 11, {
+      align: "center",
+    });
+  } else {
+    for (let i = 0; i < teams.length; i += teamCols) {
+      if (cursorY + teamCardH > maxContentY) {
+        doc.addPage();
+        drawStadiumBackground(doc, "team");
+        cursorY = drawPlayerBannerHeader(doc, {
+          title: title || "PLAYER PROFILE",
+          bannerDataUrl,
+          logoDataUrl,
+          compact: true,
+        });
+        cursorY = drawTeamsHeader(cursorY, true);
+      }
+
+      const rowTeams = teams.slice(i, i + teamCols);
+      rowTeams.forEach((team, colIdx) => {
+        const x = outerX + colIdx * (teamCardW + gapX);
+        const thumbInfo = team?.photo ? thumbMap.get(imageRefKey(team.photo)) || null : null;
+        drawPlayerTeamCard(doc, team, thumbInfo, x, cursorY, teamCardW, teamCardH);
+      });
+
+      cursorY += teamCardH + gapY;
+    }
+  }
 
   drawStadiumFooters(doc);
 };
@@ -1111,12 +1291,12 @@ const drawRecordPages = async (doc, record, { headerPhoto, logoDataUrl, bannerDa
       logoDataUrl,
     });
   } else if (recordType === "player") {
-    renderPlayerPosterPDF(doc, {
+    await renderPlayerPosterPDF(doc, {
       title,
       badge,
       items,
       headerPhoto,
-      generatedBy,
+      meta,
       logoDataUrl,
       bannerDataUrl,
     });

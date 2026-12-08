@@ -1,7 +1,8 @@
 import axios from "./useAxios";
 
 export const getActivityLogs = async (params = {}) => {
-  const response = await axios.get("/logs/list", { params });
+  const { signal, ...query } = params;
+  const response = await axios.get("/logs/list", { params: query, signal });
   return response.data;
 };
 

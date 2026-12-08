@@ -8,6 +8,7 @@ import CheckroomOutlinedIcon from "@mui/icons-material/CheckroomOutlined";
 import PersonOutlineOutlinedIcon from "@mui/icons-material/PersonOutlineOutlined";
 import PlaceOutlinedIcon from "@mui/icons-material/PlaceOutlined";
 import CloseIcon from "@mui/icons-material/Close";
+import ModeEditIcon from "@mui/icons-material/ModeEdit";
 import PhotoPreviewModal from "./PhotoPreviewModal";
 import { getCouncilLabel, getRegionLabel } from "../../util/locationOptions";
 import toPascalCase from "../../util/toPascalCase";
@@ -33,6 +34,7 @@ export default function PlayerSelectCard({
   selected = false,
   onToggle,
   onRemove,
+  onEdit,
   showRemove = false,
   role = null,
   assignMode = null,
@@ -99,24 +101,41 @@ export default function PlayerSelectCard({
             Vice captain
           </span>
         ) : null}
-        {selected && !role ? (
+        {selected && !role && !onEdit && !(showRemove && onRemove) ? (
           <CheckCircleIcon
             className="absolute right-2 top-2 z-10 text-primary"
             fontSize="small"
           />
         ) : null}
-        {showRemove && onRemove ? (
-          <button
-            type="button"
-            aria-label={`Remove ${fullName}`}
-            onClick={(event) => {
-              event.stopPropagation();
-              onRemove();
-            }}
-            className="absolute right-2 top-2 z-10 flex h-8 w-8 items-center justify-center rounded-full border border-line bg-white text-ink-muted hover:border-error hover:text-error"
-          >
-            <CloseIcon fontSize="small" />
-          </button>
+        {onEdit || (showRemove && onRemove) ? (
+          <div className="absolute right-2 top-2 z-10 flex items-center gap-1">
+            {onEdit ? (
+              <button
+                type="button"
+                aria-label={`Edit ${fullName}`}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onEdit();
+                }}
+                className="flex h-8 w-8 items-center justify-center rounded-full border border-line bg-white text-ink-muted hover:border-primary hover:text-primary"
+              >
+                <ModeEditIcon fontSize="small" />
+              </button>
+            ) : null}
+            {showRemove && onRemove ? (
+              <button
+                type="button"
+                aria-label={`Remove ${fullName}`}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onRemove();
+                }}
+                className="flex h-8 w-8 items-center justify-center rounded-full border border-line bg-white text-ink-muted hover:border-error hover:text-error"
+              >
+                <CloseIcon fontSize="small" />
+              </button>
+            ) : null}
+          </div>
         ) : null}
 
         <button
@@ -147,7 +166,11 @@ export default function PlayerSelectCard({
           )}
         </button>
 
-        <div className="min-w-0 flex-1 p-3 pr-8">
+        <div
+          className={`min-w-0 flex-1 p-3 ${
+            onEdit && showRemove ? "pr-20" : "pr-8"
+          }`}
+        >
           <div className="min-w-0">
             <h3 className="truncate text-[15px] font-semibold leading-tight text-ink">
               {fullName}

@@ -38,6 +38,7 @@ const Logs = () => {
 
   const [rows, setRows] = useState([]);
   const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [q, setQ] = useState("");
   const [action, setAction] = useState("");
@@ -47,6 +48,7 @@ const Logs = () => {
 
   const loadLogs = useCallback(
     async (search = q, nextPage = 1, nextLimit = limitRef.current) => {
+      setLoading(true);
       setError("");
       try {
         const result = await loadPage(
@@ -59,12 +61,15 @@ const Logs = () => {
           nextPage,
           nextLimit,
         );
+        if (result.aborted) return;
         setRows(result.rows);
         setTotal(result.total);
+        setLoading(false);
       } catch (err) {
         setError(err.response?.data?.message || "Could not load logs.");
         setRows([]);
         setTotal(0);
+        setLoading(false);
       }
     },
     [action, entityType, limitRef, loadPage, q],
@@ -195,6 +200,8 @@ const Logs = () => {
       <DataTable
         columns={columns}
         rows={rows}
+        loading={loading}
+        loadingText="Loading logs..."
         emptyText="No logs yet."
         getRowId={(row) => row.id}
         pagination={{

@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useSelector } from "react-redux";
 import CloseIcon from "@mui/icons-material/Close";
 import PictureAsPdfOutlinedIcon from "@mui/icons-material/PictureAsPdfOutlined";
 import TableChartOutlinedIcon from "@mui/icons-material/TableChartOutlined";
 import AppModal from "./AppModal";
 import Button from "./Button";
+import LoadingSpinner from "./LoadingSpinner";
 
 /** Displays a labeled read-only detail field inside DetailModal. */
 function DetailItem({ label, value, fullWidth = false, compact = false, className = "" }) {
@@ -38,6 +39,9 @@ export default function DetailModal({
   topContent = null,
   bottomContent = null,
   scrollBottomOnly = false,
+  stickyHeader = false,
+  inlineBadge = false,
+  tabs = null,
   compact = false,
   exportable = true,
   exportRecordType = "default",
@@ -46,11 +50,20 @@ export default function DetailModal({
   exportExtraTables = [],
   exportMeta = null,
   prepareExport = null,
+  loading = false,
+  loadingText = "Loading...",
   children,
 }) {
   const { user } = useSelector((state) => state.auth);
   const [exporting, setExporting] = useState("");
   const [exportError, setExportError] = useState("");
+  const hasTabs = Array.isArray(tabs) && tabs.length > 0;
+  const [activeTab, setActiveTab] = useState(tabs?.[0]?.id || "");
+
+  useEffect(() => {
+    if (!open || !hasTabs) return;
+    setActiveTab(tabs[0].id);
+  }, [open, hasTabs, tabs?.[0]?.id]);
 
   const handleExport = async (format) => {
     setExporting(format);
@@ -101,71 +114,92 @@ export default function DetailModal({
     }
   };
 
+  const badgePill = badge ? (
+    <span
+      className={`inline-block rounded-full bg-primary-soft px-2.5 py-1 text-[11px] font-semibold tracking-wide text-primary ${
+        inlineBadge ? "shrink-0" : "mt-2"
+      }`}
+    >
+      {badge}
+    </span>
+  ) : null;
+
   const titleBlock = (
     <div className={compact && topContent ? "min-w-0 flex-1" : "min-w-0 pr-8"}>
-      <h2 className="break-words text-lg font-semibold leading-snug text-primary">
-        {title}
-      </h2>
+      {inlineBadge ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="break-words text-lg font-semibold leading-snug text-primary">
+            {title}
+          </h2>
+          {badgePill}
+        </div>
+      ) : (
+        <h2 className="break-words text-lg font-semibold leading-snug text-primary">
+          {title}
+        </h2>
+      )}
       {subtitle ? (
         <p className="mt-1 break-words text-sm capitalize text-ink-muted">
           {subtitle}
         </p>
       ) : null}
-      {badge ? (
-        <span className="mt-2 inline-block rounded-full bg-primary-soft px-2.5 py-1 text-[11px] font-semibold tracking-wide text-primary">
-          {badge}
-        </span>
-      ) : null}
+      {!inlineBadge ? badgePill : null}
     </div>
   );
 
-  return (
-    <AppModal
-      open={Boolean(open)}
-      onClose={onClose}
-      maxWidth={maxWidth}
-      fullScreenOnMobile={fullScreenOnMobile}
-      className={`min-h-0 flex-1 overscroll-contain ${
-        compact ? "p-4 pt-5 sm:p-5" : "p-4 pt-6 sm:p-6 sm:pt-7"
-      } ${
-        scrollBottomOnly ? "overflow-y-auto md:overflow-hidden" : "overflow-y-auto"
-      }`}
-    >
-      <button
-        type="button"
-        aria-label="Close"
-        onClick={onClose}
-        className="absolute right-3 top-3 flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md p-2 text-primary hover:bg-primary-soft md:right-4 md:top-4 md:min-h-0 md:min-w-0 md:p-1"
+  const exportSection =
+    exportable && (exportItems || items).length > 0 ? (
+      <div
+        className={`border-t border-line ${
+          stickyHeader
+            ? compact
+              ? "shrink-0 pt-3"
+              : "shrink-0 pt-4"
+            : `${compact ? "mt-3 pt-3" : "mt-5 pt-4"} ${
+                scrollBottomOnly ? "md:shrink-0" : ""
+              }`
+        }`}
       >
-        <CloseIcon fontSize="small" />
-      </button>
-
-      {compact && topContent ? (
-        <div
-          className={`flex items-center gap-4 pr-8 ${
-            scrollBottomOnly ? "md:shrink-0" : ""
-          }`}
-        >
-          <div className="shrink-0">{topContent}</div>
-          {titleBlock}
+        {exportError ? (
+          <p className="mb-2 text-right text-xs text-red-600">{exportError}</p>
+        ) : null}
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <Button
+            variant="secondary"
+            loading={exporting === "pdf"}
+            disabled={Boolean(exporting)}
+            icon={<PictureAsPdfOutlinedIcon fontSize="small" />}
+            onClick={() => handleExport("pdf")}
+          >
+            Export PDF
+          </Button>
+          <Button
+            variant="secondary"
+            loading={exporting === "excel"}
+            disabled={Boolean(exporting)}
+            icon={<TableChartOutlinedIcon fontSize="small" />}
+            onClick={() => handleExport("excel")}
+          >
+            Export Excel
+          </Button>
         </div>
-      ) : (
-        <>
-          {topContent ? (
-            <div className={`mb-4 pr-8 ${scrollBottomOnly ? "md:shrink-0" : ""}`}>
-              {topContent}
-            </div>
-          ) : null}
-          <div className={scrollBottomOnly ? "md:shrink-0" : ""}>{titleBlock}</div>
-        </>
-      )}
+      </div>
+    ) : null;
 
+  const infoBody = loading ? (
+    <LoadingSpinner label={loadingText} />
+  ) : (
+    <>
       <div
         className={`grid border-t border-line ${
           compact
             ? "mt-3 grid-cols-2 gap-x-5 gap-y-2.5 pt-3 sm:grid-cols-3"
             : "mt-4 grid-cols-1 gap-x-8 gap-y-4 pt-4 sm:grid-cols-2"
-        } ${scrollBottomOnly ? "md:shrink-0" : ""}`}
+        } ${
+          hasTabs
+            ? "mt-0 border-t-0 pt-1"
+            : ""
+        } ${scrollBottomOnly && !stickyHeader ? "md:shrink-0" : ""}`}
       >
         {items.map((item) => (
           <DetailItem
@@ -184,46 +218,123 @@ export default function DetailModal({
           className={`border-t border-line ${
             compact ? "mt-3 pt-3" : "mt-5 pt-5"
           } ${
-            scrollBottomOnly ? "md:flex md:min-h-0 md:flex-auto md:flex-col" : ""
+            scrollBottomOnly && !stickyHeader
+              ? "md:flex md:min-h-0 md:flex-auto md:flex-col"
+              : ""
           }`}
         >
           {bottomContent}
         </div>
       ) : null}
 
-      {exportable && items.length > 0 ? (
+      {!stickyHeader ? exportSection : null}
+    </>
+  );
+
+  const activeTabConfig = hasTabs
+    ? tabs.find((tab) => tab.id === activeTab) || tabs[0]
+    : null;
+  const detailsBody = hasTabs
+    ? activeTabConfig?.content != null
+      ? activeTabConfig.content
+      : infoBody
+    : infoBody;
+
+  return (
+    <AppModal
+      open={Boolean(open)}
+      onClose={onClose}
+      maxWidth={maxWidth}
+      fullScreenOnMobile={fullScreenOnMobile}
+      className={`min-h-0 flex-1 overscroll-contain ${
+        compact ? "p-4 pt-5 sm:p-5" : "p-4 pt-6 sm:p-6 sm:pt-7"
+      } ${
+        stickyHeader
+          ? "overflow-hidden"
+          : scrollBottomOnly
+            ? "overflow-y-auto md:overflow-hidden"
+            : "overflow-y-auto"
+      }`}
+    >
+      <button
+        type="button"
+        aria-label="Close"
+        onClick={onClose}
+        className="absolute right-3 top-3 flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md p-2 text-primary hover:bg-primary-soft md:right-4 md:top-4 md:min-h-0 md:min-w-0 md:p-1"
+      >
+        <CloseIcon fontSize="small" />
+      </button>
+
+      {compact && topContent ? (
         <div
-          className={`border-t border-line ${
-            compact ? "mt-3 pt-3" : "mt-5 pt-4"
-          } ${scrollBottomOnly ? "md:shrink-0" : ""}`}
+          className={`flex items-center gap-4 pr-8 ${
+            stickyHeader ? "shrink-0" : scrollBottomOnly ? "md:shrink-0" : ""
+          }`}
         >
-          {exportError ? (
-            <p className="mb-2 text-right text-xs text-red-600">
-              {exportError}
-            </p>
+          <div className="shrink-0">{topContent}</div>
+          {titleBlock}
+        </div>
+      ) : (
+        <>
+          {topContent ? (
+            <div
+              className={`mb-4 pr-8 ${
+                stickyHeader ? "shrink-0" : scrollBottomOnly ? "md:shrink-0" : ""
+              }`}
+            >
+              {topContent}
+            </div>
           ) : null}
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            <Button
-              variant="secondary"
-              loading={exporting === "pdf"}
-              disabled={Boolean(exporting)}
-              icon={<PictureAsPdfOutlinedIcon fontSize="small" />}
-              onClick={() => handleExport("pdf")}
-            >
-              Export PDF
-            </Button>
-            <Button
-              variant="secondary"
-              loading={exporting === "excel"}
-              disabled={Boolean(exporting)}
-              icon={<TableChartOutlinedIcon fontSize="small" />}
-              onClick={() => handleExport("excel")}
-            >
-              Export Excel
-            </Button>
+          <div
+            className={
+              stickyHeader ? "shrink-0" : scrollBottomOnly ? "md:shrink-0" : ""
+            }
+          >
+            {titleBlock}
           </div>
+        </>
+      )}
+
+      {hasTabs ? (
+        <div
+          className={`mt-4 flex gap-1 border-b border-line ${
+            stickyHeader ? "shrink-0" : ""
+          }`}
+          role="tablist"
+          aria-label="Detail sections"
+        >
+          {tabs.map((tab) => {
+            const selected = (activeTabConfig?.id || "") === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                onClick={() => setActiveTab(tab.id)}
+                className={`-mb-px px-3 py-2 text-sm font-semibold transition ${
+                  selected
+                    ? "border-b-2 border-primary text-primary"
+                    : "border-b-2 border-transparent text-ink-muted hover:text-primary"
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
         </div>
       ) : null}
+
+      {stickyHeader ? (
+        <>
+          <div className="mt-0 min-h-0 flex-1 overflow-y-auto overscroll-contain">
+            <div className={hasTabs ? "py-4" : "pb-4"}>{detailsBody}</div>
+          </div>
+          {exportSection}
+        </>
+      ) : (
+        detailsBody
+      )}
     </AppModal>
   );
 }

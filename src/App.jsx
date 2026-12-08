@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { CssBaseline, ThemeProvider } from "@mui/material";
@@ -9,23 +9,30 @@ import { getCurrentUser } from "./util/authApi";
 import { logout, setUser } from "./store/authSlice";
 import Login from "./Pages/Login";
 import ForgotPassword from "./Pages/ForgotPassword";
-import Dashboard from "./Pages/Dashboard";
-import Profile from "./Pages/Profile";
-import Users from "./Pages/Users";
-import Players from "./Pages/Players";
-import Teams from "./Pages/Teams";
-import AddTeam from "./Pages/Teams/AddTeam";
-import Accommodations from "./Pages/Accommodations";
-import Events from "./Pages/Events";
-import EventForm from "./Pages/Events/EventForm";
-import Logs from "./Pages/Logs";
-import LogDetails from "./Pages/Logs/Details";
 import InstallPrompt from "./Component/UI/InstallPrompt";
+
+const Dashboard = lazy(() => import("./Pages/Dashboard"));
+const Profile = lazy(() => import("./Pages/Profile"));
+const Users = lazy(() => import("./Pages/Users"));
+const Players = lazy(() => import("./Pages/Players"));
+const Teams = lazy(() => import("./Pages/Teams"));
+const AddTeam = lazy(() => import("./Pages/Teams/AddTeam"));
+const Accommodations = lazy(() => import("./Pages/Accommodations"));
+const Events = lazy(() => import("./Pages/Events"));
+const EventForm = lazy(() => import("./Pages/Events/EventForm"));
+const Logs = lazy(() => import("./Pages/Logs"));
+const LogDetails = lazy(() => import("./Pages/Logs/Details"));
 
 const RootRedirect = () => {
   const { loggedIn } = useSelector((state) => state.auth);
   return <Navigate to={loggedIn ? "/dashboard" : "/login"} replace />;
 };
+
+const RouteFallback = () => (
+  <div className="flex min-h-screen items-center justify-center bg-surface text-sm text-ink-muted">
+    Loading…
+  </div>
+);
 
 function App() {
   const dispatch = useDispatch();
@@ -43,6 +50,7 @@ function App() {
       <CssBaseline />
       <ExportProvider>
       <InstallPrompt />
+      <Suspense fallback={<RouteFallback />}>
       <Routes>
         <Route path="/" element={<RootRedirect />} />
         <Route path="/login" element={<Login />} />
@@ -153,6 +161,7 @@ function App() {
         />
         <Route path="*" element={<RootRedirect />} />
       </Routes>
+      </Suspense>
       </ExportProvider>
     </ThemeProvider>
   );

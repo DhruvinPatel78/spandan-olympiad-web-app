@@ -9,6 +9,7 @@ import {
 } from "@mui/material";
 import Card from "./Card";
 import { SelectionExportButtons } from "./ExportButton";
+import LoadingSpinner from "./LoadingSpinner";
 import SelectionCheckbox from "./SelectionCheckbox";
 
 const cellValue = (col, row) =>
@@ -67,6 +68,8 @@ const MobileCards = ({
   columns,
   rows,
   emptyText,
+  loading = false,
+  loadingText = "Loading...",
   getRowId,
   renderMobileCard,
   selection,
@@ -75,7 +78,11 @@ const MobileCards = ({
   if (!rows.length) {
     return (
       <Card className="md:hidden">
-        <p className="py-6 text-center text-sm text-ink-muted">{emptyText}</p>
+        {loading ? (
+          <LoadingSpinner label={loadingText} className="py-6" />
+        ) : (
+          <p className="py-6 text-center text-sm text-ink-muted">{emptyText}</p>
+        )}
       </Card>
     );
   }
@@ -231,6 +238,8 @@ const DesktopTable = ({
   columns,
   rows,
   emptyText,
+  loading = false,
+  loadingText = "Loading...",
   getRowId,
   selection,
   pagination,
@@ -270,7 +279,11 @@ const DesktopTable = ({
                 colSpan={(columns.length || 1) + (selection ? 1 : 0)}
                 align="center"
               >
-                <span className="block py-10 text-ink-muted">{emptyText}</span>
+                {loading ? (
+                  <LoadingSpinner label={loadingText} />
+                ) : (
+                  <span className="block py-10 text-ink-muted">{emptyText}</span>
+                )}
               </TableCell>
             </TableRow>
           ) : (
@@ -318,6 +331,8 @@ const DataTable = ({
   columns = [],
   rows = [],
   emptyText = "No records found.",
+  loading = false,
+  loadingText = "Loading...",
   getRowId = (row) => row.id,
   renderMobileCard,
   selectable = false,
@@ -369,6 +384,8 @@ const DataTable = ({
         columns={columns}
         rows={rows}
         emptyText={emptyText}
+        loading={loading}
+        loadingText={loadingText}
         getRowId={getRowId}
         renderMobileCard={renderMobileCard}
         selection={selection}
@@ -383,6 +400,8 @@ const DataTable = ({
         columns={columns}
         rows={rows}
         emptyText={emptyText}
+        loading={loading}
+        loadingText={loadingText}
         getRowId={getRowId}
         selection={selection}
         pagination={pagination}

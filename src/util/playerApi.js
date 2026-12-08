@@ -1,7 +1,8 @@
 import axios from "./useAxios";
 
 export const listPlayers = async (params = {}) => {
-  const response = await axios.get("/player/list", { params });
+  const { signal, ...query } = params;
+  const response = await axios.get("/player/list", { params: query, signal });
   return response.data;
 };
 

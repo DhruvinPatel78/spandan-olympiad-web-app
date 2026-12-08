@@ -56,7 +56,8 @@ const EXPORT_MODULES = {
   teams: {
     label: "Teams",
     kind: "teamSections",
-    listFn: listTeams,
+    // Team list is light by default; exports need full player docs.
+    listFn: (params = {}) => listTeams({ ...params, includePlayers: 1 }),
     maxRecords: 5000,
     buildSections: async (rows) => buildTeamSportSections(rows),
     buildSheets: async (rows) => buildTeamSheets(rows),
@@ -190,7 +191,7 @@ export const runBulkExport = async ({
   if (config.kind === "accommodationSections") {
     report("Fetching teams");
     const teams = await fetchAllPages(
-      listTeams,
+      (params = {}) => listTeams({ ...params, includePlayers: 1 }),
       {},
       { signal, onProgress: (done, total) => report("Fetching teams", done, total) },
     );

@@ -8,10 +8,15 @@ import {
 } from "../../util/imageApi";
 
 /**
- * Full-screen image lightbox modal with Download and Close controls.
+ * Full-screen image lightbox modal with Close (and optional Download).
  * Expects `image` as `{ url, awsId?, alt?, fileName? } | null`.
  */
-export default function PhotoPreviewModal({ image, onClose, zIndexClass = "z-[1500]" }) {
+export default function PhotoPreviewModal({
+  image,
+  onClose,
+  zIndexClass = "z-[1500]",
+  showDownload = true,
+}) {
   const [downloading, setDownloading] = useState(false);
   const [downloadError, setDownloadError] = useState("");
   const preparedRef = useRef(null);
@@ -21,13 +26,13 @@ export default function PhotoPreviewModal({ image, onClose, zIndexClass = "z-[15
   // right after a tap, not after a slow network request).
   useEffect(() => {
     setDownloadError("");
-    if (!image?.url) {
+    if (!showDownload || !image?.url) {
       preparedRef.current = null;
       return;
     }
     preparedRef.current = prepareImageDownload(image).catch(() => null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [image?.url, image?.awsId]);
+  }, [image?.url, image?.awsId, showDownload]);
 
   useEffect(() => {
     if (!image?.url) return undefined;
@@ -87,24 +92,31 @@ export default function PhotoPreviewModal({ image, onClose, zIndexClass = "z-[15
           className="max-h-[calc(90vh-4rem)] max-w-[92vw] rounded-lg object-contain shadow-2xl"
         />
 
-        <button
-          type="button"
-          aria-label="Download photo"
-          disabled={downloading}
-          onClick={handleDownload}
-          className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full bg-white/15 px-5 text-sm font-medium text-white backdrop-blur-sm transition hover:bg-white/25 disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          {downloading ? (
-            <CircularProgress size={16} color="inherit" />
-          ) : (
-            <DownloadOutlinedIcon fontSize="small" />
-          )}
-          <span>{downloading ? "Downloading..." : "Download"}</span>
-        </button>
-        {downloadError ? (
-          <p role="alert" className="max-w-xs text-center text-xs text-white/90">
-            {downloadError}
-          </p>
+        {showDownload ? (
+          <>
+            <button
+              type="button"
+              aria-label="Download photo"
+              disabled={downloading}
+              onClick={handleDownload}
+              className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full bg-white/15 px-5 text-sm font-medium text-white backdrop-blur-sm transition hover:bg-white/25 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {downloading ? (
+                <CircularProgress size={16} color="inherit" />
+              ) : (
+                <DownloadOutlinedIcon fontSize="small" />
+              )}
+              <span>{downloading ? "Downloading..." : "Download"}</span>
+            </button>
+            {downloadError ? (
+              <p
+                role="alert"
+                className="max-w-xs text-center text-xs text-white/90"
+              >
+                {downloadError}
+              </p>
+            ) : null}
+          </>
         ) : null}
       </div>
     </div>

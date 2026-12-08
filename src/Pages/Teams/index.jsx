@@ -18,7 +18,7 @@ import {
   TeamAccommodationModal,
   TeamMobileCard,
 } from "../../Component/UI";
-import { deleteTeams, listTeams } from "../../util/teamApi";
+import { deleteTeams, getTeam, listTeams } from "../../util/teamApi";
 import {
   findPlayerIdByName,
   sortTeamPlayersByRole,
@@ -29,6 +29,7 @@ import {
   REGION_OPTIONS,
   councilsForRegions,
   getCouncilLabel,
+  getRegionCode,
   getRegionLabel,
   regionsForCouncils,
 } from "../../util/locationOptions";
@@ -65,6 +66,7 @@ const Teams = () => {
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
   const [viewRow, setViewRow] = useState(null);
+  const [viewLoading, setViewLoading] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [accommodationTeam, setAccommodationTeam] = useState(null);
   const [q, setQ] = useState("");
@@ -83,6 +85,22 @@ const Teams = () => {
     params: appliedParams,
     total,
   });
+
+  const openTeamView = async (row) => {
+    if (!row?.id) return;
+    setViewRow(row);
+    setViewLoading(true);
+    try {
+      const full = await getTeam(row.id);
+      setViewRow((prev) =>
+        prev && String(prev.id) === String(row.id) ? full : prev,
+      );
+    } catch {
+      // Keep the list row summary if detail fetch fails.
+    } finally {
+      setViewLoading(false);
+    }
+  };
 
   const resetTeamList = () => {
     setQ("");
@@ -160,14 +178,15 @@ const Teams = () => {
           teamType: asList(applied.teamTypes),
         };
         const result = await loadPage(listTeams, params, nextPage, nextLimit);
+        if (result.aborted) return;
         setAppliedParams(params);
         setRows(result.rows);
         setTotal(result.total);
+        setLoading(false);
       } catch (err) {
         setError(err.response?.data?.message || "Could not load teams.");
         setRows([]);
         setTotal(0);
-      } finally {
         setLoading(false);
       }
     },
@@ -246,7 +265,7 @@ const Teams = () => {
       render: (row) => (
         <button
           type="button"
-          onClick={() => setViewRow(row)}
+          onClick={() => openTeamView(row)}
           className="cursor-pointer text-left font-semibold text-primary hover:underline"
         >
           {row.teamName}
@@ -263,19 +282,12 @@ const Teams = () => {
       label: "Sport",
       render: (row) => row.sport?.sportName || "—",
     },
-    { key: "sponsor", label: "Sponsor" },
     {
       key: "region",
       label: "Region",
-      render: (row) => getRegionLabel(row.region) || "—",
-    },
-    {
-      key: "council",
-      label: "Council",
-      render: (row) => getCouncilLabel(row.council) || "—",
+      render: (row) => getRegionCode(row.region) || "—",
     },
     { key: "captain", label: "Captain" },
-    { key: "viceCaptain", label: "Vice captain" },
     {
       key: "contact",
       label: "Contact person",
@@ -289,6 +301,25 @@ const Teams = () => {
       ),
     },
     {
+      key: "accommodation",
+      label: "Accommodation",
+      render: (row) => {
+        const name = row.hasAccommodation
+          ? row.accommodation?.name || "Yes"
+          : "";
+        const note = row.hasAccommodation ? row.accommodationNote : "";
+        if (!name && !note) return "—";
+        return (
+          <div>
+            <div>{name || "—"}</div>
+            {note ? (
+              <div className="text-xs text-ink-muted">{note}</div>
+            ) : null}
+          </div>
+        );
+      },
+    },
+    {
       key: "players",
       label: "Players",
       render: (row) => row.players?.length || 0,
@@ -299,7 +330,7 @@ const Teams = () => {
       align: "right",
       render: (row) => (
         <TableActions
-          onView={() => setViewRow(row)}
+          onView={() => openTeamView(row)}
           onAccommodation={() => setAccommodationTeam(row)}
           onEdit={
             isAdmin ? () => navigate(`/teams/${row.id}/edit`) : undefined
@@ -511,7 +542,9 @@ const Teams = () => {
       <DataTable
         columns={columns}
         rows={rows}
-        emptyText={loading ? "Loading teams..." : "No teams found."}
+        loading={loading}
+        loadingText="Loading teams..."
+        emptyText="No teams found."
         selectable
         embedMobileSelection
         selectedIds={selectedIds}
@@ -529,7 +562,7 @@ const Teams = () => {
             isAdmin={isAdmin}
             selected={Boolean(selection?.selected)}
             onToggleSelect={selection?.toggle}
-            onView={() => setViewRow(row)}
+            onView={() => openTeamView(row)}
             onAccommodation={() => setAccommodationTeam(row)}
             onEdit={() => navigate(`/teams/${row.id}/edit`)}
             onDelete={() => setDeleteTarget(row)}
@@ -540,14 +573,21 @@ const Teams = () => {
 
       <DetailModal
         open={Boolean(viewRow)}
-        onClose={() => setViewRow(null)}
+        onClose={() => {
+          setViewRow(null);
+          setViewLoading(false);
+        }}
         title={viewRow?.teamName || "Team details"}
         badge={
-          viewRow ? `Total players: ${viewPlayers.length}` : undefined
+          viewRow && !viewLoading
+            ? `Total players: ${viewPlayers.length}`
+            : undefined
         }
+        loading={viewLoading}
+        loadingText="Loading team..."
         items={viewItems}
-        topContent={viewRow ? viewPhotoContent : null}
-        bottomContent={viewRow ? viewPlayersContent : null}
+        topContent={viewRow && !viewLoading ? viewPhotoContent : null}
+        bottomContent={viewRow && !viewLoading ? viewPlayersContent : null}
         exportRecordType="team"
         exportItems={viewRecord?.items || []}
         exportMeta={viewRecord?.meta || null}

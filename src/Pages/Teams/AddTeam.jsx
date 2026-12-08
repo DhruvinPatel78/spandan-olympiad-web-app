@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { useSelector } from "react-redux";
 import { useFormik } from "formik";
 import * as Yup from "yup";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
@@ -13,7 +14,9 @@ import {
   CustomInput,
   CustomSelect,
   ImageCropModal,
+  LoadingSpinner,
   PageHeader,
+  PlayerFormModal,
   PlayerSelectCard,
   TeamCaptainControls,
   TeamPlayerPickerModal,
@@ -93,6 +96,8 @@ const AddTeam = () => {
   const navigate = useNavigate();
   const { id: teamId } = useParams();
   const isEdit = Boolean(teamId);
+  const { user: currentUser } = useSelector((state) => state.auth);
+  const isAdmin = String(currentUser?.role || "").toLowerCase() === "admin";
 
   const [loadingTeam, setLoadingTeam] = useState(isEdit);
   const [sports, setSports] = useState([]);
@@ -106,6 +111,7 @@ const AddTeam = () => {
   const [dragActive, setDragActive] = useState(false);
   const [selectedPlayers, setSelectedPlayers] = useState([]);
   const [playerPickerOpen, setPlayerPickerOpen] = useState(false);
+  const [editingPlayer, setEditingPlayer] = useState(null);
   const [playersError, setPlayersError] = useState("");
   const [captainId, setCaptainId] = useState("");
   const [viceCaptainId, setViceCaptainId] = useState("");
@@ -175,7 +181,7 @@ const AddTeam = () => {
       council: Yup.string().required("Required"),
       contactPersonName: Yup.string().required("Required"),
       contactPersonNumber: Yup.string()
-        .matches(/^(\+\d{1,3}[- ]?)?\d{10}$/, "Enter a valid mobile number")
+        .matches(/^\d{10}$/, "Enter a valid 10-digit mobile number")
         .required("Required"),
     }),
     onSubmit: async (values, { setSubmitting }) => {
@@ -645,9 +651,7 @@ const AddTeam = () => {
 
       <Card>
         {loadingTeam ? (
-          <p className="py-10 text-center text-sm text-ink-muted">
-            Loading team...
-          </p>
+          <LoadingSpinner label="Loading team..." />
         ) : (
           <form onSubmit={formik.handleSubmit} className="flex flex-col gap-3">
             {error ? <p className="text-sm text-red-600">{error}</p> : null}
@@ -908,6 +912,9 @@ const AddTeam = () => {
                       onAssign={assignMode ? handlePlayerAssign : undefined}
                       showRemove
                       onRemove={() => removeSelectedPlayer(player.id)}
+                      onEdit={
+                        isAdmin ? () => setEditingPlayer(player) : undefined
+                      }
                     />
                   ))}
                 </div>
@@ -954,6 +961,10 @@ const AddTeam = () => {
               <CustomInput
                 label="Contact person number"
                 name="contactPersonNumber"
+                type="tel"
+                inputMode="numeric"
+                maxLength={10}
+                placeholder="10-digit mobile number"
                 value={formik.values.contactPersonNumber}
                 onChange={formik.handleChange}
                 onBlur={formik.handleBlur}
@@ -1012,6 +1023,21 @@ const AddTeam = () => {
             setViceCaptainId("");
             if (assignMode === "viceCaptain") setAssignMode(null);
           }
+        }}
+      />
+
+      <PlayerFormModal
+        open={Boolean(editingPlayer)}
+        player={editingPlayer}
+        onClose={() => setEditingPlayer(null)}
+        onSaved={(saved) => {
+          if (!saved?.id) return;
+          setSelectedPlayers((prev) =>
+            prev.map((row) =>
+              String(row.id) === String(saved.id) ? { ...row, ...saved } : row,
+            ),
+          );
+          setEditingPlayer(null);
         }}
       />
 

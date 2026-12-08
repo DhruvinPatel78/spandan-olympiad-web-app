@@ -209,14 +209,15 @@ const Events = () => {
           status: asList(applied.statuses),
         };
         const result = await loadPage(listEvents, params, nextPage, nextLimit);
+        if (result.aborted) return;
         setAppliedParams(params);
         setRows(result.rows);
         setTotal(result.total);
+        setLoading(false);
       } catch (err) {
         setError(err.response?.data?.message || "Could not load events.");
         setRows([]);
         setTotal(0);
-      } finally {
         setLoading(false);
       }
     },
@@ -505,7 +506,9 @@ const Events = () => {
       <DataTable
         columns={columns}
         rows={rows}
-        emptyText={loading ? "Loading events..." : "No events found."}
+        loading={loading}
+        loadingText="Loading events..."
+        emptyText="No events found."
         selectable
         embedMobileSelection
         selectedIds={selectedIds}

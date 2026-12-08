@@ -75,16 +75,17 @@ const Accommodations = () => {
           nextPage,
           nextLimit,
         );
+        if (result.aborted) return;
         setAppliedParams(params);
         setRows(result.rows);
         setTotal(result.total);
+        setLoading(false);
       } catch (err) {
         setError(
           err.response?.data?.message || "Could not load accommodations.",
         );
         setRows([]);
         setTotal(0);
-      } finally {
         setLoading(false);
       }
     },
@@ -104,8 +105,8 @@ const Accommodations = () => {
       contactPersonName: Yup.string(),
       contactPersonNumber: Yup.string()
         .trim()
-        .matches(/^(\+\d{1,3}[- ]?)?\d{10}$/, {
-          message: "Enter a valid mobile number",
+        .matches(/^\d{10}$/, {
+          message: "Enter a valid 10-digit mobile number",
           excludeEmptyString: true,
         }),
     }),
@@ -276,9 +277,9 @@ const Accommodations = () => {
       <DataTable
         columns={columns}
         rows={rows}
-        emptyText={
-          loading ? "Loading accommodations..." : "No accommodations found."
-        }
+        loading={loading}
+        loadingText="Loading accommodations..."
+        emptyText="No accommodations found."
         selectable
         embedMobileSelection
         selectedIds={selectedIds}
@@ -352,6 +353,10 @@ const Accommodations = () => {
             <CustomInput
               label="Contact person number"
               name="contactPersonNumber"
+              type="tel"
+              inputMode="numeric"
+              maxLength={10}
+              placeholder="10-digit mobile number"
               value={formik.values.contactPersonNumber}
               onChange={formik.handleChange}
               onBlur={formik.handleBlur}

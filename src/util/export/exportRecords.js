@@ -43,8 +43,30 @@ const idOfRef = (value) =>
 
 /* --------------------------------- players -------------------------------- */
 
+const formatPlayerTeams = (teams) => {
+  if (!Array.isArray(teams) || !teams.length) return "—";
+  const labels = teams
+    .map((team) =>
+      typeof team === "string" ? team : String(team?.teamName || "").trim(),
+    )
+    .filter(Boolean);
+  return labels.length ? labels.join(", ") : "—";
+};
+
 export const buildPlayerRecord = (player) => {
   const name = fullName(player);
+  const teams = Array.isArray(player?.teams)
+    ? player.teams
+        .filter((team) => team && typeof team === "object")
+        .map((team) => ({
+          id: idOfRef(team),
+          teamName: String(team?.teamName || "").trim(),
+          teamType: String(team?.teamType || "").trim(),
+          sportName: String(team?.sportName || team?.sport?.sportName || "").trim(),
+          region: String(team?.region || "").trim(),
+          photo: team?.photo || null,
+        }))
+    : [];
   return {
     recordType: "player",
     title: name || "Player details",
@@ -59,6 +81,11 @@ export const buildPlayerRecord = (player) => {
       { label: "Gender", value: toPascalCase(player?.gender) || "—" },
       { label: "Region", value: getRegionCode(player?.region) },
       { label: "Council", value: getCouncilLabel(player?.council) },
+      {
+        label: "Teams",
+        value: formatPlayerTeams(player?.teams),
+        fullWidth: true,
+      },
     ],
     // Aadhaar is intentionally never exported.
     images:
@@ -72,7 +99,7 @@ export const buildPlayerRecord = (player) => {
             },
           ]
         : [],
-    meta: null,
+    meta: { teams },
     extraTables: [],
   };
 };
