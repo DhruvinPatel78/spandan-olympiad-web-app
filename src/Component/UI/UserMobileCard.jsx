@@ -1,5 +1,6 @@
 import TableActions from "./TableActions";
 import SelectionCheckbox from "./SelectionCheckbox";
+import { roleLabel } from "../../util/roles";
 
 const Field = ({ label, children }) => (
   <div className="flex items-start justify-between gap-3 text-sm">
@@ -59,7 +60,7 @@ export default function UserMobileCard({
           <Field label="Mobile">{user?.mobile || "—"}</Field>
           <Field label="City">{user?.city || "—"}</Field>
           <Field label="User type">
-            <span className="capitalize">{user?.userType || user?.role || "—"}</span>
+            {roleLabel(user?.userType || user?.role)}
           </Field>
           <Field label="Status">
             {user?.active === false ? "Inactive" : "Active"}

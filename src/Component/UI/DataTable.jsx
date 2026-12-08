@@ -7,10 +7,28 @@ import {
   TablePagination,
   TableRow,
 } from "@mui/material";
+import ArrowDownwardIcon from "@mui/icons-material/ArrowDownward";
+import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
 import Card from "./Card";
 import { SelectionExportButtons } from "./ExportButton";
 import LoadingSpinner from "./LoadingSpinner";
 import SelectionCheckbox from "./SelectionCheckbox";
+
+const SortableHeader = ({ label, sortDirection, onSort }) => (
+  <button
+    type="button"
+    onClick={onSort}
+    className="inline-flex items-center gap-1 font-inherit text-inherit hover:text-primary"
+    aria-label={`Sort by ${label}`}
+  >
+    <span>{label}</span>
+    {sortDirection === "desc" ? (
+      <ArrowDownwardIcon sx={{ fontSize: 14 }} />
+    ) : (
+      <ArrowUpwardIcon sx={{ fontSize: 14 }} />
+    )}
+  </button>
+);
 
 const cellValue = (col, row) =>
   typeof col.render === "function" ? col.render(row) : (row[col.key] ?? "—");
@@ -71,6 +89,7 @@ const MobileCards = ({
   loading = false,
   loadingText = "Loading...",
   getRowId,
+  getRowClassName,
   renderMobileCard,
   selection,
   embedSelection = false,
@@ -157,9 +176,11 @@ const MobileCards = ({
       {selectAllRow}
       {rows.map((row) => {
         const id = String(getRowId(row));
+        const rowClassName =
+          typeof getRowClassName === "function" ? getRowClassName(row) : "";
         return (
           <SelectableCard key={id} selection={selection} id={id} label="row">
-            <Card className="overflow-hidden">
+            <Card className={`overflow-hidden ${rowClassName || ""}`}>
               <div className="flex gap-3">
                 {mediaCol ? (
                   <div className="shrink-0">{cellValue(mediaCol, row)}</div>
@@ -241,6 +262,8 @@ const DesktopTable = ({
   loading = false,
   loadingText = "Loading...",
   getRowId,
+  getRowClassName,
+  getRowSx,
   selection,
   pagination,
 }) => {
@@ -267,7 +290,15 @@ const DesktopTable = ({
             ) : null}
             {columns.map((col) => (
               <TableCell key={col.key || col.label} align={col.align}>
-                {col.label}
+                {col.sortable ? (
+                  <SortableHeader
+                    label={col.label}
+                    sortDirection={col.sortDirection}
+                    onSort={col.onSort}
+                  />
+                ) : (
+                  col.label
+                )}
               </TableCell>
             ))}
           </TableRow>
@@ -290,8 +321,20 @@ const DesktopTable = ({
             rows.map((row) => {
               const id = String(getRowId(row));
               const isSelected = Boolean(selection?.selected.has(id));
+              const rowClassName =
+                typeof getRowClassName === "function"
+                  ? getRowClassName(row)
+                  : "";
+              const rowSx =
+                typeof getRowSx === "function" ? getRowSx(row) : undefined;
               return (
-                <TableRow key={id} hover selected={isSelected}>
+                <TableRow
+                  key={id}
+                  hover
+                  selected={isSelected}
+                  className={rowClassName || undefined}
+                  sx={rowSx}
+                >
                   {selection ? (
                     <TableCell padding="checkbox">
                       <Checkbox
@@ -334,10 +377,14 @@ const DataTable = ({
   loading = false,
   loadingText = "Loading...",
   getRowId = (row) => row.id,
+  getRowClassName,
+  getRowSx,
   renderMobileCard,
   selectable = false,
   selectedIds = [],
   onSelectionChange,
+  selectionActions = null,
+  selectionExportable = true,
   pagination = null,
   embedMobileSelection = false,
 }) => {
@@ -364,18 +411,22 @@ const DataTable = ({
   return (
     <>
       {selection && selectedIds.length > 0 ? (
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg border border-line bg-primary-soft px-3 py-2 text-sm">
-          <span className="font-semibold text-primary">
-            {selectedIds.length} selected
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/15 bg-primary-soft px-3 py-2.5">
+          <span className="inline-flex items-center gap-2 text-sm font-semibold text-primary">
+            <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-primary px-2 text-xs font-bold text-white">
+              {selectedIds.length}
+            </span>
+            selected
           </span>
-          <div className="flex flex-wrap items-center gap-3">
-            <SelectionExportButtons />
+          <div className="flex flex-wrap items-center gap-2">
+            {selectionActions}
+            {selectionExportable ? <SelectionExportButtons /> : null}
             <button
               type="button"
               onClick={() => onSelectionChange([])}
-              className="font-semibold text-primary underline underline-offset-2"
+              className="inline-flex h-9 items-center rounded-lg border border-transparent px-3 text-xs font-semibold text-ink-muted transition-colors hover:border-line hover:bg-white hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25"
             >
-              Clear selection
+              Clear
             </button>
           </div>
         </div>
@@ -387,6 +438,7 @@ const DataTable = ({
         loading={loading}
         loadingText={loadingText}
         getRowId={getRowId}
+        getRowClassName={getRowClassName}
         renderMobileCard={renderMobileCard}
         selection={selection}
         embedSelection={embedMobileSelection}
@@ -403,6 +455,8 @@ const DataTable = ({
         loading={loading}
         loadingText={loadingText}
         getRowId={getRowId}
+        getRowClassName={getRowClassName}
+        getRowSx={getRowSx}
         selection={selection}
         pagination={pagination}
       />

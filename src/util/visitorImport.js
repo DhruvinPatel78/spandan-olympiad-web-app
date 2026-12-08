@@ -1,0 +1,217 @@
+import * as XLSX from "xlsx-js-style";
+
+const HEADER_MAP = {
+  "register id": "registerId",
+  "family id": "familyId",
+  "member name": "memberName",
+  "region name": "regionName",
+  city: "city",
+  "mobile no": "mobileNo",
+  "members designation": "membersDesignation",
+  "other member": "otherMember",
+  "date of arrival": "dateOfArrival",
+  "time of arrival": "timeOfArrival",
+  "mode of travel": "modeOfTravel",
+  "arrival station": "arrivalStation",
+  "date of departure": "dateOfDeparture",
+  "time of departure": "timeOfDeparture",
+  "departure travel mode": "departureTravelMode",
+  "departure station": "departureStation",
+  accomodation: "accommodation",
+  accommodation: "accommodation",
+};
+
+const normalizeHeader = (value) =>
+  String(value || "")
+    .trim()
+    .replace(/\s+/g, " ")
+    .toLowerCase();
+
+const cellText = (value) => {
+  if (value === null || value === undefined) return "";
+  if (value instanceof Date && !Number.isNaN(value.getTime())) {
+    const pad = (n) => String(n).padStart(2, "0");
+    return `${pad(value.getDate())}-${pad(value.getMonth() + 1)}-${String(
+      value.getFullYear(),
+    ).slice(-2)}`;
+  }
+  return String(value).trim();
+};
+
+const parseAccommodation = (value) => {
+  const text = cellText(value).toLowerCase();
+  if (!text) return false;
+  return text === "yes" || text === "y" || text === "true" || text === "1";
+};
+
+const isPlaceholderOther = (value) => {
+  const text = cellText(value).toLowerCase();
+  return !text || text === "0" || text === "n/a" || text === "na" || text === "-";
+};
+
+/** Split "Other Member" into names (comma / semicolon / slash / newline). */
+const splitOtherNames = (value) => {
+  if (isPlaceholderOther(value)) return [];
+  return String(value)
+    .split(/[,;\n\r|/]+/)
+    .map((part) => part.trim())
+    .filter((part) => part && !isPlaceholderOther(part));
+};
+
+/**
+ * Turn parent + other-member names into separate visitors.
+ * Child Register Ids: `{parentRegisterId}-1`, `{parentRegisterId}-2`, …
+ * Continuation rows (blank Register Id / Member Name, only Other Member) belong
+ * to the preceding parent.
+ */
+const expandOtherMembers = (rows = []) => {
+  const visitors = [];
+  let index = 0;
+  while (index < rows.length) {
+    const row = rows[index];
+    if (!row.registerId) {
+      index += 1;
+      continue;
+    }
+
+    const otherNames = [...splitOtherNames(row.otherMember)];
+    index += 1;
+    while (
+      index < rows.length &&
+      !rows[index].registerId &&
+      !rows[index].memberName
+    ) {
+      otherNames.push(...splitOtherNames(rows[index].otherMember));
+      index += 1;
+    }
+
+    const parent = { ...row, otherMember: "" };
+    visitors.push(parent);
+    otherNames.forEach((name, otherIndex) => {
+      visitors.push({
+        ...parent,
+        memberName: name,
+        registerId: `${parent.registerId}-${otherIndex + 1}`,
+        otherMember: "",
+      });
+    });
+  }
+  return visitors;
+};
+
+const rowsFromMatrix = (matrix = []) => {
+  if (!matrix.length) return [];
+  const headerRow = matrix[0] || [];
+  const fieldIndexes = [];
+  headerRow.forEach((header, index) => {
+    const field = HEADER_MAP[normalizeHeader(header)];
+    if (field) fieldIndexes.push({ field, index });
+  });
+  if (!fieldIndexes.some((item) => item.field === "registerId")) {
+    throw new Error('Missing required column "Register Id".');
+  }
+  if (!fieldIndexes.some((item) => item.field === "memberName")) {
+    throw new Error('Missing required column "Member Name".');
+  }
+
+  const rawRows = [];
+  for (let rowIndex = 1; rowIndex < matrix.length; rowIndex += 1) {
+    const row = matrix[rowIndex] || [];
+    if (!row.some((cell) => cellText(cell))) continue;
+    const visitor = {
+      registerId: "",
+      familyId: "",
+      memberName: "",
+      regionName: "",
+      city: "",
+      mobileNo: "",
+      membersDesignation: "",
+      otherMember: "",
+      dateOfArrival: "",
+      timeOfArrival: "",
+      modeOfTravel: "",
+      arrivalStation: "",
+      dateOfDeparture: "",
+      timeOfDeparture: "",
+      departureTravelMode: "",
+      departureStation: "",
+      hasAccommodation: false,
+      accommodation: false,
+    };
+    fieldIndexes.forEach(({ field, index }) => {
+      const raw = row[index];
+      if (field === "accommodation") {
+        const needs = parseAccommodation(raw);
+        visitor.hasAccommodation = needs;
+        visitor.accommodation = needs;
+      } else {
+        visitor[field] = cellText(raw);
+      }
+    });
+    const hasOther = !isPlaceholderOther(visitor.otherMember);
+    if (!visitor.registerId && !visitor.memberName && !hasOther) continue;
+    rawRows.push(visitor);
+  }
+  return expandOtherMembers(rawRows);
+};
+
+const parseTsvText = (text) => {
+  const lines = String(text || "")
+    .replace(/^\uFEFF/, "")
+    .split(/\r?\n/)
+    .filter((line) => line.trim().length);
+  return lines.map((line) => line.split("\t"));
+};
+
+const looksLikeTsv = (text) => {
+  const first = String(text || "")
+    .split(/\r?\n/)
+    .find((line) => line.trim().length);
+  if (!first) return false;
+  const lower = first.toLowerCase();
+  return (
+    lower.includes("register id") &&
+    lower.includes("\t") &&
+    lower.includes("member name")
+  );
+};
+
+/**
+ * Parse visitor import files (.xls/.xlsx/.csv or TSV-as-.xls).
+ * Returns normalized visitor payloads for bulk-import.
+ */
+export const parseVisitorImportFile = async (file) => {
+  if (!file) throw new Error("Choose an Excel file to import.");
+
+  const buffer = await file.arrayBuffer();
+  const asText = new TextDecoder("utf-8").decode(buffer);
+
+  if (looksLikeTsv(asText)) {
+    return rowsFromMatrix(parseTsvText(asText));
+  }
+
+  try {
+    const workbook = XLSX.read(buffer, {
+      type: "array",
+      cellDates: true,
+      raw: false,
+    });
+    const sheetName = workbook.SheetNames[0];
+    if (!sheetName) throw new Error("The Excel file has no sheets.");
+    const sheet = workbook.Sheets[sheetName];
+    const matrix = XLSX.utils.sheet_to_json(sheet, {
+      header: 1,
+      defval: "",
+      raw: false,
+      blankrows: false,
+    });
+    return rowsFromMatrix(matrix);
+  } catch (error) {
+    if (looksLikeTsv(asText)) {
+      return rowsFromMatrix(parseTsvText(asText));
+    }
+    throw new Error(
+      error?.message || "Could not read that file. Use .xls, .xlsx, or .csv.",
+    );
+  }
+};

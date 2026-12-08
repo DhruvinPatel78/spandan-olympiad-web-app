@@ -153,7 +153,7 @@ const addImageToCell = (wb, ws, imageIdCache, imgInfo, rowIdxZeroBased, colIdxZe
 
 /**
  * Builds a styled ExcelJS worksheet with primary title banner, frozen header row,
- * AutoFilter, alternating rows, and embedded images.
+ * alternating rows, and embedded images.
  */
 const buildDataSheet = ({
   wb,
@@ -165,6 +165,7 @@ const buildDataSheet = ({
   centerCols = new Set([0]),
   thumbMap = new Map(),
   imageIdCache = new Map(),
+  hideEventTitle = false,
 }) => {
   const colCount = columns.length;
   const headers = columns.map((c) => c.header);
@@ -190,26 +191,29 @@ const buildDataSheet = ({
       })
     : [columns.map((_, idx) => (idx === 1 ? "No records available" : "—"))];
 
+  const frozenRows = hideEventTitle ? 2 : 3;
   const ws = wb.addWorksheet(sheetName, {
-    views: [{ state: "frozen", ySplit: 3 }],
+    views: [{ state: "frozen", ySplit: frozenRows }],
   });
 
-  // 1-2. Title & subtitle banners merged across all columns
-  const titleRow = ws.addRow([EXPORT_BRAND.eventTitle]);
-  titleRow.height = 28;
-  ws.mergeCells(1, 1, 1, colCount);
+  let titleRow = null;
+  if (!hideEventTitle) {
+    titleRow = ws.addRow([EXPORT_BRAND.eventTitle]);
+    titleRow.height = 28;
+    ws.mergeCells(1, 1, 1, colCount);
+  }
 
   const subRow = ws.addRow([subtitle || sheetTitle]);
   subRow.height = 21;
-  ws.mergeCells(2, 1, 2, colCount);
+  ws.mergeCells(subRow.number, 1, subRow.number, colCount);
 
-  // 3. Column headers
+  // Column headers
   const headRow = ws.addRow(headers);
   headRow.height = 24;
 
   for (let c = 1; c <= colCount; c += 1) {
-    applyStyle(titleRow.getCell(c), STYLES.titleBanner);
-    applyStyle(subRow.getCell(c), STYLES.subBanner);
+    if (titleRow) applyStyle(titleRow.getCell(c), STYLES.titleBanner);
+    applyStyle(subRow.getCell(c), hideEventTitle ? STYLES.titleBanner : STYLES.subBanner);
     applyStyle(headRow.getCell(c), STYLES.tableHeader);
   }
 
@@ -266,18 +270,11 @@ const buildDataSheet = ({
     }
   });
 
-  const dataEndRow = 3 + dataMatrix.length;
-
   const widthMatrix = dataMatrix.filter((_, idx) => !rows[idx]?.__sectionTitle);
   const colWidths = computeColWidths(headers, widthMatrix, columns);
   colWidths.forEach((width, idx) => {
     ws.getColumn(idx + 1).width = width;
   });
-
-  ws.autoFilter = {
-    from: { row: 3, column: 1 },
-    to: { row: dataEndRow, column: colCount },
-  };
 
   return ws;
 };
@@ -428,6 +425,7 @@ export const exportSheetsToExcel = async ({
   sheets = [],
   fileBase = "Records",
   filtered = false,
+  hideEventTitle = false,
   onProgress,
   signal,
 }) => {
@@ -466,6 +464,7 @@ export const exportSheetsToExcel = async ({
       centerCols: new Set(sheet.centerCols || [0]),
       thumbMap,
       imageIdCache,
+      hideEventTitle,
     });
   });
 

@@ -159,7 +159,10 @@ const STADIUM_BOTTOM_MARGIN = 16;
 /**
  * Full poster header: #6B1A78 banner on white paper with logo shield and white subtitle pill.
  */
-const drawStadiumHeader = (doc, { title, pillText, logoDataUrl, titleFontSize = 18 }) => {
+const drawStadiumHeader = (
+  doc,
+  { title, pillText, logoDataUrl, titleFontSize = 18, hideEventTitle = false },
+) => {
   const pageWidth = doc.internal.pageSize.getWidth();
   const bannerX = 8;
   const bannerY = 6;
@@ -180,21 +183,33 @@ const drawStadiumHeader = (doc, { title, pillText, logoDataUrl, titleFontSize = 
     caption: "2027",
   });
 
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(7.2);
-  doc.setTextColor(...PDF_COLORS.softTint);
-  doc.text(EXPORT_BRAND.organizationTop, pageWidth / 2 - 4, 11.5, { align: "center" });
+  if (!hideEventTitle) {
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(7.2);
+    doc.setTextColor(...PDF_COLORS.softTint);
+    doc.text(EXPORT_BRAND.organizationTop, pageWidth / 2 - 4, 11.5, {
+      align: "center",
+    });
 
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(9.2);
-  doc.setTextColor(...PDF_COLORS.white);
-  doc.text(EXPORT_BRAND.eventTitle.toUpperCase(), pageWidth / 2 - 4, 16.5, { align: "center" });
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(9.2);
+    doc.setTextColor(...PDF_COLORS.white);
+    doc.text(EXPORT_BRAND.eventTitle.toUpperCase(), pageWidth / 2 - 4, 16.5, {
+      align: "center",
+    });
+  }
 
-  drawTitleText(doc, String(title || "DETAILS").toUpperCase(), pageWidth / 2 - 4, 24.8, {
-    fontSize: titleFontSize,
-    align: "center",
-    color: PDF_COLORS.white,
-  });
+  drawTitleText(
+    doc,
+    String(title || "DETAILS").toUpperCase(),
+    pageWidth / 2 - 4,
+    hideEventTitle ? 18.5 : 24.8,
+    {
+      fontSize: titleFontSize,
+      align: "center",
+      color: PDF_COLORS.white,
+    },
+  );
 
   doc.setFont("helvetica", "bold");
   doc.setFontSize(7.8);
@@ -230,13 +245,20 @@ const playerBannerTops = (pageWidth) => {
  */
 const drawPlayerBannerHeader = (
   doc,
-  { title, pillText, bannerDataUrl, logoDataUrl, compact = false },
+  {
+    title,
+    pillText,
+    bannerDataUrl,
+    logoDataUrl,
+    compact = false,
+    hideEventTitle = false,
+  },
 ) => {
   const pageWidth = doc.internal.pageSize.getWidth();
   const tops = playerBannerTops(pageWidth);
   if (!bannerDataUrl) {
-    if (compact) drawStadiumCompactHeader(doc, { title });
-    else drawStadiumHeader(doc, { title, pillText, logoDataUrl });
+    if (compact) drawStadiumCompactHeader(doc, { title, hideEventTitle });
+    else drawStadiumHeader(doc, { title, pillText, logoDataUrl, hideEventTitle });
     return compact ? STADIUM_COMPACT_TOP : STADIUM_CONTENT_TOP;
   }
 
@@ -248,27 +270,34 @@ const drawPlayerBannerHeader = (
     try {
       doc.addImage(bannerDataUrl, "PNG", x, 3, drawW, drawH);
     } catch {
-      drawStadiumCompactHeader(doc, { title });
+      drawStadiumCompactHeader(doc, { title, hideEventTitle });
       return STADIUM_COMPACT_TOP;
     }
     doc.setFont("helvetica", "bold");
     doc.setTextColor(...PDF_COLORS.primaryDark);
-    doc.setFontSize(7.2);
-    doc.text(EXPORT_BRAND.eventTitle.toUpperCase(), pageWidth / 2, 3 + drawH + 4.2, {
-      align: "center",
-    });
+    if (!hideEventTitle) {
+      doc.setFontSize(7.2);
+      doc.text(EXPORT_BRAND.eventTitle.toUpperCase(), pageWidth / 2, 3 + drawH + 4.2, {
+        align: "center",
+      });
+      doc.setFontSize(10);
+      doc.text(String(title || "PLAYERS").toUpperCase(), pageWidth / 2, 3 + drawH + 8.6, {
+        align: "center",
+      });
+      return 3 + drawH + 12;
+    }
     doc.setFontSize(10);
-    doc.text(String(title || "PLAYERS").toUpperCase(), pageWidth / 2, 3 + drawH + 8.6, {
+    doc.text(String(title || "PLAYERS").toUpperCase(), pageWidth / 2, 3 + drawH + 5.5, {
       align: "center",
     });
-    return 3 + drawH + 12;
+    return 3 + drawH + 9;
   }
 
   const bannerH = pageWidth / EXPORT_BRAND.headerBannerAspect;
   try {
     doc.addImage(bannerDataUrl, "PNG", 0, 0, pageWidth, bannerH);
   } catch {
-    drawStadiumHeader(doc, { title, pillText, logoDataUrl });
+    drawStadiumHeader(doc, { title, pillText, logoDataUrl, hideEventTitle });
     return STADIUM_CONTENT_TOP;
   }
 
@@ -277,11 +306,26 @@ const drawPlayerBannerHeader = (
   doc.rect(0, stripY, pageWidth, BANNER_STRIP_H, "F");
   doc.setFont("helvetica", "bold");
   doc.setTextColor(...PDF_COLORS.white);
+  const titleText = String(title || "PLAYERS").toUpperCase();
+  if (hideEventTitle) {
+    doc.setFontSize(9);
+    const maxTitleW = pillText ? pageWidth * 0.58 : pageWidth - 16;
+    const titleLine =
+      doc.splitTextToSize(titleText, maxTitleW)[0] || titleText;
+    doc.text(titleLine, pageWidth / 2, stripY + 8.5, { align: "center" });
+    if (pillText) {
+      doc.setFontSize(7.2);
+      const pill =
+        doc.splitTextToSize(String(pillText).toUpperCase(), pageWidth * 0.28)[0] ||
+        "";
+      doc.text(pill, pageWidth - 8, stripY + 8.5, { align: "right" });
+    }
+    return tops.full;
+  }
   doc.setFontSize(9);
   doc.text(EXPORT_BRAND.eventTitle.toUpperCase(), pageWidth / 2, stripY + 5.2, {
     align: "center",
   });
-  const titleText = String(title || "PLAYERS").toUpperCase();
   if (pillText) {
     doc.setFontSize(8);
     const titleLine = doc.splitTextToSize(titleText, pageWidth * 0.5)[0] || titleText;
@@ -297,7 +341,7 @@ const drawPlayerBannerHeader = (
 };
 
 /** Slim #6B1A78 header for continuation pages of multi-page PDFs. */
-const drawStadiumCompactHeader = (doc, { title }) => {
+const drawStadiumCompactHeader = (doc, { title, hideEventTitle = false }) => {
   const pageWidth = doc.internal.pageSize.getWidth();
   doc.setFillColor(...PDF_COLORS.primary);
   doc.setDrawColor(...PDF_COLORS.primaryDark);
@@ -305,10 +349,14 @@ const drawStadiumCompactHeader = (doc, { title }) => {
   doc.roundedRect(8, 5.5, pageWidth - 16, 18, 2, 2, "FD");
 
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(7);
-  doc.setTextColor(...PDF_COLORS.softTint);
-  doc.text(EXPORT_BRAND.eventTitle.toUpperCase(), pageWidth / 2, 11, { align: "center" });
-  drawTitleText(doc, String(title || "").toUpperCase(), pageWidth / 2, 19.5, {
+  if (!hideEventTitle) {
+    doc.setFontSize(7);
+    doc.setTextColor(...PDF_COLORS.softTint);
+    doc.text(EXPORT_BRAND.eventTitle.toUpperCase(), pageWidth / 2, 11, {
+      align: "center",
+    });
+  }
+  drawTitleText(doc, String(title || "").toUpperCase(), pageWidth / 2, hideEventTitle ? 15.5 : 19.5, {
     fontSize: 12.5,
     align: "center",
     color: PDF_COLORS.white,
@@ -1336,6 +1384,7 @@ const renderRowsTable = (
     logoDataUrl,
     bannerDataUrl = null,
     headerVariant = "stadium",
+    hideEventTitle = false,
     onPageDrawn,
     rowsPerPage = 0,
   },
@@ -1353,7 +1402,12 @@ const renderRowsTable = (
   const columnStyles = {};
   columns.forEach((col, idx) => {
     if (col.key === "srNo") {
-      columnStyles[idx] = { cellWidth: 7, halign: "center" };
+      // Wide enough for 2–3 digit serials without wrapping (e.g. 10 → "1\n0").
+      columnStyles[idx] = {
+        cellWidth: col.pdfWidth || 10,
+        halign: "center",
+        overflow: "ellipsize",
+      };
       return;
     }
     if (col.type === "image") {
@@ -1480,11 +1534,17 @@ const renderRowsTable = (
             pillText,
             bannerDataUrl,
             logoDataUrl,
+            hideEventTitle,
           });
         } else if (isFirstPage) {
-          drawStadiumHeader(doc, { title, pillText, logoDataUrl });
+          drawStadiumHeader(doc, {
+            title,
+            pillText,
+            logoDataUrl,
+            hideEventTitle,
+          });
         } else {
-          drawStadiumCompactHeader(doc, { title });
+          drawStadiumCompactHeader(doc, { title, hideEventTitle });
         }
         onPageDrawn?.(doc.getNumberOfPages());
       },
@@ -1754,6 +1814,69 @@ export const exportRowsToPDF = async ({
 };
 
 /**
+ * Multi-section list PDF (e.g. Meeting attendance by location — checked-in only).
+ * Each sheet becomes its own table section on a new page.
+ */
+export const exportSheetSectionsToPDF = async ({
+  sheets = [],
+  subtitle = "",
+  fileBase = "Records",
+  filtered = false,
+  headerVariant = "banner",
+  hideEventTitle = false,
+  onProgress,
+  signal,
+}) => {
+  const sections = (sheets || []).filter((sheet) => sheet?.rows?.length);
+  if (!sections.length) throw new Error("There are no records to export.");
+  throwIfAborted(signal);
+
+  const [logoDataUrl, bannerDataUrl] = await Promise.all([
+    loadLogoDataUrl(),
+    headerVariant === "banner" ? loadHeaderBannerDataUrl() : Promise.resolve(null),
+  ]);
+  throwIfAborted(signal);
+
+  const doc = newPortraitDoc();
+  const emptyThumbs = new Map();
+
+  for (let i = 0; i < sections.length; i += 1) {
+    throwIfAborted(signal);
+    const section = sections[i];
+    if (i > 0) doc.addPage();
+    const count = section.rows.length;
+    // Meeting: center the location title; other sheet exports keep section title.
+    const sectionTitle = hideEventTitle
+      ? section.locationName || section.title || section.name || "Records"
+      : section.title || section.name || "Records";
+    const memberCountText = `${count} ${count === 1 ? "Member" : "Members"}`;
+    renderRowsTable(doc, {
+      title: sectionTitle,
+      // Meeting: right side = member count + Checked In / Not Checked In.
+      pillText: hideEventTitle
+        ? [memberCountText, section.statusLabel].filter(Boolean).join(" • ")
+        : [subtitle, `${count} ${count === 1 ? "member" : "members"}`]
+            .filter(Boolean)
+            .join(" • "),
+      columns: section.columns || [],
+      rows: section.rows,
+      thumbMap: emptyThumbs,
+      logoDataUrl,
+      bannerDataUrl,
+      headerVariant,
+      hideEventTitle,
+    });
+    if (typeof onProgress === "function") onProgress(i + 1, sections.length);
+  }
+
+  if (hideEventTitle) drawPageNumberFooters(doc);
+  else drawStadiumFooters(doc);
+  const fileName = buildFileName(fileBase, "pdf", filtered);
+  doc.save(fileName);
+  return fileName;
+};
+
+/**
  * Teams PDF export divided by sport:
  * for each sport (e.g. Cricket, Kabaddi, Volleyball), renders that sport's Teams list
  * table followed immediately by each particular team's Players squad poster.
@@ -1847,12 +1970,13 @@ export const exportTeamSectionsToPDF = async ({
 
 /**
  * Accommodations PDF: first the accommodations list, then one table per
- * accommodation listing the teams staying there with their accommodation note.
+ * accommodation section (teams and/or visitors) with notes.
  */
 export const exportAccommodationReportToPDF = async ({
   listColumns = [],
   listRows = [],
   teamColumns = [],
+  visitorColumns = [],
   sections = [],
   subtitle = "",
   fileBase = "Accommodations",
@@ -1887,16 +2011,24 @@ export const exportAccommodationReportToPDF = async ({
     throwIfAborted(signal);
     const section = sections[i];
     const count = section.rows.length;
+    const isVisitors = section.kind === "visitors";
+    const noun = isVisitors
+      ? count === 1
+        ? "Visitor"
+        : "Visitors"
+      : count === 1
+        ? "Team"
+        : "Teams";
     doc.addPage();
     renderRowsTable(doc, {
-      title: "Accommodation Teams",
+      title: isVisitors ? "Accommodation Visitors" : "Accommodation Teams",
       pillText: [
-        `${section.name} • ${count} ${count === 1 ? "Team" : "Teams"}`,
+        `${section.name} • ${count} ${noun}`,
         section.address,
       ]
         .filter(Boolean)
         .join(" • "),
-      columns: teamColumns,
+      columns: isVisitors ? visitorColumns : teamColumns,
       rows: section.rows,
       thumbMap: emptyThumbs,
       logoDataUrl,
