@@ -1,46 +1,47 @@
 import axios from "./useAxios";
+import { cachedGet, invalidateCache } from "./apiCache";
 
-const OPTIONS_TTL_MS = 60_000;
-let allAccommodationsCache = null;
-let allAccommodationsCacheAt = 0;
+const bustAccommodationCaches = () =>
+  invalidateCache(
+    "accommodation:list",
+    "accommodation:all",
+    "team:list",
+    "team:info",
+    "dashboard:summary",
+    "logs:list",
+  );
 
 export const listAccommodations = async (params = {}) => {
-  const response = await axios.get("/accommodation/list", { params });
-  return response.data;
+  const { signal, ...query } = params;
+  return cachedGet("accommodation:list", query, async () => {
+    const response = await axios.get("/accommodation/list", {
+      params: query,
+      signal,
+    });
+    return response.data;
+  });
 };
 
-export const getAllAccommodations = async () => {
-  if (
-    allAccommodationsCache &&
-    Date.now() - allAccommodationsCacheAt < OPTIONS_TTL_MS
-  ) {
-    return allAccommodationsCache;
-  }
-  const response = await axios.get("/accommodation/get-all-list");
-  allAccommodationsCache = response.data;
-  allAccommodationsCacheAt = Date.now();
-  return allAccommodationsCache;
-};
-
-export const invalidateAccommodationsCache = () => {
-  allAccommodationsCache = null;
-  allAccommodationsCacheAt = 0;
-};
+export const getAllAccommodations = async () =>
+  cachedGet("accommodation:all", {}, async () => {
+    const response = await axios.get("/accommodation/get-all-list");
+    return response.data;
+  });
 
 export const addAccommodation = async (payload) => {
-  invalidateAccommodationsCache();
+  bustAccommodationCaches();
   const response = await axios.post("/accommodation/add", payload);
   return response.data;
 };
 
 export const updateAccommodation = async (id, payload) => {
-  invalidateAccommodationsCache();
+  bustAccommodationCaches();
   const response = await axios.patch(`/accommodation/update/${id}`, payload);
   return response.data;
 };
 
 export const deleteAccommodations = async (ids) => {
-  invalidateAccommodationsCache();
+  bustAccommodationCaches();
   const response = await axios.delete("/accommodation/delete", {
     data: { ids },
   });

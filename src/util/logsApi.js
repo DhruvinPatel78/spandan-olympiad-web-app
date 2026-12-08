@@ -1,9 +1,12 @@
 import axios from "./useAxios";
+import { cachedGet, invalidateCache } from "./apiCache";
 
 export const getActivityLogs = async (params = {}) => {
   const { signal, ...query } = params;
-  const response = await axios.get("/logs/list", { params: query, signal });
-  return response.data;
+  return cachedGet("logs:list", query, async () => {
+    const response = await axios.get("/logs/list", { params: query, signal });
+    return response.data;
+  });
 };
 
 export const getActivityLog = async (id) => {
@@ -12,6 +15,7 @@ export const getActivityLog = async (id) => {
 };
 
 export const clearActivityLogs = async () => {
+  invalidateCache("logs:list", "dashboard:summary");
   const response = await axios.delete("/logs/clear");
   return response.data;
 };
