@@ -6,7 +6,6 @@ import HowToRegOutlinedIcon from "@mui/icons-material/HowToRegOutlined";
 import HotelOutlinedIcon from "@mui/icons-material/HotelOutlined";
 import PlayCircleOutlinedIcon from "@mui/icons-material/PlayCircleOutlined";
 import StopCircleOutlinedIcon from "@mui/icons-material/StopCircleOutlined";
-import SportsScoreOutlinedIcon from "@mui/icons-material/SportsScoreOutlined";
 
 /** Row action icons (View, Edit, Delete) matching YuvaDarpan list tables. */
 export default function TableActions({
@@ -17,7 +16,6 @@ export default function TableActions({
   checkInCount = null,
   onStart,
   onEnd,
-  onScore,
   onDelete,
   disableDelete = false,
   deleteTooltip = "Delete",
@@ -102,18 +100,6 @@ export default function TableActions({
             className="!text-error hover:!bg-red-50"
           >
             <StopCircleOutlinedIcon fontSize="small" />
-          </IconButton>
-        </Tooltip>
-      ) : null}
-      {onScore ? (
-        <Tooltip title="Update score">
-          <IconButton
-            size="small"
-            aria-label="Update score"
-            onClick={onScore}
-            className="!text-primary hover:!bg-primary-soft"
-          >
-            <SportsScoreOutlinedIcon fontSize="small" />
           </IconButton>
         </Tooltip>
       ) : null}

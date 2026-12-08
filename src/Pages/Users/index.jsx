@@ -161,7 +161,7 @@ const Users = () => {
           .required("Required"),
         city: Yup.string().required("Required"),
         userType: Yup.string()
-          .oneOf(["admin", "manager", "scorer"])
+          .oneOf(["admin", "manager"])
           .required("Required"),
         password: editingRow
           ? Yup.string().test(
@@ -592,7 +592,6 @@ const Users = () => {
               options={[
                 { value: "admin", label: "Admin" },
                 { value: "manager", label: "Manager" },
-                { value: "scorer", label: "Scorer" },
               ]}
               required
             />

@@ -358,13 +358,6 @@ export const buildEventItems = (event) => [
   { label: "Team 2 checked in", value: event?.isTeam2CheckedIn ? "Yes" : "No" },
   { label: "Event started", value: event?.eventStarted ? "Yes" : "No" },
   { label: "Event ended", value: event?.eventEnd ? "Yes" : "No" },
-  {
-    label: "Score",
-    value:
-      event?.eventStarted || event?.eventEnd
-        ? `${Number(event?.team1Score) || 0} – ${Number(event?.team2Score) || 0}`
-        : "—",
-  },
   { label: "Winning team", value: teamLabel(event?.winningTeam), fullWidth: true },
 ];
 

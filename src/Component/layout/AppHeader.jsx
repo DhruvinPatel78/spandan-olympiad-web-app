@@ -9,13 +9,10 @@ import {
   Typography,
 } from "@mui/material";
 import { logout } from "../../store/authSlice";
-import { homePathForRole } from "../../util/roles";
-
 const AppHeader = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
   const { loggedIn, user } = useSelector((state) => state.auth);
-  const homePath = homePathForRole(user?.role);
   const [anchorEl, setAnchorEl] = useState(null);
 
   const initials = String(user?.name || "U")
@@ -49,7 +46,7 @@ const AppHeader = () => {
       <header className="fixed inset-x-0 top-0 z-[1100] w-full bg-primary text-white shadow-none">
         <div className="flex min-h-[56px] w-full items-center justify-between gap-3 px-4 md:min-h-[72px] md:px-6">
           <Link
-            to={loggedIn ? homePath : "/"}
+            to={loggedIn ? "/dashboard" : "/login"}
             className="flex min-w-0 items-center gap-3"
           >
             <div className="min-w-0">

@@ -7,16 +7,14 @@ import { useState } from "react";
 import { AuthShell, Button, CustomInput } from "../../Component/UI";
 import { signIn, getCurrentUser } from "../../util/authApi";
 import { login } from "../../store/authSlice";
-import { homePathForRole } from "../../util/roles";
 
 const Login = () => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const location = useLocation();
-  const { loggedIn, user } = useSelector((state) => state.auth);
+  const { loggedIn } = useSelector((state) => state.auth);
   const [error, setError] = useState("");
   const notice = location.state?.notice || "";
-  const homePath = homePathForRole(user?.role);
 
   const formik = useFormik({
     initialValues: { identifier: "", password: "" },
@@ -46,7 +44,7 @@ const Login = () => {
         localStorage.setItem("token", result.token);
         const user = result.user || (await getCurrentUser());
         dispatch(login({ user, token: result.token }));
-        navigate(homePathForRole(user?.role));
+        navigate("/dashboard");
       } catch (err) {
         setError(err?.response?.data?.message || "Could not sign in.");
       } finally {
@@ -56,7 +54,7 @@ const Login = () => {
   });
 
   if (loggedIn) {
-    return <Navigate to={homePath} replace />;
+    return <Navigate to="/dashboard" replace />;
   }
 
   return (

@@ -21,7 +21,7 @@ import {
   SearchToolbar,
   TableActions,
 } from "../../Component/UI";
-import { deleteEvents, getEvent, listEvents, startEvent } from "../../util/eventApi";
+import { deleteEvents, listEvents, startEvent } from "../../util/eventApi";
 import { getTeam } from "../../util/teamApi";
 import { useExportRegistration } from "../../util/export/exportContext";
 import {
@@ -37,23 +37,6 @@ import usePagination from "../../util/usePagination";
 import useRowSelection from "../../util/useRowSelection";
 import { getAllSports } from "../../util/sportApi";
 import toPascalCase from "../../util/toPascalCase";
-import { isScorer as roleIsScorer } from "../../util/roles";
-import { isCricketSport } from "../../util/cricketHelpers";
-
-const isKabaddiOrVolleyball = (event) => {
-  const name =
-    typeof event?.sport === "object"
-      ? String(event.sport?.sportName || "")
-      : String(event?.sport || "");
-  const n = name.trim().toLowerCase();
-  return (
-    n.includes("kabaddi") ||
-    n.includes("kabbadi") ||
-    n.includes("kabadi") ||
-    n.includes("volleyball") ||
-    n.includes("volley ball")
-  );
-};
 
 const EVENT_TYPE_OPTIONS = [
   { value: "male", label: "Male" },
@@ -128,9 +111,7 @@ const Events = () => {
   const { user: currentUser } = useSelector((state) => state.auth);
   const role = String(currentUser?.role || "").toLowerCase();
   const isAdmin = role === "admin";
-  const isScorer = roleIsScorer(role);
   const canCheckIn = role === "admin" || role === "manager";
-  const canManageSports = !isScorer;
   const [rows, setRows] = useState([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -321,10 +302,6 @@ const Events = () => {
         row.isTeam2CheckedIn,
     );
   const canEndEvent = (row) => Boolean(row.eventStarted && !row.eventEnd);
-  const canUpdateScore = (row) =>
-    Boolean(
-      (canCheckIn || isScorer) && row.eventStarted && !row.eventEnd,
-    );
 
   const handleStart = async () => {
     if (!startTarget?.id) return;
@@ -339,20 +316,10 @@ const Events = () => {
     }
   };
 
-  // After confirming "End event", ask which team won (load rosters for MoM).
-  const handleEndConfirmed = async () => {
-    const target = endTarget;
+  // After confirming "End event", ask which team won.
+  const handleEndConfirmed = () => {
+    setWinnerTarget(endTarget);
     setEndTarget(null);
-    if (!target?.id) {
-      setWinnerTarget(target);
-      return;
-    }
-    try {
-      const full = await getEvent(target.id);
-      setWinnerTarget(full || target);
-    } catch {
-      setWinnerTarget(target);
-    }
   };
 
   const columns = [
@@ -360,18 +327,15 @@ const Events = () => {
       key: "eventName",
       label: "Event",
       cardTitle: true,
-      render: (row) =>
-        isScorer ? (
-          <span className="font-semibold text-ink">{row.eventName}</span>
-        ) : (
-          <button
-            type="button"
-            onClick={() => setViewRow(row)}
-            className="cursor-pointer text-left font-semibold text-primary hover:underline"
-          >
-            {row.eventName}
-          </button>
-        ),
+      render: (row) => (
+        <button
+          type="button"
+          onClick={() => setViewRow(row)}
+          className="cursor-pointer text-left font-semibold text-primary hover:underline"
+        >
+          {row.eventName}
+        </button>
+      ),
     },
     {
       key: "eventStartDateTime",
@@ -411,27 +375,17 @@ const Events = () => {
       render: (row) => eventStatusText(row),
     },
     {
-      key: "score",
-      label: "Score",
-      render: (row) =>
-        row.eventStarted || row.eventEnd
-          ? `${Number(row.team1Score) || 0} – ${Number(row.team2Score) || 0}`
-          : "—",
-    },
-    {
       key: "action",
       label: "Action",
       align: "right",
       render: (row) => (
         <TableActions
-          onView={isScorer ? undefined : () => setViewRow(row)}
+          onView={() => setViewRow(row)}
           onCheckIn={
             canCheckInRow(row) ? () => handleCheckInClick(row) : undefined
           }
           checkInCount={
-            isScorer
-              ? null
-              : (row.isTeam1CheckedIn ? 1 : 0) + (row.isTeam2CheckedIn ? 1 : 0)
+            (row.isTeam1CheckedIn ? 1 : 0) + (row.isTeam2CheckedIn ? 1 : 0)
           }
           onStart={
             canCheckIn && canStartEvent(row)
@@ -440,11 +394,6 @@ const Events = () => {
           }
           onEnd={
             canCheckIn && canEndEvent(row) ? () => setEndTarget(row) : undefined
-          }
-          onScore={
-            canUpdateScore(row)
-              ? () => navigate(`/events/${row.id}/score`)
-              : undefined
           }
           onEdit={
             isAdmin ? () => navigate(`/events/${row.id}/edit`) : undefined
@@ -463,27 +412,23 @@ const Events = () => {
         title="Events"
         description={`${total} total events`}
         actions={
-          canManageSports || isAdmin ? (
-            <div className="flex flex-wrap gap-2">
-              {canManageSports ? (
-                <Button
-                  variant="secondary"
-                  icon={<SportsSoccerOutlinedIcon fontSize="small" />}
-                  onClick={() => setSportsOpen(true)}
-                >
-                  Sports
-                </Button>
-              ) : null}
-              {isAdmin ? (
-                <Button
-                  icon={<AddIcon fontSize="small" />}
-                  onClick={() => navigate("/events/new")}
-                >
-                  Add event
-                </Button>
-              ) : null}
-            </div>
-          ) : null
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="secondary"
+              icon={<SportsSoccerOutlinedIcon fontSize="small" />}
+              onClick={() => setSportsOpen(true)}
+            >
+              Sports
+            </Button>
+            {isAdmin ? (
+              <Button
+                icon={<AddIcon fontSize="small" />}
+                onClick={() => navigate("/events/new")}
+              >
+                Add event
+              </Button>
+            ) : null}
+          </div>
         }
       />
 
@@ -495,7 +440,7 @@ const Events = () => {
           filters.grounds.length +
           filters.statuses.length
         }
-        exportable={!isScorer}
+        exportable
         value={q}
         onChange={(e) => {
           const next = e.target.value;
@@ -561,8 +506,8 @@ const Events = () => {
         columns={columns}
         rows={rows}
         emptyText={loading ? "Loading events..." : "No events found."}
-        selectable={!isScorer}
-        embedMobileSelection={!isScorer}
+        selectable
+        embedMobileSelection
         selectedIds={selectedIds}
         onSelectionChange={setSelectedIds}
         pagination={{
@@ -577,8 +522,8 @@ const Events = () => {
             event={row}
             isAdmin={isAdmin}
             selected={Boolean(selection?.selected)}
-            onToggleSelect={isScorer ? undefined : selection?.toggle}
-            onView={isScorer ? undefined : () => setViewRow(row)}
+            onToggleSelect={selection?.toggle}
+            onView={() => setViewRow(row)}
             onCheckIn={
               canCheckInRow(row) ? () => handleCheckInClick(row) : undefined
             }
@@ -592,15 +537,8 @@ const Events = () => {
                 ? () => setEndTarget(row)
                 : undefined
             }
-            onScore={
-              canUpdateScore(row)
-                ? () => navigate(`/events/${row.id}/score`)
-                : undefined
-            }
-            onEdit={
-              isAdmin ? () => navigate(`/events/${row.id}/edit`) : undefined
-            }
-            onDelete={isAdmin ? () => setDeleteTarget(row) : undefined}
+            onEdit={() => navigate(`/events/${row.id}/edit`)}
+            onDelete={() => setDeleteTarget(row)}
           />
         )}
       />
@@ -677,20 +615,6 @@ const Events = () => {
       <EventWinnerModal
         open={Boolean(winnerTarget)}
         event={winnerTarget}
-        showManOfTheMatch={
-          isCricketSport(winnerTarget) || isKabaddiOrVolleyball(winnerTarget)
-        }
-        requireManOfTheMatch={isCricketSport(winnerTarget)}
-        scoreLabel={
-          typeof winnerTarget?.sport === "object" &&
-          String(winnerTarget.sport?.sportName || "")
-            .toLowerCase()
-            .includes("volleyball")
-            ? "Sets won"
-            : isCricketSport(winnerTarget)
-              ? "Runs"
-              : "Score"
-        }
         onClose={() => setWinnerTarget(null)}
         onSuccess={applyUpdatedEvent}
       />

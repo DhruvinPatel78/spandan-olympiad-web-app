@@ -18,12 +18,14 @@ import AddTeam from "./Pages/Teams/AddTeam";
 import Accommodations from "./Pages/Accommodations";
 import Events from "./Pages/Events";
 import EventForm from "./Pages/Events/EventForm";
-import EventScorePage from "./Pages/Events/EventScorePage";
-import PublicEventsList from "./Pages/Public/EventsList";
-import PublicEventDetails from "./Pages/Public/EventDetails";
 import Logs from "./Pages/Logs";
 import LogDetails from "./Pages/Logs/Details";
 import InstallPrompt from "./Component/UI/InstallPrompt";
+
+const RootRedirect = () => {
+  const { loggedIn } = useSelector((state) => state.auth);
+  return <Navigate to={loggedIn ? "/dashboard" : "/login"} replace />;
+};
 
 function App() {
   const dispatch = useDispatch();
@@ -42,13 +44,13 @@ function App() {
       <ExportProvider>
       <InstallPrompt />
       <Routes>
-        <Route path="/" element={<PublicEventsList />} />
+        <Route path="/" element={<RootRedirect />} />
         <Route path="/login" element={<Login />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route
           path="/dashboard"
           element={
-            <PrivateRoute roles={["admin", "manager"]}>
+            <PrivateRoute>
               <Dashboard />
             </PrivateRoute>
           }
@@ -56,7 +58,7 @@ function App() {
         <Route
           path="/profile"
           element={
-            <PrivateRoute roles={["admin", "manager", "scorer"]}>
+            <PrivateRoute>
               <Profile />
             </PrivateRoute>
           }
@@ -72,7 +74,7 @@ function App() {
         <Route
           path="/players"
           element={
-            <PrivateRoute roles={["admin", "manager"]}>
+            <PrivateRoute>
               <Players />
             </PrivateRoute>
           }
@@ -80,7 +82,7 @@ function App() {
         <Route
           path="/teams"
           element={
-            <PrivateRoute roles={["admin", "manager"]}>
+            <PrivateRoute>
               <Teams />
             </PrivateRoute>
           }
@@ -88,7 +90,7 @@ function App() {
         <Route
           path="/teams/new"
           element={
-            <PrivateRoute roles={["admin", "manager"]}>
+            <PrivateRoute>
               <AddTeam />
             </PrivateRoute>
           }
@@ -112,7 +114,7 @@ function App() {
         <Route
           path="/events"
           element={
-            <PrivateRoute roles={["admin", "manager", "scorer"]}>
+            <PrivateRoute roles={["admin", "manager"]}>
               <Events />
             </PrivateRoute>
           }
@@ -134,15 +136,6 @@ function App() {
           }
         />
         <Route
-          path="/events/:id/score"
-          element={
-            <PrivateRoute roles={["admin", "manager", "scorer"]}>
-              <EventScorePage />
-            </PrivateRoute>
-          }
-        />
-        <Route path="/events/:id" element={<PublicEventDetails />} />
-        <Route
           path="/logs"
           element={
             <PrivateRoute adminOnly>
@@ -158,7 +151,7 @@ function App() {
             </PrivateRoute>
           }
         />
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path="*" element={<RootRedirect />} />
       </Routes>
       </ExportProvider>
     </ThemeProvider>
