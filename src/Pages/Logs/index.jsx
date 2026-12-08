@@ -13,7 +13,7 @@ import {
   TableActions,
 } from "../../Component/UI";
 import { clearActivityLogs, getActivityLogs } from "../../util/logsApi";
-import usePagination from "../../util/usePagination";
+import usePagination, { getListSeed } from "../../util/usePagination";
 import { formatLogTime, LogSummary, recordName } from "./LogSummary";
 
 const ACTION_OPTIONS = [
@@ -36,9 +36,10 @@ const Logs = () => {
   const { user } = useSelector((state) => state.auth);
   const isAdmin = String(user?.role || "").toLowerCase() === "admin";
 
-  const [rows, setRows] = useState([]);
-  const [total, setTotal] = useState(0);
-  const [loading, setLoading] = useState(false);
+  const listSeed = getListSeed(getActivityLogs);
+  const [rows, setRows] = useState(listSeed.rows);
+  const [total, setTotal] = useState(listSeed.total);
+  const [loading, setLoading] = useState(!listSeed.hit);
   const [error, setError] = useState("");
   const [q, setQ] = useState("");
   const [action, setAction] = useState("");
@@ -48,7 +49,6 @@ const Logs = () => {
 
   const loadLogs = useCallback(
     async (search = q, nextPage = 1, nextLimit = limitRef.current) => {
-      setLoading(true);
       setError("");
       try {
         const result = await loadPage(
@@ -60,16 +60,15 @@ const Logs = () => {
           },
           nextPage,
           nextLimit,
+          { setLoading },
         );
         if (result.aborted) return;
         setRows(result.rows);
         setTotal(result.total);
-        setLoading(false);
       } catch (err) {
         setError(err.response?.data?.message || "Could not load logs.");
         setRows([]);
         setTotal(0);
-        setLoading(false);
       }
     },
     [action, entityType, limitRef, loadPage, q],

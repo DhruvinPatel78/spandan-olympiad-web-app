@@ -3,11 +3,17 @@ import { cachedGet, invalidateCache } from "./apiCache";
 
 export const getActivityLogs = async (params = {}) => {
   const { signal, ...query } = params;
-  return cachedGet("logs:list", query, async () => {
-    const response = await axios.get("/logs/list", { params: query, signal });
-    return response.data;
-  });
+  return cachedGet(
+    getActivityLogs.cacheScope,
+    query,
+    async () => {
+      const response = await axios.get("/logs/list", { params: query });
+      return response.data;
+    },
+    signal,
+  );
 };
+getActivityLogs.cacheScope = "logs:list";
 
 export const getActivityLog = async (id) => {
   const response = await axios.get(`/logs/${id}`);

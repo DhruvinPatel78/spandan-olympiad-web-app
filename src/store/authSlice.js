@@ -1,4 +1,5 @@
 import { createSlice } from "@reduxjs/toolkit";
+import { clearApiCache } from "../util/apiCache";
 
 const savedUser = (() => {
   try {
@@ -39,6 +40,7 @@ const authSlice = createSlice({
       state.token = "";
       localStorage.removeItem("token");
       localStorage.removeItem("user");
+      clearApiCache();
     },
   },
 });

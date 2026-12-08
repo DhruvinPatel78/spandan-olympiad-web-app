@@ -54,7 +54,7 @@ const AppHeader = () => {
                 Kushal Neo Yuva Khel Mahotsav 2027
               </p>
               <p className="mt-0.5 text-[11px] uppercase tracking-[0.18em] text-white/70">
-                Olympiad Portal
+                Olympiad (7,8,9,10 Jan 2027)
               </p>
             </div>
           </Link>

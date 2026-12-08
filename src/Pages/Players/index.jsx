@@ -13,6 +13,7 @@ import {
     PhotoPreviewModal,
     PlayerFormModal,
     PlayerMobileCard,
+    PlayerTeamCard,
     SearchToolbar,
     TableActions,
 } from "../../Component/UI";
@@ -20,7 +21,9 @@ import { deletePlayers, listPlayers } from "../../util/playerApi";
 import toPascalCase from "../../util/toPascalCase.js";
 import { useExportRegistration } from "../../util/export/exportContext";
 import { buildPlayerRecord } from "../../util/export/exportRecords";
-import usePagination from "../../util/usePagination";
+import usePagination, {
+    getListSeed,
+} from "../../util/usePagination";
 import useRowSelection from "../../util/useRowSelection";
 import {
     COUNCIL_OPTIONS,
@@ -74,9 +77,10 @@ const Players = () => {
     const { user: currentUser } = useSelector((state) => state.auth);
     const isAdmin = String(currentUser?.role || "").toLowerCase() === "admin";
 
-    const [rows, setRows] = useState([]);
-    const [total, setTotal] = useState(0);
-    const [loading, setLoading] = useState(false);
+    const listSeed = getListSeed(listPlayers);
+    const [rows, setRows] = useState(listSeed.rows);
+    const [total, setTotal] = useState(listSeed.total);
+    const [loading, setLoading] = useState(!listSeed.hit);
     const [open, setOpen] = useState(false);
     const [editingRow, setEditingRow] = useState(null);
     const [viewRow, setViewRow] = useState(null);
@@ -173,7 +177,6 @@ const Players = () => {
         ) => {
             const applied = activeFilters || emptyPlayerFilters;
             const asList = (items) => (items?.length ? items.join(",") : undefined);
-            setLoading(true);
             setError("");
             try {
                 const params = {
@@ -188,17 +191,16 @@ const Players = () => {
                     params,
                     nextPage,
                     nextLimit,
+                    { setLoading },
                 );
                 if (result.aborted) return;
                 setAppliedParams(params);
                 setRows(result.rows);
                 setTotal(result.total);
-                setLoading(false);
             } catch (err) {
                 setError(err.response?.data?.message || "Could not load players.");
                 setRows([]);
                 setTotal(0);
-                setLoading(false);
             }
         },
         [limitRef, loadPage, pageRef],
@@ -340,91 +342,15 @@ const Players = () => {
     const viewTeams = Array.isArray(viewRow?.teams) ? viewRow.teams : [];
 
     const viewTeamsContent = (
-        <div className="grid gap-3">
+        <div className="grid gap-2.5">
             {viewTeams.length ? (
-                viewTeams.map((team) => {
-                    const teamName = team?.teamName || "Team";
-                    const photoUrl = team?.photo?.url || "";
-                    const initials = String(teamName)
-                        .trim()
-                        .split(/\s+/)
-                        .filter(Boolean)
-                        .slice(0, 2)
-                        .map((part) => part.charAt(0).toUpperCase())
-                        .join("") || "?";
-                    return (
-                        <div
-                            key={team.id || teamName}
-                            className="flex gap-3 overflow-hidden rounded-2xl border border-line bg-white p-3"
-                        >
-                            <button
-                                type="button"
-                                disabled={!photoUrl}
-                                onClick={() => {
-                                    if (!photoUrl) return;
-                                    setPreviewImage({
-                                        url: photoUrl,
-                                        awsId: team?.photo?.awsId || "",
-                                        alt: teamName,
-                                    });
-                                }}
-                                className={`h-20 w-20 shrink-0 overflow-hidden rounded-xl ${
-                                    photoUrl ? "cursor-zoom-in" : "cursor-default"
-                                }`}
-                                aria-label={
-                                    photoUrl ? "View team photo full screen" : "No team photo"
-                                }
-                            >
-                                {photoUrl ? (
-                                    <img
-                                        src={photoUrl}
-                                        alt={teamName}
-                                        className="h-full w-full object-cover"
-                                    />
-                                ) : (
-                                    <div className="flex h-full w-full items-center justify-center bg-primary-soft">
-                                        <span className="text-xl font-bold tracking-wide text-primary">
-                                            {initials}
-                                        </span>
-                                    </div>
-                                )}
-                            </button>
-                            <div className="min-w-0 flex-1">
-                                <p className="truncate text-[15px] font-semibold text-ink">
-                                    {teamName}
-                                </p>
-                                <div className="mt-2 grid gap-1.5 text-sm text-primary sm:grid-cols-2">
-                                    <div className="min-w-0">
-                                        <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-muted">
-                                            Type
-                                        </p>
-                                        <p className="mt-0.5 break-words">
-                                            {toPascalCase(team?.teamType) || "—"}
-                                        </p>
-                                    </div>
-                                    <div className="min-w-0">
-                                        <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-muted">
-                                            Sport
-                                        </p>
-                                        <p className="mt-0.5 break-words">
-                                            {team?.sportName || "—"}
-                                        </p>
-                                    </div>
-                                    <div className="min-w-0 sm:col-span-2">
-                                        <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-muted">
-                                            Region
-                                        </p>
-                                        <p className="mt-0.5 break-words">
-                                            {getRegionLabel(team?.region) ||
-                                                team?.region ||
-                                                "—"}
-                                        </p>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    );
-                })
+                viewTeams.map((team) => (
+                    <PlayerTeamCard
+                        key={team.id || team.teamName}
+                        team={team}
+                        onPreviewPhoto={setPreviewImage}
+                    />
+                ))
             ) : (
                 <p className="rounded-xl border border-dashed border-line bg-surface-muted px-3 py-4 text-sm text-ink-muted">
                     No teams linked to this player.

@@ -12,13 +12,16 @@ import {
   getDeleteDescription,
   PageHeader,
   PhotoPreviewModal,
+  PlayerFormModal,
   PlayerSelectCard,
+  PlayerTeamCard,
   SearchToolbar,
   TableActions,
   TeamAccommodationModal,
   TeamMobileCard,
 } from "../../Component/UI";
 import { deleteTeams, getTeam, listTeams } from "../../util/teamApi";
+import { listPlayers } from "../../util/playerApi";
 import {
   findPlayerIdByName,
   sortTeamPlayersByRole,
@@ -35,8 +38,11 @@ import {
 } from "../../util/locationOptions";
 import toPascalCase from "../../util/toPascalCase";
 import { useExportRegistration } from "../../util/export/exportContext";
-import { buildTeamRecord } from "../../util/export/exportRecords";
-import usePagination from "../../util/usePagination";
+import {
+  buildPlayerRecord,
+  buildTeamRecord,
+} from "../../util/export/exportRecords";
+import usePagination, { getListSeed } from "../../util/usePagination";
 import useRowSelection from "../../util/useRowSelection";
 
 const TEAM_TYPE_OPTIONS = [
@@ -62,11 +68,14 @@ const Teams = () => {
   const navigate = useNavigate();
   const { user: currentUser } = useSelector((state) => state.auth);
   const isAdmin = String(currentUser?.role || "").toLowerCase() === "admin";
-  const [rows, setRows] = useState([]);
-  const [total, setTotal] = useState(0);
-  const [loading, setLoading] = useState(false);
+  const listSeed = getListSeed(listTeams);
+  const [rows, setRows] = useState(listSeed.rows);
+  const [total, setTotal] = useState(listSeed.total);
+  const [loading, setLoading] = useState(!listSeed.hit);
   const [viewRow, setViewRow] = useState(null);
   const [viewLoading, setViewLoading] = useState(false);
+  const [viewPlayer, setViewPlayer] = useState(null);
+  const [editingPlayer, setEditingPlayer] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [accommodationTeam, setAccommodationTeam] = useState(null);
   const [q, setQ] = useState("");
@@ -88,6 +97,7 @@ const Teams = () => {
 
   const openTeamView = async (row) => {
     if (!row?.id) return;
+    setViewPlayer(null);
     setViewRow(row);
     setViewLoading(true);
     try {
@@ -99,6 +109,60 @@ const Teams = () => {
       // Keep the list row summary if detail fetch fails.
     } finally {
       setViewLoading(false);
+    }
+  };
+
+  const openPlayerView = async (player) => {
+    if (!player?.id) return;
+    setViewPlayer(player);
+    try {
+      const res = await listPlayers({
+        ids: player.id,
+        includeTeams: 1,
+        limit: 1,
+      });
+      const full = res?.data?.[0];
+      if (full) {
+        setViewPlayer((prev) =>
+          prev && String(prev.id) === String(player.id) ? full : prev,
+        );
+      }
+    } catch {
+      // Keep the team-roster summary if the detail fetch fails.
+    }
+  };
+
+  const openPlayerEdit = (player) => {
+    if (!isAdmin || !player?.id) return;
+    setEditingPlayer(player);
+  };
+
+  const handlePlayerSaved = async (saved) => {
+    if (viewRow?.id) {
+      try {
+        const full = await getTeam(viewRow.id);
+        setViewRow(full);
+      } catch {
+        // Keep the open team detail if refresh fails.
+      }
+    }
+    if (saved?.id && viewPlayer && String(viewPlayer.id) === String(saved.id)) {
+      setViewPlayer(saved);
+      try {
+        const res = await listPlayers({
+          ids: saved.id,
+          includeTeams: 1,
+          limit: 1,
+        });
+        const full = res?.data?.[0];
+        if (full) {
+          setViewPlayer((prev) =>
+            prev && String(prev.id) === String(saved.id) ? full : prev,
+          );
+        }
+      } catch {
+        // Keep the saved payload if detail refresh fails.
+      }
     }
   };
 
@@ -167,7 +231,6 @@ const Teams = () => {
     ) => {
       const applied = activeFilters || emptyTeamFilters;
       const asList = (items) => (items?.length ? items.join(",") : undefined);
-      setLoading(true);
       setError("");
       try {
         const params = {
@@ -177,17 +240,17 @@ const Teams = () => {
           sport: asList(applied.sports),
           teamType: asList(applied.teamTypes),
         };
-        const result = await loadPage(listTeams, params, nextPage, nextLimit);
+        const result = await loadPage(listTeams, params, nextPage, nextLimit, {
+          setLoading,
+        });
         if (result.aborted) return;
         setAppliedParams(params);
         setRows(result.rows);
         setTotal(result.total);
-        setLoading(false);
       } catch (err) {
         setError(err.response?.data?.message || "Could not load teams.");
         setRows([]);
         setTotal(0);
-        setLoading(false);
       }
     },
     [limitRef, loadPage, pageRef],
@@ -418,11 +481,105 @@ const Teams = () => {
               key={player.id}
               player={player}
               role={getViewPlayerRole(player.id)}
+              onView={() => openPlayerView(player)}
+              onEdit={isAdmin ? () => openPlayerEdit(player) : undefined}
             />
           ))}
         </div>
       ) : (
         <p className="mt-2 text-sm text-ink-muted">No players added.</p>
+      )}
+    </div>
+  );
+
+  const viewPlayerName = viewPlayer
+    ? `${viewPlayer.firstName || ""} ${viewPlayer.lastName || ""}`.trim()
+    : "";
+  const viewPlayerRecord = viewPlayer ? buildPlayerRecord(viewPlayer) : null;
+  const viewPlayerItems = viewPlayerRecord
+    ? viewPlayerRecord.items
+        .filter((item) => item.label !== "Teams")
+        .map((item) =>
+          item.label === "Region"
+            ? { ...item, value: getRegionLabel(viewPlayer.region) }
+            : item,
+        )
+    : [];
+  const viewPlayerTeams = Array.isArray(viewPlayer?.teams)
+    ? viewPlayer.teams
+    : [];
+
+  const viewPlayerTeamsContent = (
+    <div className="grid gap-2.5">
+      {viewPlayerTeams.length ? (
+        viewPlayerTeams.map((team) => (
+          <PlayerTeamCard
+            key={team.id || team.teamName}
+            team={team}
+            onPreviewPhoto={setPreviewImage}
+          />
+        ))
+      ) : (
+        <p className="rounded-xl border border-dashed border-line bg-surface-muted px-3 py-4 text-sm text-ink-muted">
+          No teams linked to this player.
+        </p>
+      )}
+    </div>
+  );
+
+  const viewPlayerPhotoContent = viewPlayer?.photo?.url ? (
+    <button
+      type="button"
+      onClick={() =>
+        setPreviewImage({
+          url: viewPlayer.photo.url,
+          awsId: viewPlayer.photo.awsId || "",
+          alt: viewPlayerName || "Player photo",
+        })
+      }
+      className="mx-auto block cursor-zoom-in rounded-xl border border-line p-0"
+      aria-label="View player photo full screen"
+    >
+      <img
+        src={viewPlayer.photo.url}
+        alt={viewPlayerName || "Player photo"}
+        className="h-40 w-40 rounded-xl object-cover"
+      />
+    </button>
+  ) : (
+    <div className="mx-auto flex h-40 w-40 items-center justify-center rounded-xl border border-line bg-surface-muted text-sm text-ink-muted">
+      No photo
+    </div>
+  );
+
+  const viewPlayerAadhaarContent = (
+    <div>
+      <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-muted">
+        Aadhaar
+      </p>
+      {viewPlayer?.aadharCard?.url ? (
+        <button
+          type="button"
+          onClick={() =>
+            setPreviewImage({
+              url: viewPlayer.aadharCard.url,
+              awsId: viewPlayer.aadharCard.awsId || "",
+              alt: viewPlayerName
+                ? `${viewPlayerName} Aadhaar`
+                : "Aadhaar card",
+            })
+          }
+          className="mt-2 block w-full cursor-zoom-in rounded-xl border border-line p-0"
+          aria-label="View Aadhaar full screen"
+        >
+          <img
+            src={viewPlayer.aadharCard.url}
+            alt="Aadhaar card"
+            className="max-h-56 w-full rounded-xl object-contain bg-surface-muted"
+          />
+        </button>
+      ) : (
+        <p className="mt-2 text-sm text-ink-muted">No Aadhaar image</p>
       )}
     </div>
   );
@@ -575,6 +732,7 @@ const Teams = () => {
         open={Boolean(viewRow)}
         onClose={() => {
           setViewRow(null);
+          setViewPlayer(null);
           setViewLoading(false);
         }}
         title={viewRow?.teamName || "Team details"}
@@ -597,6 +755,43 @@ const Teams = () => {
         scrollBottomOnly
         maxWidth="760px"
         fullScreenOnMobile
+      />
+
+      <DetailModal
+        key={viewPlayer?.id || "team-player-detail"}
+        open={Boolean(viewPlayer)}
+        onClose={() => setViewPlayer(null)}
+        title={viewPlayerName || "Player details"}
+        badge={toPascalCase(viewPlayer?.gender)}
+        items={viewPlayerItems}
+        topContent={viewPlayer ? viewPlayerPhotoContent : null}
+        bottomContent={viewPlayer ? viewPlayerAadhaarContent : null}
+        tabs={[
+          { id: "info", label: "Info" },
+          {
+            id: "teams",
+            label: `Teams (${viewPlayerTeams.length})`,
+            content: viewPlayerTeamsContent,
+          },
+        ]}
+        exportRecordType="player"
+        exportItems={viewPlayerRecord?.items || []}
+        exportMeta={viewPlayerRecord?.meta || null}
+        exportImages={viewPlayerRecord?.images || []}
+        stickyHeader
+        inlineBadge
+        maxWidth="640px"
+        fullScreenOnMobile
+      />
+
+      <PlayerFormModal
+        open={Boolean(editingPlayer)}
+        player={editingPlayer}
+        onClose={() => setEditingPlayer(null)}
+        onSaved={async (saved) => {
+          setEditingPlayer(null);
+          await handlePlayerSaved(saved);
+        }}
       />
 
       <TeamAccommodationModal
