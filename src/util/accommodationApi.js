@@ -13,14 +13,19 @@ const bustAccommodationCaches = () =>
 
 export const listAccommodations = async (params = {}) => {
   const { signal, ...query } = params;
-  return cachedGet("accommodation:list", query, async () => {
-    const response = await axios.get("/accommodation/list", {
-      params: query,
-      signal,
-    });
-    return response.data;
-  });
+  return cachedGet(
+    listAccommodations.cacheScope,
+    query,
+    async () => {
+      const response = await axios.get("/accommodation/list", {
+        params: query,
+      });
+      return response.data;
+    },
+    signal,
+  );
 };
+listAccommodations.cacheScope = "accommodation:list";
 
 export const getAllAccommodations = async () =>
   cachedGet("accommodation:all", {}, async () => {

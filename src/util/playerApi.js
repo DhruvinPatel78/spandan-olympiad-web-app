@@ -12,11 +12,17 @@ const bustPlayerCaches = () =>
 
 export const listPlayers = async (params = {}) => {
   const { signal, ...query } = params;
-  return cachedGet("player:list", query, async () => {
-    const response = await axios.get("/player/list", { params: query, signal });
-    return response.data;
-  });
+  return cachedGet(
+    listPlayers.cacheScope,
+    query,
+    async () => {
+      const response = await axios.get("/player/list", { params: query });
+      return response.data;
+    },
+    signal,
+  );
 };
+listPlayers.cacheScope = "player:list";
 
 export const checkYskNo = async (yskNo, excludeId) => {
   const response = await axios.get("/player/check-ysk", {

@@ -33,7 +33,7 @@ import {
   sportLabel,
   teamLabel,
 } from "../../util/export/exportRecords";
-import usePagination from "../../util/usePagination";
+import usePagination, { getListSeed } from "../../util/usePagination";
 import useRowSelection from "../../util/useRowSelection";
 import { getAllSports } from "../../util/sportApi";
 import toPascalCase from "../../util/toPascalCase";
@@ -112,9 +112,10 @@ const Events = () => {
   const role = String(currentUser?.role || "").toLowerCase();
   const isAdmin = role === "admin";
   const canCheckIn = role === "admin" || role === "manager";
-  const [rows, setRows] = useState([]);
-  const [total, setTotal] = useState(0);
-  const [loading, setLoading] = useState(false);
+  const listSeed = getListSeed(listEvents);
+  const [rows, setRows] = useState(listSeed.rows);
+  const [total, setTotal] = useState(listSeed.total);
+  const [loading, setLoading] = useState(!listSeed.hit);
   const [viewRow, setViewRow] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [checkInEvent, setCheckInEvent] = useState(null);
@@ -198,7 +199,6 @@ const Events = () => {
     ) => {
       const applied = activeFilters || emptyEventFilters;
       const asList = (items) => (items?.length ? items.join(",") : undefined);
-      setLoading(true);
       setError("");
       try {
         const params = {
@@ -208,17 +208,17 @@ const Events = () => {
           ground: asList(applied.grounds),
           status: asList(applied.statuses),
         };
-        const result = await loadPage(listEvents, params, nextPage, nextLimit);
+        const result = await loadPage(listEvents, params, nextPage, nextLimit, {
+          setLoading,
+        });
         if (result.aborted) return;
         setAppliedParams(params);
         setRows(result.rows);
         setTotal(result.total);
-        setLoading(false);
       } catch (err) {
         setError(err.response?.data?.message || "Could not load events.");
         setRows([]);
         setTotal(0);
-        setLoading(false);
       }
     },
     [limitRef, loadPage, pageRef],

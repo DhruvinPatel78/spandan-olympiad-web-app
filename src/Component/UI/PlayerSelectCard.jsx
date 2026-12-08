@@ -33,6 +33,7 @@ export default function PlayerSelectCard({
   player,
   selected = false,
   onToggle,
+  onView,
   onRemove,
   onEdit,
   showRemove = false,
@@ -47,10 +48,14 @@ export default function PlayerSelectCard({
   const genderLabel = player?.gender
     ? toPascalCase(String(player.gender))
     : "—";
-  const isInteractive = Boolean(onToggle || onAssign);
+  const isInteractive = Boolean(onToggle || onAssign || onView);
   const handleActivate = () => {
     if (assignMode && onAssign) {
       onAssign(player);
+      return;
+    }
+    if (onView) {
+      onView(player);
       return;
     }
     onToggle?.();
@@ -117,9 +122,9 @@ export default function PlayerSelectCard({
                   event.stopPropagation();
                   onEdit();
                 }}
-                className="flex h-8 w-8 items-center justify-center rounded-full border border-line bg-white text-ink-muted hover:border-primary hover:text-primary"
+                className="flex h-7 w-7 items-center justify-center rounded-full border border-line bg-white/95 text-ink-muted shadow-sm hover:border-primary hover:text-primary"
               >
-                <ModeEditIcon fontSize="small" />
+                <ModeEditIcon sx={{ fontSize: 15 }} />
               </button>
             ) : null}
             {showRemove && onRemove ? (
