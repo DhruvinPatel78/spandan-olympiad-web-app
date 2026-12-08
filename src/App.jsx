@@ -18,6 +18,8 @@ const Players = lazy(() => import("./Pages/Players"));
 const Teams = lazy(() => import("./Pages/Teams"));
 const AddTeam = lazy(() => import("./Pages/Teams/AddTeam"));
 const Accommodations = lazy(() => import("./Pages/Accommodations"));
+const Visitors = lazy(() => import("./Pages/Visitors"));
+const Meeting = lazy(() => import("./Pages/Meeting"));
 const Events = lazy(() => import("./Pages/Events"));
 const EventForm = lazy(() => import("./Pages/Events/EventForm"));
 const Logs = lazy(() => import("./Pages/Logs"));
@@ -98,7 +100,7 @@ function App() {
         <Route
           path="/teams/new"
           element={
-            <PrivateRoute>
+            <PrivateRoute roles={["admin", "manager"]}>
               <AddTeam />
             </PrivateRoute>
           }
@@ -114,8 +116,24 @@ function App() {
         <Route
           path="/accommodations"
           element={
-            <PrivateRoute roles={["admin", "manager"]}>
+            <PrivateRoute roles={["admin", "manager", "accommodation_manager"]}>
               <Accommodations />
+            </PrivateRoute>
+          }
+        />
+        <Route
+          path="/visitors"
+          element={
+            <PrivateRoute roles={["admin", "manager", "accommodation_manager"]}>
+              <Visitors />
+            </PrivateRoute>
+          }
+        />
+        <Route
+          path="/meeting"
+          element={
+            <PrivateRoute roles={["admin", "manager"]}>
+              <Meeting />
             </PrivateRoute>
           }
         />

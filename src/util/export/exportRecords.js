@@ -1,5 +1,9 @@
 import toPascalCase from "../toPascalCase";
-import { getCouncilLabel, getRegionCode } from "../locationOptions";
+import {
+  getCouncilLabel,
+  getRegionCode,
+  getRegionLabel,
+} from "../locationOptions";
 import { findPlayerIdByName } from "../teamCaptain";
 
 /**
@@ -645,22 +649,178 @@ export const buildUserRow = (user, index) => ({
   createdAt: formatDateOnly(user?.createdAt),
 });
 
+/** Visitors list export — matches the Visitors page columns. */
+export const VISITOR_EXPORT_COLUMNS = [
+  { header: "#", key: "srNo", minWidth: 6, pdfWidth: 10 },
+  { header: "Register Id", key: "registerId", minWidth: 12, pdfWidth: 16 },
+  { header: "Member Name", key: "memberName", minWidth: 22 },
+  { header: "Family Id", key: "familyId", minWidth: 12, pdfWidth: 14 },
+  { header: "Region", key: "region", minWidth: 16 },
+  { header: "City", key: "city", minWidth: 12 },
+  { header: "Mobile", key: "mobileNo", minWidth: 12, pdfWidth: 14 },
+  { header: "Designation", key: "membersDesignation", minWidth: 14 },
+  { header: "Accommodation", key: "accommodation", minWidth: 18 },
+  { header: "Arrival", key: "arrival", minWidth: 22 },
+  { header: "Departure", key: "departure", minWidth: 22 },
+];
+
+const formatTravelDetails = ({ when, mode, station }) => {
+  const parts = [when, mode, station].filter(Boolean);
+  return parts.length ? parts.join("\n") : "—";
+};
+
+export const buildVisitorRow = (visitor, index) => ({
+  srNo: index + 1,
+  registerId: visitor?.registerId || "—",
+  memberName: visitor?.memberName || "—",
+  familyId: visitor?.familyId || "—",
+  region: getRegionLabel(visitor?.regionName) || "—",
+  city: visitor?.city || "—",
+  mobileNo: visitor?.mobileNo || "—",
+  membersDesignation: visitor?.membersDesignation || "—",
+  accommodation: visitor?.hasAccommodation
+    ? [visitor?.accommodation?.name || "Yes", visitor?.accommodationNote]
+        .filter(Boolean)
+        .join(" — ") || "Yes"
+    : "No",
+  arrival: formatTravelDetails({
+    when: [visitor?.dateOfArrival, visitor?.timeOfArrival]
+      .filter(Boolean)
+      .join(" "),
+    mode: visitor?.modeOfTravel,
+    station: visitor?.arrivalStation,
+  }),
+  departure: formatTravelDetails({
+    when: [visitor?.dateOfDeparture, visitor?.timeOfDeparture]
+      .filter(Boolean)
+      .join(" "),
+    mode: visitor?.departureTravelMode,
+    station: visitor?.departureStation,
+  }),
+});
+
+/** Meeting list export — same columns as the Meeting page (no check-in flag column). */
+export const MEETING_EXPORT_COLUMNS = [
+  { header: "#", key: "srNo", minWidth: 6, pdfWidth: 12 },
+  { header: "Region", key: "region", minWidth: 18 },
+  { header: "Member Name", key: "memberName", minWidth: 24 },
+  { header: "Designation", key: "membersDesignation", minWidth: 18 },
+  { header: "Mobile", key: "mobileNo", minWidth: 15 },
+  { header: "City", key: "city", minWidth: 14 },
+];
+
+export const buildMeetingRow = (visitor, index) => ({
+  srNo: index + 1,
+  region: getRegionLabel(visitor?.regionName) || "—",
+  memberName: visitor?.memberName || "—",
+  membersDesignation: visitor?.membersDesignation || "—",
+  mobileNo: visitor?.mobileNo || "—",
+  city: visitor?.city || "—",
+});
+
+const meetingLocationIdOf = (visitor) => {
+  const value = visitor?.meetingLocation;
+  if (!value) return "";
+  if (typeof value === "object") return String(value.id || value._id || "");
+  return String(value);
+};
+
+const pushMeetingSection = (sheets, { locationName, kind, visitors }) => {
+  if (!visitors.length) return;
+  const label = kind === "checked" ? "Checked In" : "Not Checked In";
+  const titleBase = locationName || "Meeting";
+  sheets.push({
+    name: `${titleBase} - ${label}`.slice(0, 31),
+    // Centered PDF title uses the location name; status stays in sheet name/title.
+    locationName: titleBase,
+    title: `${titleBase} — ${label}`,
+    statusLabel: label,
+    columns: MEETING_EXPORT_COLUMNS,
+    rows: visitors.map((row, index) => buildMeetingRow(row, index)),
+    centerCols: [0],
+  });
+};
+
+/**
+ * Location-based meeting export — checked-in visitors only.
+ */
+export const buildMeetingSheets = (visitors = [], locations = []) => {
+  const checkedByLocation = new Map();
+
+  for (const visitor of visitors) {
+    if (!visitor?.checkedIn) continue;
+    const locationId = meetingLocationIdOf(visitor) || "__unknown__";
+    if (!checkedByLocation.has(locationId)) {
+      checkedByLocation.set(locationId, []);
+    }
+    checkedByLocation.get(locationId).push(visitor);
+  }
+
+  const knownLocations = (Array.isArray(locations) ? locations : [])
+    .map((loc) => ({
+      id: String(loc?.id || loc?._id || ""),
+      name: String(loc?.name || "").trim() || "Meeting",
+    }))
+    .filter((loc) => loc.id);
+
+  const locationList =
+    knownLocations.length > 0
+      ? knownLocations
+      : [...checkedByLocation.keys()]
+          .filter((id) => id !== "__unknown__")
+          .map((id) => {
+            const sample = checkedByLocation.get(id)?.[0];
+            const name =
+              sample?.meetingLocation?.name ||
+              `Meeting ${id.slice(-4)}`;
+            return { id, name };
+          });
+
+  const sheets = [];
+  for (const location of locationList) {
+    pushMeetingSection(sheets, {
+      locationName: location.name,
+      kind: "checked",
+      visitors: checkedByLocation.get(location.id) || [],
+    });
+  }
+
+  // Checked-in visitors with a missing/unknown location.
+  const unknownChecked = checkedByLocation.get("__unknown__") || [];
+  if (unknownChecked.length) {
+    pushMeetingSection(sheets, {
+      locationName: "Unknown location",
+      kind: "checked",
+      visitors: unknownChecked,
+    });
+  }
+
+  return sheets;
+};
+
 export const ACCOMMODATION_EXPORT_COLUMNS = [
   { header: "#", key: "srNo", minWidth: 6, pdfWidth: 12 },
   { header: "Name", key: "name", minWidth: 24 },
   { header: "Address", key: "address", minWidth: 40 },
   { header: "Contact Person", key: "contactPersonName", minWidth: 20 },
   { header: "Contact Number", key: "contactPersonNumber", minWidth: 16 },
-  { header: "Teams", key: "teamCount", minWidth: 8, pdfWidth: 14 },
+  { header: "Teams", key: "teamCount", minWidth: 8, pdfWidth: 12 },
+  { header: "Visitors", key: "visitorCount", minWidth: 9, pdfWidth: 14 },
 ];
 
-export const buildAccommodationRow = (accommodation, index, teamCount = 0) => ({
+export const buildAccommodationRow = (
+  accommodation,
+  index,
+  teamCount = 0,
+  visitorCount = 0,
+) => ({
   srNo: index + 1,
   name: accommodation?.name || "—",
   address: accommodation?.address || "—",
   contactPersonName: accommodation?.contactPersonName || "—",
   contactPersonNumber: accommodation?.contactPersonNumber || "—",
   teamCount: String(teamCount),
+  visitorCount: String(visitorCount),
 });
 
 /** Columns of the "teams staying at this accommodation" tables. */
@@ -675,6 +835,20 @@ export const ACCOMMODATION_TEAM_COLUMNS = [
   { header: "Accommodation note", key: "accommodationNote", minWidth: 30 },
 ];
 
+/** Columns of the "visitors staying at this accommodation" tables. */
+export const ACCOMMODATION_VISITOR_COLUMNS = [
+  { header: "#", key: "srNo", minWidth: 6, pdfWidth: 8 },
+  { header: "Register Id", key: "registerId", minWidth: 12, pdfWidth: 16 },
+  { header: "Member Name", key: "memberName", minWidth: 22 },
+  { header: "Region", key: "region", minWidth: 16 },
+  { header: "City", key: "city", minWidth: 12 },
+  { header: "Mobile", key: "mobileNo", minWidth: 12, pdfWidth: 14 },
+  { header: "Designation", key: "membersDesignation", minWidth: 14 },
+  { header: "Arrival", key: "arrival", minWidth: 16 },
+  { header: "Departure", key: "departure", minWidth: 16 },
+  { header: "Accommodation note", key: "accommodationNote", minWidth: 24 },
+];
+
 const buildAccommodationTeamRow = (team, index) => ({
   srNo: index + 1,
   teamName: cellText(team?.teamName),
@@ -686,41 +860,109 @@ const buildAccommodationTeamRow = (team, index) => ({
   accommodationNote: cellText(team?.accommodationNote),
 });
 
-/**
- * Accommodations report data: the accommodations list (with a team count) plus,
- * per accommodation that has teams, those teams with their accommodation note.
- */
-export const buildAccommodationReport = (accommodations = [], teams = []) => {
-  const byAccommodation = new Map();
-  teams.forEach((team) => {
-    if (!team?.hasAccommodation) return;
-    const id = String(idOfRef(team.accommodation) || "");
+const buildAccommodationVisitorRow = (visitor, index) => ({
+  srNo: index + 1,
+  registerId: cellText(visitor?.registerId),
+  memberName: cellText(visitor?.memberName),
+  region: cellText(getRegionLabel(visitor?.regionName)),
+  city: cellText(visitor?.city),
+  mobileNo: cellText(visitor?.mobileNo),
+  membersDesignation: cellText(visitor?.membersDesignation),
+  arrival:
+    [visitor?.dateOfArrival, visitor?.timeOfArrival]
+      .filter(Boolean)
+      .join(" ") || "—",
+  departure:
+    [visitor?.dateOfDeparture, visitor?.timeOfDeparture]
+      .filter(Boolean)
+      .join(" ") || "—",
+  accommodationNote: cellText(visitor?.accommodationNote),
+});
+
+const groupByAccommodationId = (rows = [], pickId) => {
+  const map = new Map();
+  rows.forEach((row) => {
+    if (!row?.hasAccommodation) return;
+    const id = String(pickId(row) || "");
     if (!id) return;
-    if (!byAccommodation.has(id)) byAccommodation.set(id, []);
-    byAccommodation.get(id).push(team);
+    if (!map.has(id)) map.set(id, []);
+    map.get(id).push(row);
   });
+  return map;
+};
+
+const excelSheetName = (value = "Sheet") =>
+  String(value || "Sheet")
+    .replace(/[\\/?*[\]:]/g, " ")
+    .trim()
+    .slice(0, 31) || "Sheet";
+
+/**
+ * Accommodations report: summary list (team + visitor counts), then detail
+ * sections for teams and visitors linked to each place.
+ */
+export const buildAccommodationReport = (
+  accommodations = [],
+  teams = [],
+  visitors = [],
+) => {
+  const teamsByAccommodation = groupByAccommodationId(teams, (row) =>
+    idOfRef(row.accommodation),
+  );
+  const visitorsByAccommodation = groupByAccommodationId(visitors, (row) =>
+    idOfRef(row.accommodation),
+  );
 
   const sections = [];
   const listRows = accommodations.map((accommodation, index) => {
+    const accommodationId = String(idOfRef(accommodation) || "");
     const accommodationTeams = [
-      ...(byAccommodation.get(String(idOfRef(accommodation) || "")) || []),
-    ].sort((a, b) => String(a?.teamName || "").localeCompare(String(b?.teamName || "")));
+      ...(teamsByAccommodation.get(accommodationId) || []),
+    ].sort((a, b) =>
+      String(a?.teamName || "").localeCompare(String(b?.teamName || "")),
+    );
+    const accommodationVisitors = [
+      ...(visitorsByAccommodation.get(accommodationId) || []),
+    ].sort((a, b) =>
+      String(a?.memberName || "").localeCompare(String(b?.memberName || "")),
+    );
+
     if (accommodationTeams.length) {
       sections.push({
+        kind: "teams",
         name: accommodation?.name || "—",
         address: accommodation?.address || "",
-        teams: accommodationTeams,
         rows: accommodationTeams.map(buildAccommodationTeamRow),
       });
     }
-    return buildAccommodationRow(accommodation, index, accommodationTeams.length);
+    if (accommodationVisitors.length) {
+      sections.push({
+        kind: "visitors",
+        name: accommodation?.name || "—",
+        address: accommodation?.address || "",
+        rows: accommodationVisitors.map(buildAccommodationVisitorRow),
+      });
+    }
+
+    return buildAccommodationRow(
+      accommodation,
+      index,
+      accommodationTeams.length,
+      accommodationVisitors.length,
+    );
   });
 
-  const totalTeams = sections.reduce((sum, section) => sum + section.rows.length, 0);
-  return { listRows, sections, totalTeams };
+  const totalTeams = sections
+    .filter((section) => section.kind === "teams")
+    .reduce((sum, section) => sum + section.rows.length, 0);
+  const totalVisitors = sections
+    .filter((section) => section.kind === "visitors")
+    .reduce((sum, section) => sum + section.rows.length, 0);
+
+  return { listRows, sections, totalTeams, totalVisitors };
 };
 
-/** Excel: sheet 1 = accommodations list, then one sheet per accommodation with its teams. */
+/** Excel: sheet 1 = accommodations list, then team/visitor sheets per place. */
 export const buildAccommodationSheets = (report) => {
   const sheets = [
     {
@@ -729,21 +971,40 @@ export const buildAccommodationSheets = (report) => {
       subtitle: `Accommodations Records - [Total - ${report.listRows.length}]`,
       columns: ACCOMMODATION_EXPORT_COLUMNS,
       rows: report.listRows,
-      centerCols: [0, 5],
+      centerCols: [0, 5, 6],
     },
   ];
 
+  const usedNames = new Set(["accommodations"]);
   report.sections.forEach((section) => {
     const count = section.rows.length;
+    const isVisitors = section.kind === "visitors";
+    const noun = isVisitors
+      ? count === 1
+        ? "Visitor"
+        : "Visitors"
+      : count === 1
+        ? "Team"
+        : "Teams";
+    let sheetName = excelSheetName(
+      `${section.name}${isVisitors ? " Visitors" : " Teams"}`,
+    );
+    if (usedNames.has(sheetName.toLowerCase())) {
+      sheetName = excelSheetName(`${sheetName} ${count}`);
+    }
+    usedNames.add(sheetName.toLowerCase());
+
     sheets.push({
-      name: section.name,
-      title: section.name,
-      subtitle: `${section.name}${section.address ? ` — ${section.address}` : ""} - [Total - ${count} ${
-        count === 1 ? "Team" : "Teams"
-      }]`,
-      columns: ACCOMMODATION_TEAM_COLUMNS,
+      name: sheetName,
+      title: `${section.name} — ${noun}`,
+      subtitle: `${section.name}${
+        section.address ? ` — ${section.address}` : ""
+      } - [Total - ${count} ${noun}]`,
+      columns: isVisitors
+        ? ACCOMMODATION_VISITOR_COLUMNS
+        : ACCOMMODATION_TEAM_COLUMNS,
       rows: section.rows,
-      centerCols: [0, 6],
+      centerCols: isVisitors ? [0] : [0, 6],
     });
   });
 

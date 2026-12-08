@@ -30,6 +30,7 @@ import {
     REGION_OPTIONS,
     councilsForRegions,
     getCouncilLabel,
+    getRegionCode,
     getRegionLabel,
     regionsForCouncils,
 } from "../../util/locationOptions";
@@ -299,7 +300,7 @@ const Players = () => {
         {
             key: "region",
             label: "Region",
-            render: (row) => getRegionLabel(row.region) || "—",
+            render: (row) => getRegionCode(row.region) || "—",
         },
         {
             key: "council",

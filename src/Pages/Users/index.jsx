@@ -29,6 +29,10 @@ import {
 import { useExportRegistration } from "../../util/export/exportContext";
 import usePagination, { getListSeed } from "../../util/usePagination";
 import useRowSelection from "../../util/useRowSelection";
+import {
+  PORTAL_USER_ROLE_OPTIONS,
+  roleLabel,
+} from "../../util/roles";
 
 const buildAutoUserName = (firstName = "", lastName = "") => {
   const first = String(firstName || "").trim();
@@ -162,7 +166,7 @@ const Users = () => {
           .required("Required"),
         city: Yup.string().required("Required"),
         userType: Yup.string()
-          .oneOf(["admin", "manager"])
+          .oneOf(["admin", "manager", "accommodation_manager"])
           .required("Required"),
         password: editingRow
           ? Yup.string().test(
@@ -309,9 +313,7 @@ const Users = () => {
     {
       key: "userType",
       label: "User type",
-      render: (row) => (
-        <span className="capitalize">{row.userType || row.role}</span>
-      ),
+      render: (row) => roleLabel(row.userType || row.role),
     },
     {
       key: "status",
@@ -357,7 +359,7 @@ const Users = () => {
         { label: "City", value: viewRow.city || "—" },
         {
           label: "User type",
-          value: viewRow.userType || viewRow.role || "—",
+          value: roleLabel(viewRow.userType || viewRow.role),
         },
         {
           label: "Status",
@@ -592,10 +594,7 @@ const Users = () => {
               onBlur={formik.handleBlur}
               error={formik.touched.userType && formik.errors.userType}
               helperText={formik.touched.userType && formik.errors.userType}
-              options={[
-                { value: "admin", label: "Admin" },
-                { value: "manager", label: "Manager" },
-              ]}
+              options={PORTAL_USER_ROLE_OPTIONS}
               required
             />
           </div>

@@ -8,6 +8,7 @@ const bustTeamCaches = () =>
     "team:info",
     "player:list",
     "event:list",
+    "accommodation:list",
     "dashboard:summary",
     "logs:list",
   );

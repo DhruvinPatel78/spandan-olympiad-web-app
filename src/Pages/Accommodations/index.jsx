@@ -23,6 +23,7 @@ import {
   listAccommodations,
   updateAccommodation,
 } from "../../util/accommodationApi";
+import { invalidateCache } from "../../util/apiCache";
 import { useExportRegistration } from "../../util/export/exportContext";
 import usePagination, { getListSeed } from "../../util/usePagination";
 import useRowSelection from "../../util/useRowSelection";
@@ -38,7 +39,11 @@ const Accommodations = () => {
   const { user: currentUser } = useSelector((state) => state.auth);
   const isAdmin = String(currentUser?.role || "").toLowerCase() === "admin";
 
-  const listSeed = getListSeed(listAccommodations);
+  const [listSeed] = useState(() => {
+    // Always refetch so team/visitor link counts stay current.
+    invalidateCache(listAccommodations.cacheScope);
+    return getListSeed(listAccommodations);
+  });
   const [rows, setRows] = useState(listSeed.rows);
   const [total, setTotal] = useState(listSeed.total);
   const [loading, setLoading] = useState(!listSeed.hit);
@@ -221,6 +226,18 @@ const Accommodations = () => {
         ),
     },
     {
+      key: "teamCount",
+      label: "Teams",
+      align: "right",
+      render: (row) => Number(row.teamCount) || 0,
+    },
+    {
+      key: "visitorCount",
+      label: "Visitors",
+      align: "right",
+      render: (row) => Number(row.visitorCount) || 0,
+    },
+    {
       key: "action",
       label: "Action",
       align: "right",
@@ -239,6 +256,8 @@ const Accommodations = () => {
         { label: "Address", value: viewRow.address, fullWidth: true },
         { label: "Contact person", value: viewRow.contactPersonName },
         { label: "Contact number", value: viewRow.contactPersonNumber },
+        { label: "Teams linked", value: Number(viewRow.teamCount) || 0 },
+        { label: "Visitors linked", value: Number(viewRow.visitorCount) || 0 },
       ]
     : [];
 
