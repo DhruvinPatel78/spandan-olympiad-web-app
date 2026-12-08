@@ -10,6 +10,7 @@ export { default as CustomInput } from "./CustomInput";
 export { default as CustomSelect } from "./CustomSelect";
 export { default as SearchToolbar } from "./SearchToolbar";
 export { default as DataTable } from "./DataTable";
+export { default as LoadingSpinner } from "./LoadingSpinner";
 export { default as ConfirmModal, getDeleteDescription } from "./ConfirmModal";
 export { default as TableActions } from "./TableActions";
 export { default as DetailModal } from "./DetailModal";

@@ -41,7 +41,12 @@ export const fetchAllPages = async (
   { maxRecords, onProgress, signal } = {},
 ) => {
   throwIfAborted(signal);
-  const first = await listFn({ ...baseParams, page: 1, limit: PAGE_LIMIT });
+  const first = await listFn({
+    ...baseParams,
+    page: 1,
+    limit: PAGE_LIMIT,
+    signal,
+  });
   const firstRows = Array.isArray(first?.data) ? first.data : [];
   const total = Number(first?.total) || firstRows.length;
 
@@ -63,7 +68,14 @@ export const fetchAllPages = async (
       current < page + REQUEST_CONCURRENCY && current <= totalPages;
       current += 1
     ) {
-      requests.push(listFn({ ...baseParams, page: current, limit: PAGE_LIMIT }));
+      requests.push(
+        listFn({
+          ...baseParams,
+          page: current,
+          limit: PAGE_LIMIT,
+          signal,
+        }),
+      );
     }
     const results = await Promise.all(requests);
     results.forEach((res) => {
@@ -106,7 +118,12 @@ export const fetchByIds = async (listFn, ids = [], { onProgress, signal } = {}) 
     throwIfAborted(signal);
     const results = await Promise.all(
       chunks.slice(i, i + REQUEST_CONCURRENCY).map((chunk) =>
-        listFn({ ids: chunk.join(","), page: 1, limit: PAGE_LIMIT }),
+        listFn({
+          ids: chunk.join(","),
+          page: 1,
+          limit: PAGE_LIMIT,
+          signal,
+        }),
       ),
     );
     results.forEach((res) => absorb(res?.data));
@@ -114,7 +131,7 @@ export const fetchByIds = async (listFn, ids = [], { onProgress, signal } = {}) 
   }
 
   if (collected.size < uniqueIds.length) {
-    const first = await listFn({ page: 1, limit: PAGE_LIMIT });
+    const first = await listFn({ page: 1, limit: PAGE_LIMIT, signal });
     absorb(first?.data);
     report();
     const totalPages = Math.max(1, Number(first?.totalPages) || 1);
@@ -130,7 +147,7 @@ export const fetchByIds = async (listFn, ids = [], { onProgress, signal } = {}) 
         current < page + REQUEST_CONCURRENCY && current <= totalPages;
         current += 1
       ) {
-        requests.push(listFn({ page: current, limit: PAGE_LIMIT }));
+        requests.push(listFn({ page: current, limit: PAGE_LIMIT, signal }));
       }
       const results = await Promise.all(requests);
       results.forEach((res) => absorb(res?.data));
