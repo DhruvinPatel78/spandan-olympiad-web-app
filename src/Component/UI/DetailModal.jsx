@@ -5,6 +5,7 @@ import PictureAsPdfOutlinedIcon from "@mui/icons-material/PictureAsPdfOutlined";
 import TableChartOutlinedIcon from "@mui/icons-material/TableChartOutlined";
 import AppModal from "./AppModal";
 import Button from "./Button";
+import LoadingSpinner from "./LoadingSpinner";
 
 /** Displays a labeled read-only detail field inside DetailModal. */
 function DetailItem({ label, value, fullWidth = false, compact = false, className = "" }) {
@@ -49,6 +50,8 @@ export default function DetailModal({
   exportExtraTables = [],
   exportMeta = null,
   prepareExport = null,
+  loading = false,
+  loadingText = "Loading...",
   children,
 }) {
   const { user } = useSelector((state) => state.auth);
@@ -183,7 +186,9 @@ export default function DetailModal({
       </div>
     ) : null;
 
-  const infoBody = (
+  const infoBody = loading ? (
+    <LoadingSpinner label={loadingText} />
+  ) : (
     <>
       <div
         className={`grid border-t border-line ${

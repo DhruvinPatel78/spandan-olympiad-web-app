@@ -75,16 +75,17 @@ const Accommodations = () => {
           nextPage,
           nextLimit,
         );
+        if (result.aborted) return;
         setAppliedParams(params);
         setRows(result.rows);
         setTotal(result.total);
+        setLoading(false);
       } catch (err) {
         setError(
           err.response?.data?.message || "Could not load accommodations.",
         );
         setRows([]);
         setTotal(0);
-      } finally {
         setLoading(false);
       }
     },
@@ -276,9 +277,9 @@ const Accommodations = () => {
       <DataTable
         columns={columns}
         rows={rows}
-        emptyText={
-          loading ? "Loading accommodations..." : "No accommodations found."
-        }
+        loading={loading}
+        loadingText="Loading accommodations..."
+        emptyText="No accommodations found."
         selectable
         embedMobileSelection
         selectedIds={selectedIds}

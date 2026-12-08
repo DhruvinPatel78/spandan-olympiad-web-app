@@ -14,6 +14,7 @@ import {
   CustomInput,
   CustomSelect,
   ImageCropModal,
+  LoadingSpinner,
   PageHeader,
   PlayerFormModal,
   PlayerSelectCard,
@@ -650,9 +651,7 @@ const AddTeam = () => {
 
       <Card>
         {loadingTeam ? (
-          <p className="py-10 text-center text-sm text-ink-muted">
-            Loading team...
-          </p>
+          <LoadingSpinner label="Loading team..." />
         ) : (
           <form onSubmit={formik.handleSubmit} className="flex flex-col gap-3">
             {error ? <p className="text-sm text-red-600">{error}</p> : null}

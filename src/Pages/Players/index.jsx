@@ -97,6 +97,26 @@ const Players = () => {
         total,
     });
 
+    const openPlayerView = async (row) => {
+        if (!row?.id) return;
+        setViewRow(row);
+        try {
+            const res = await listPlayers({
+                ids: row.id,
+                includeTeams: 1,
+                limit: 1,
+            });
+            const full = res?.data?.[0];
+            if (full) {
+                setViewRow((prev) =>
+                    prev && String(prev.id) === String(row.id) ? full : prev,
+                );
+            }
+        } catch {
+            // Keep the list row if the detail fetch fails.
+        }
+    };
+
     const resetPlayerList = () => {
         setQ("");
         filtersRef.current = emptyPlayerFilters;
@@ -169,14 +189,15 @@ const Players = () => {
                     nextPage,
                     nextLimit,
                 );
+                if (result.aborted) return;
                 setAppliedParams(params);
                 setRows(result.rows);
                 setTotal(result.total);
+                setLoading(false);
             } catch (err) {
                 setError(err.response?.data?.message || "Could not load players.");
                 setRows([]);
                 setTotal(0);
-            } finally {
                 setLoading(false);
             }
         },
@@ -256,7 +277,7 @@ const Players = () => {
             render: (row) => (
                 <button
                     type="button"
-                    onClick={() => setViewRow(row)}
+                    onClick={() => openPlayerView(row)}
                     className="cursor-pointer text-left font-semibold text-primary hover:underline"
                 >
                     {row.firstName} {row.lastName}
@@ -289,7 +310,7 @@ const Players = () => {
             align: "right",
             render: (row) => (
                 <TableActions
-                    onView={() => setViewRow(row)}
+                    onView={() => openPlayerView(row)}
                     onEdit={isAdmin ? () => openEdit(row) : undefined}
                     onDelete={isAdmin ? () => setDeleteTarget(row) : undefined}
                 />
@@ -556,7 +577,9 @@ const Players = () => {
             <DataTable
                 columns={columns}
                 rows={rows}
-                emptyText={loading ? "Loading players..." : "No players found."}
+                loading={loading}
+                loadingText="Loading players..."
+                emptyText="No players found."
                 selectable
                 embedMobileSelection
                 selectedIds={selectedIds}
@@ -574,7 +597,7 @@ const Players = () => {
                         isAdmin={isAdmin}
                         selected={Boolean(selection?.selected)}
                         onToggleSelect={selection?.toggle}
-                        onView={() => setViewRow(row)}
+                        onView={() => openPlayerView(row)}
                         onEdit={() => openEdit(row)}
                         onDelete={() => setDeleteTarget(row)}
                         onPreviewPhoto={setPreviewImage}

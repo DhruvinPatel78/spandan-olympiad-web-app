@@ -89,14 +89,15 @@ const Users = () => {
           q: search || undefined,
         };
         const result = await loadPage(listUsers, params, nextPage, nextLimit);
+        if (result.aborted) return;
         setAppliedParams(params);
         setRows(result.rows);
         setTotal(result.total);
+        setLoading(false);
       } catch (err) {
         setError(err.response?.data?.message || "Could not load users.");
         setRows([]);
         setTotal(0);
-      } finally {
         setLoading(false);
       }
     },
@@ -415,7 +416,9 @@ const Users = () => {
       <DataTable
         columns={columns}
         rows={rows}
-        emptyText={loading ? "Loading users..." : "No users found."}
+        loading={loading}
+        loadingText="Loading users..."
+        emptyText="No users found."
         selectable
         embedMobileSelection
         selectedIds={selectedIds}
