@@ -39,6 +39,7 @@ export default function DetailModal({
   bottomContent = null,
   scrollBottomOnly = false,
   stickyHeader = false,
+  inlineBadge = false,
   tabs = null,
   compact = false,
   exportable = true,
@@ -110,23 +111,77 @@ export default function DetailModal({
     }
   };
 
+  const badgePill = badge ? (
+    <span
+      className={`inline-block rounded-full bg-primary-soft px-2.5 py-1 text-[11px] font-semibold tracking-wide text-primary ${
+        inlineBadge ? "shrink-0" : "mt-2"
+      }`}
+    >
+      {badge}
+    </span>
+  ) : null;
+
   const titleBlock = (
     <div className={compact && topContent ? "min-w-0 flex-1" : "min-w-0 pr-8"}>
-      <h2 className="break-words text-lg font-semibold leading-snug text-primary">
-        {title}
-      </h2>
+      {inlineBadge ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="break-words text-lg font-semibold leading-snug text-primary">
+            {title}
+          </h2>
+          {badgePill}
+        </div>
+      ) : (
+        <h2 className="break-words text-lg font-semibold leading-snug text-primary">
+          {title}
+        </h2>
+      )}
       {subtitle ? (
         <p className="mt-1 break-words text-sm capitalize text-ink-muted">
           {subtitle}
         </p>
       ) : null}
-      {badge ? (
-        <span className="mt-2 inline-block rounded-full bg-primary-soft px-2.5 py-1 text-[11px] font-semibold tracking-wide text-primary">
-          {badge}
-        </span>
-      ) : null}
+      {!inlineBadge ? badgePill : null}
     </div>
   );
+
+  const exportSection =
+    exportable && (exportItems || items).length > 0 ? (
+      <div
+        className={`border-t border-line ${
+          stickyHeader
+            ? compact
+              ? "shrink-0 pt-3"
+              : "shrink-0 pt-4"
+            : `${compact ? "mt-3 pt-3" : "mt-5 pt-4"} ${
+                scrollBottomOnly ? "md:shrink-0" : ""
+              }`
+        }`}
+      >
+        {exportError ? (
+          <p className="mb-2 text-right text-xs text-red-600">{exportError}</p>
+        ) : null}
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <Button
+            variant="secondary"
+            loading={exporting === "pdf"}
+            disabled={Boolean(exporting)}
+            icon={<PictureAsPdfOutlinedIcon fontSize="small" />}
+            onClick={() => handleExport("pdf")}
+          >
+            Export PDF
+          </Button>
+          <Button
+            variant="secondary"
+            loading={exporting === "excel"}
+            disabled={Boolean(exporting)}
+            icon={<TableChartOutlinedIcon fontSize="small" />}
+            onClick={() => handleExport("excel")}
+          >
+            Export Excel
+          </Button>
+        </div>
+      </div>
+    ) : null;
 
   const infoBody = (
     <>
@@ -167,39 +222,7 @@ export default function DetailModal({
         </div>
       ) : null}
 
-      {exportable && (exportItems || items).length > 0 ? (
-        <div
-          className={`border-t border-line ${
-            compact ? "mt-3 pt-3" : "mt-5 pt-4"
-          } ${scrollBottomOnly && !stickyHeader ? "md:shrink-0" : ""}`}
-        >
-          {exportError ? (
-            <p className="mb-2 text-right text-xs text-red-600">
-              {exportError}
-            </p>
-          ) : null}
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            <Button
-              variant="secondary"
-              loading={exporting === "pdf"}
-              disabled={Boolean(exporting)}
-              icon={<PictureAsPdfOutlinedIcon fontSize="small" />}
-              onClick={() => handleExport("pdf")}
-            >
-              Export PDF
-            </Button>
-            <Button
-              variant="secondary"
-              loading={exporting === "excel"}
-              disabled={Boolean(exporting)}
-              icon={<TableChartOutlinedIcon fontSize="small" />}
-              onClick={() => handleExport("excel")}
-            >
-              Export Excel
-            </Button>
-          </div>
-        </div>
-      ) : null}
+      {!stickyHeader ? exportSection : null}
     </>
   );
 
@@ -298,9 +321,12 @@ export default function DetailModal({
       ) : null}
 
       {stickyHeader ? (
-        <div className="mt-0 min-h-0 flex-1 overflow-y-auto overscroll-contain">
-          {hasTabs ? <div className="pt-4">{detailsBody}</div> : detailsBody}
-        </div>
+        <>
+          <div className="mt-0 min-h-0 flex-1 overflow-y-auto overscroll-contain">
+            <div className={hasTabs ? "py-4" : "pb-4"}>{detailsBody}</div>
+          </div>
+          {exportSection}
+        </>
       ) : (
         detailsBody
       )}

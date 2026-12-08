@@ -55,6 +55,18 @@ const formatPlayerTeams = (teams) => {
 
 export const buildPlayerRecord = (player) => {
   const name = fullName(player);
+  const teams = Array.isArray(player?.teams)
+    ? player.teams
+        .filter((team) => team && typeof team === "object")
+        .map((team) => ({
+          id: idOfRef(team),
+          teamName: String(team?.teamName || "").trim(),
+          teamType: String(team?.teamType || "").trim(),
+          sportName: String(team?.sportName || team?.sport?.sportName || "").trim(),
+          region: String(team?.region || "").trim(),
+          photo: team?.photo || null,
+        }))
+    : [];
   return {
     recordType: "player",
     title: name || "Player details",
@@ -87,7 +99,7 @@ export const buildPlayerRecord = (player) => {
             },
           ]
         : [],
-    meta: null,
+    meta: { teams },
     extraTables: [],
   };
 };

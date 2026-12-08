@@ -614,8 +614,10 @@ const Players = () => {
                 ]}
                 exportRecordType="player"
                 exportItems={viewRecord?.items || []}
+                exportMeta={viewRecord?.meta || null}
                 exportImages={viewRecord?.images || []}
                 stickyHeader
+                inlineBadge
                 maxWidth="640px"
                 fullScreenOnMobile
             />
