@@ -5,12 +5,18 @@ import GroupsOutlinedIcon from "@mui/icons-material/GroupsOutlined";
 import SportsSoccerOutlinedIcon from "@mui/icons-material/SportsSoccerOutlined";
 import EventOutlinedIcon from "@mui/icons-material/EventOutlined";
 import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
+import ForumOutlinedIcon from "@mui/icons-material/ForumOutlined";
 import PeopleAltOutlinedIcon from "@mui/icons-material/PeopleAltOutlined";
 import HistoryOutlinedIcon from "@mui/icons-material/HistoryOutlined";
 import HotelOutlinedIcon from "@mui/icons-material/HotelOutlined";
 import { PageShell } from "../../Component/layout";
 import { PageHeader, StatCard } from "../../Component/UI";
 import { getDashboardSummary } from "../../util/dashboardApi";
+import {
+  canManageAccommodation,
+  isAdmin as roleIsAdmin,
+  isStaff,
+} from "../../util/roles";
 
 const formatCount = (value, loading) => {
   if (loading) return "…";
@@ -21,16 +27,19 @@ const formatCount = (value, loading) => {
 const Dashboard = () => {
   const navigate = useNavigate();
   const { user } = useSelector((state) => state.auth);
-  const role = String(user?.role || "").toLowerCase();
-  const canManageUsers = role === "admin" || role === "manager";
-  const isAdmin = role === "admin";
+  const role = user?.role;
+  const staff = isStaff(role);
+  const lodging = canManageAccommodation(role);
+  const isAdmin = roleIsAdmin(role);
 
   const [counts, setCounts] = useState({
     players: null,
     teams: null,
     events: null,
     accommodations: null,
+    visitors: null,
     users: null,
+    logs: null,
   });
   const [loading, setLoading] = useState(true);
 
@@ -38,6 +47,19 @@ const Dashboard = () => {
     let cancelled = false;
 
     const loadCounts = async () => {
+      if (!lodging && !staff) {
+        setCounts({
+          players: null,
+          teams: null,
+          events: null,
+          accommodations: null,
+          visitors: null,
+          users: null,
+          logs: null,
+        });
+        setLoading(false);
+        return undefined;
+      }
       setLoading(true);
       try {
         const res = await getDashboardSummary();
@@ -48,10 +70,11 @@ const Dashboard = () => {
         setCounts({
           players: toCount(data.players),
           teams: toCount(data.teams),
-          events: canManageUsers ? toCount(data.events) : null,
-          accommodations: canManageUsers ? toCount(data.accommodations) : null,
-          users: canManageUsers ? toCount(data.users) : null,
-          logs: isAdmin ? toCount(data.logs) : null,
+          events: toCount(data.events),
+          accommodations: toCount(data.accommodations),
+          visitors: toCount(data.visitors),
+          users: toCount(data.users),
+          logs: toCount(data.logs),
         });
       } catch {
         if (!cancelled) {
@@ -60,7 +83,9 @@ const Dashboard = () => {
             teams: null,
             events: null,
             accommodations: null,
+            visitors: null,
             users: null,
+            logs: null,
           });
         }
       } finally {
@@ -72,60 +97,85 @@ const Dashboard = () => {
     return () => {
       cancelled = true;
     };
-  }, [canManageUsers, isAdmin]);
+  }, [lodging, staff]);
 
   const summary = useMemo(() => {
-    const cards = [
-      {
-        title: "Players",
-        value: formatCount(counts.players, loading),
-        icon: SportsSoccerOutlinedIcon,
-        onClick: () => navigate("/players"),
-      },
-      {
+    const cards = [];
+
+    if (staff) {
+      cards.push(
+        {
+          title: "Players",
+          value: formatCount(counts.players, loading),
+          icon: SportsSoccerOutlinedIcon,
+          onClick: () => navigate("/players"),
+        },
+        {
+          title: "Teams",
+          value: formatCount(counts.teams, loading),
+          icon: GroupsOutlinedIcon,
+          onClick: () => navigate("/teams"),
+        },
+        {
+          title: "Events",
+          value: formatCount(counts.events, loading),
+          icon: EventOutlinedIcon,
+          onClick: () => navigate("/events"),
+        },
+      );
+    } else if (lodging) {
+      cards.push({
         title: "Teams",
         value: formatCount(counts.teams, loading),
         icon: GroupsOutlinedIcon,
         onClick: () => navigate("/teams"),
-      },
-      {
-        title: "Events",
-        value: canManageUsers ? formatCount(counts.events, loading) : "—",
-        icon: EventOutlinedIcon,
-        onClick: canManageUsers ? () => navigate("/events") : undefined,
-      },
-      {
-        title: "Accommodations",
-        value: canManageUsers
-          ? formatCount(counts.accommodations, loading)
-          : "—",
-        icon: HotelOutlinedIcon,
-        onClick: canManageUsers ? () => navigate("/accommodations") : undefined,
-      },
-      // {
-      //   title: "Visitors",
-      //   value: "—",
-      //   icon: VisibilityOutlinedIcon,
-      // },
-    ];
-
-    if (isAdmin) {
-      cards.push({
-        title: "Users",
-        value: canManageUsers ? formatCount(counts.users, loading) : "—",
-        icon: PeopleAltOutlinedIcon,
-        onClick: canManageUsers ? () => navigate("/users") : undefined,
-      });
-      
-      cards.push({
-        title: "Logs",
-        icon: HistoryOutlinedIcon,
-        onClick: () => navigate("/logs"),
       });
     }
 
+    if (lodging) {
+      cards.push(
+        {
+          title: "Accommodations",
+          value: formatCount(counts.accommodations, loading),
+          icon: HotelOutlinedIcon,
+          onClick: () => navigate("/accommodations"),
+        },
+        {
+          title: "Visitors",
+          value: formatCount(counts.visitors, loading),
+          icon: VisibilityOutlinedIcon,
+          onClick: () => navigate("/visitors"),
+        },
+      );
+    }
+
+    if (staff) {
+      cards.push({
+        title: "Meeting",
+        value: formatCount(counts.visitors, loading),
+        icon: ForumOutlinedIcon,
+        onClick: () => navigate("/meeting"),
+      });
+    }
+
+    if (isAdmin) {
+      cards.push(
+        {
+          title: "Users",
+          value: formatCount(counts.users, loading),
+          icon: PeopleAltOutlinedIcon,
+          onClick: () => navigate("/users"),
+        },
+        {
+          title: "Logs",
+          icon: HistoryOutlinedIcon,
+          onClick: () => navigate("/logs"),
+        },
+      );
+    }
+
     return cards;
-  }, [canManageUsers, counts, isAdmin, loading, navigate]);
+  }, [counts, isAdmin, loading, lodging, navigate, staff]);
 
   return (
     <PageShell>

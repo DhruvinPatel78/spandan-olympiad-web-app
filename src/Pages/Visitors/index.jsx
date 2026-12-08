@@ -1,0 +1,1777 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSelector } from "react-redux";
+import { useFormik } from "formik";
+import * as Yup from "yup";
+import Switch from "@mui/material/Switch";
+import AddIcon from "@mui/icons-material/Add";
+import PlaceOutlinedIcon from "@mui/icons-material/PlaceOutlined";
+import HotelOutlinedIcon from "@mui/icons-material/HotelOutlined";
+import HowToRegOutlinedIcon from "@mui/icons-material/HowToRegOutlined";
+import PersonOffOutlinedIcon from "@mui/icons-material/PersonOffOutlined";
+import UploadFileOutlinedIcon from "@mui/icons-material/UploadFileOutlined";
+import CloudUploadOutlinedIcon from "@mui/icons-material/CloudUploadOutlined";
+import DeleteOutlineOutlinedIcon from "@mui/icons-material/DeleteOutlineOutlined";
+import { PageShell } from "../../Component/layout";
+import {
+  Button,
+  ConfirmModal,
+  CustomAutocomplete,
+  CustomInput,
+  CustomSelect,
+  DataTable,
+  DetailModal,
+  FormModal,
+  getDeleteDescription,
+  MeetingLocationsModal,
+  PageHeader,
+  SearchToolbar,
+  TableActions,
+  VisitorAccommodationModal,
+  VisitorMobileCard,
+} from "../../Component/UI";
+import {
+  addVisitor,
+  bulkImportVisitors,
+  checkInVisitor,
+  checkInVisitors,
+  deleteVisitors,
+  getNextVisitorRegisterId,
+  listVisitors,
+  updateVisitor,
+} from "../../util/visitorApi";
+import { getAllMeetingLocations } from "../../util/meetingLocationApi";
+import { getAllAccommodations } from "../../util/accommodationApi";
+import { parseVisitorImportFile } from "../../util/visitorImport";
+import {
+  REGION_DATA,
+  REGION_OPTIONS,
+  getRegionLabel,
+} from "../../util/locationOptions";
+import usePagination, { getListSeed } from "../../util/usePagination";
+import useRowSelection from "../../util/useRowSelection";
+import { useExportRegistration } from "../../util/export/exportContext";
+import { canManageAccommodation, isStaff as roleIsStaff } from "../../util/roles";
+
+const ACTIVE_MEETING_STORAGE_KEY = "meeting:activeLocationId";
+
+const idOf = (value) =>
+  value && typeof value === "object"
+    ? String(value.id || value._id || "")
+    : String(value || "");
+
+/** Map free-text / code region values onto REGION_OPTIONS codes when possible. */
+const toRegionOptionValue = (regionName = "") => {
+  const text = String(regionName || "").trim();
+  if (!text) return "";
+  const upper = text.toUpperCase();
+  if (REGION_DATA[upper]) return REGION_DATA[upper].code;
+  const byLabel = Object.values(REGION_DATA).find(
+    (region) => String(region.label).toLowerCase() === text.toLowerCase(),
+  );
+  if (byLabel) return byLabel.code;
+  const byNamePart = Object.values(REGION_DATA).find((region) => {
+    const namePart = String(region.label)
+      .split(" - ")
+      .slice(1)
+      .join(" - ")
+      .trim()
+      .toLowerCase();
+    return namePart && namePart === text.toLowerCase();
+  });
+  if (byNamePart) return byNamePart.code;
+  return text;
+};
+
+const emptyVisitorFilters = {
+  regions: [],
+};
+
+const visitorFiltersEmpty = (value = emptyVisitorFilters) =>
+  !value.regions.length;
+
+/** Expand region codes into code + label aliases for free-text regionName matching. */
+const regionQueryValues = (codes = []) => {
+  const values = [];
+  codes.forEach((code) => {
+    const key = String(code || "").trim().toUpperCase();
+    if (!key) return;
+    values.push(key);
+    const region = REGION_DATA[key];
+    if (region?.label) {
+      values.push(region.label);
+      const namePart = region.label.split(" - ").slice(1).join(" - ").trim();
+      if (namePart) values.push(namePart);
+    }
+  });
+  return [...new Set(values)];
+};
+
+const emptyForm = {
+  registerId: "",
+  familyId: "",
+  memberName: "",
+  regionName: "",
+  city: "",
+  mobileNo: "",
+  membersDesignation: "",
+  otherMembers: [],
+  dateOfArrival: "",
+  timeOfArrival: "",
+  modeOfTravel: "",
+  arrivalStation: "",
+  dateOfDeparture: "",
+  timeOfDeparture: "",
+  departureTravelMode: "",
+  departureStation: "",
+  hasAccommodation: false,
+  accommodation: "",
+  accommodationNote: "",
+};
+
+const toFormValues = (row) => ({
+  registerId: row?.registerId || "",
+  familyId: row?.familyId || "",
+  memberName: row?.memberName || "",
+  regionName: toRegionOptionValue(row?.regionName),
+  city: row?.city || "",
+  mobileNo: row?.mobileNo || "",
+  membersDesignation: row?.membersDesignation || "",
+  otherMembers: [],
+  dateOfArrival: row?.dateOfArrival || "",
+  timeOfArrival: row?.timeOfArrival || "",
+  modeOfTravel: row?.modeOfTravel || "",
+  arrivalStation: row?.arrivalStation || "",
+  dateOfDeparture: row?.dateOfDeparture || "",
+  timeOfDeparture: row?.timeOfDeparture || "",
+  departureTravelMode: row?.departureTravelMode || "",
+  departureStation: row?.departureStation || "",
+  hasAccommodation: Boolean(row?.hasAccommodation),
+  accommodation: row?.hasAccommodation ? idOf(row?.accommodation) : "",
+  accommodationNote: row?.hasAccommodation
+    ? row?.accommodationNote || ""
+    : "",
+});
+
+const Visitors = ({ variant = "visitors" } = {}) => {
+  const isMeeting = variant === "meeting";
+  const { user: currentUser } = useSelector((state) => state.auth);
+  const role = String(currentUser?.role || "").toLowerCase();
+  const isAdmin = !isMeeting && role === "admin";
+  const isStaff = !isMeeting && canManageAccommodation(role);
+  const canAddVisitor = canManageAccommodation(role);
+  const canImport = !isMeeting && roleIsStaff(role);
+
+  const listSeed = getListSeed(listVisitors);
+  const [rows, setRows] = useState(listSeed.rows);
+  const [total, setTotal] = useState(listSeed.total);
+  const [loading, setLoading] = useState(!listSeed.hit);
+  const [q, setQ] = useState("");
+  const [filters, setFilters] = useState(emptyVisitorFilters);
+  const filtersRef = useRef(emptyVisitorFilters);
+  const [arrivalSort, setArrivalSort] = useState("asc");
+  const arrivalSortRef = useRef("asc");
+  const [error, setError] = useState("");
+  const [appliedParams, setAppliedParams] = useState({});
+  const [viewRow, setViewRow] = useState(null);
+  const [editingRow, setEditingRow] = useState(null);
+  const [formOpen, setFormOpen] = useState(false);
+  const [formMode, setFormMode] = useState("edit");
+  const [pendingRegisterId, setPendingRegisterId] = useState("");
+  const [formError, setFormError] = useState("");
+  const [accommodations, setAccommodations] = useState([]);
+  const [otherMemberDraft, setOtherMemberDraft] = useState("");
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [checkInTarget, setCheckInTarget] = useState(null);
+  const [meetingLocations, setMeetingLocations] = useState([]);
+  const [meetingLocationsOpen, setMeetingLocationsOpen] = useState(false);
+  const [selectedMeetingId, setSelectedMeetingId] = useState(() => {
+    try {
+      return localStorage.getItem(ACTIVE_MEETING_STORAGE_KEY) || "";
+    } catch {
+      return "";
+    }
+  });
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const [accommodationTargets, setAccommodationTargets] = useState([]);
+  const [importOpen, setImportOpen] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [importError, setImportError] = useState("");
+  const [importResult, setImportResult] = useState(null);
+  const [dragActive, setDragActive] = useState(false);
+  const [selectedFileName, setSelectedFileName] = useState("");
+  const fileInputRef = useRef(null);
+  const { page, limit, pageRef, limitRef, loadPage } = usePagination();
+  const { selectedIds, setSelectedIds, clearSelection } = useRowSelection(rows);
+
+  useExportRegistration({
+    module: isMeeting ? "meeting" : "visitors",
+    selectedIds,
+    params: appliedParams,
+    total,
+  });
+
+  const selectedMeetingIdRef = useRef(selectedMeetingId);
+  selectedMeetingIdRef.current = selectedMeetingId;
+
+  const loadVisitors = useCallback(
+    async (
+      search = "",
+      activeFilters = filtersRef.current,
+      nextPage = pageRef.current,
+      nextLimit = limitRef.current,
+    ) => {
+      const applied = activeFilters || emptyVisitorFilters;
+      const regionValues = regionQueryValues(applied.regions);
+      setError("");
+      try {
+        const meetingLocation =
+          isMeeting && selectedMeetingIdRef.current
+            ? selectedMeetingIdRef.current
+            : undefined;
+        // Meeting list requires an active meeting selection.
+        if (isMeeting && !meetingLocation) {
+          setAppliedParams({});
+          setRows([]);
+          setTotal(0);
+          setLoading(false);
+          return;
+        }
+        const params = {
+          q: search || undefined,
+          region: regionValues.length ? regionValues.join(",") : undefined,
+          sortArrival: arrivalSortRef.current || "asc",
+          meetingLocation,
+        };
+        const result = await loadPage(
+          listVisitors,
+          params,
+          nextPage,
+          nextLimit,
+          { setLoading },
+        );
+        if (result.aborted) return;
+        setAppliedParams(params);
+        setRows(result.rows);
+        setTotal(result.total);
+      } catch (err) {
+        setError(err.response?.data?.message || "Could not load visitors.");
+        setRows([]);
+        setTotal(0);
+      }
+    },
+    [isMeeting, limitRef, loadPage, pageRef],
+  );
+
+  useEffect(() => {
+    loadVisitors();
+  }, [loadVisitors]);
+
+  useEffect(() => {
+    if (!isMeeting) return undefined;
+    clearSelection();
+    loadVisitors(q, filtersRef.current, 1);
+    // Reload when the active check-in meeting changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedMeetingId, isMeeting]);
+
+  const loadMeetingLocations = useCallback(async () => {
+    if (!isMeeting) return;
+    try {
+      const res = await getAllMeetingLocations();
+      const list = Array.isArray(res) ? res : res?.data || [];
+      setMeetingLocations(list);
+      setSelectedMeetingId((prev) => {
+        if (prev && list.some((item) => String(item.id) === String(prev))) {
+          return prev;
+        }
+        const firstId = list[0]?.id ? String(list[0].id) : "";
+        try {
+          if (firstId) localStorage.setItem(ACTIVE_MEETING_STORAGE_KEY, firstId);
+          else localStorage.removeItem(ACTIVE_MEETING_STORAGE_KEY);
+        } catch {
+          /* ignore */
+        }
+        return firstId;
+      });
+    } catch {
+      setMeetingLocations([]);
+    }
+  }, [isMeeting]);
+
+  useEffect(() => {
+    loadMeetingLocations();
+  }, [loadMeetingLocations]);
+
+  const selectedMeeting = useMemo(
+    () =>
+      meetingLocations.find(
+        (item) => String(item.id) === String(selectedMeetingId),
+      ) || null,
+    [meetingLocations, selectedMeetingId],
+  );
+
+  const meetingLocationOptions = useMemo(
+    () =>
+      meetingLocations.map((item) => ({
+        value: String(item.id),
+        label: item.name || "Untitled meeting",
+      })),
+    [meetingLocations],
+  );
+
+  const handleSelectMeeting = (event) => {
+    const next = String(event?.target?.value || "");
+    setSelectedMeetingId(next);
+    try {
+      if (next) localStorage.setItem(ACTIVE_MEETING_STORAGE_KEY, next);
+      else localStorage.removeItem(ACTIVE_MEETING_STORAGE_KEY);
+    } catch {
+      /* ignore */
+    }
+  };
+
+  const requestCheckIn = (payload) => {
+    if (payload?.checkedIn && !selectedMeetingId) {
+      setError("Add and select a meeting location before check-in.");
+      return;
+    }
+    setCheckInTarget(payload);
+  };
+
+  const resetList = () => {
+    setQ("");
+    filtersRef.current = emptyVisitorFilters;
+    setFilters(emptyVisitorFilters);
+    loadVisitors("", emptyVisitorFilters, 1);
+  };
+
+  const commitVisitorFilters = (previous, next) => {
+    filtersRef.current = next;
+    setFilters(next);
+    if (!visitorFiltersEmpty(previous) && visitorFiltersEmpty(next)) {
+      resetList();
+    }
+  };
+
+  const handleRegionFilter = (regions) => {
+    const previous = filtersRef.current;
+    commitVisitorFilters(previous, { ...previous, regions });
+  };
+
+  const toggleArrivalSort = () => {
+    const next = arrivalSortRef.current === "asc" ? "desc" : "asc";
+    arrivalSortRef.current = next;
+    setArrivalSort(next);
+    loadVisitors(q, filtersRef.current, 1);
+  };
+
+  const accommodationOptions = useMemo(() => {
+    const list = accommodations.map((item) => ({
+      value: String(item.id),
+      label: item.name,
+    }));
+    const currentId = editingRow?.hasAccommodation
+      ? idOf(editingRow?.accommodation)
+      : "";
+    if (
+      currentId &&
+      !list.some((option) => option.value === currentId)
+    ) {
+      list.unshift({
+        value: currentId,
+        label: editingRow?.accommodation?.name || "Current accommodation",
+      });
+    }
+    return list;
+  }, [accommodations, editingRow]);
+
+  const regionFormOptions = useMemo(() => {
+    const list = [...REGION_OPTIONS];
+    const current = toRegionOptionValue(
+      formMode === "edit" ? editingRow?.regionName : "",
+    );
+    if (
+      current &&
+      !list.some(
+        (option) =>
+          String(option.value).toLowerCase() === String(current).toLowerCase(),
+      )
+    ) {
+      list.unshift({ value: current, label: current, name: current });
+    }
+    return list;
+  }, [editingRow?.regionName, formMode]);
+
+  useEffect(() => {
+    if (!formOpen) return undefined;
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const res = await getAllAccommodations();
+        if (!cancelled) {
+          setAccommodations(Array.isArray(res) ? res : res?.data || []);
+        }
+      } catch {
+        if (!cancelled) setAccommodations([]);
+      }
+    };
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, [formOpen]);
+
+  const openCreate = async () => {
+    if (!canAddVisitor) return;
+    setFormMode("create");
+    setEditingRow(null);
+    setPendingRegisterId("");
+    setOtherMemberDraft("");
+    setFormError("");
+    setFormOpen(true);
+    try {
+      const res = await getNextVisitorRegisterId();
+      setPendingRegisterId(String(res?.registerId || ""));
+    } catch (err) {
+      setFormError(
+        err.response?.data?.message || "Could not allocate register id.",
+      );
+    }
+  };
+
+  const openEdit = (row) => {
+    if (!isAdmin || !row?.id) return;
+    setFormMode("edit");
+    setEditingRow(row);
+    setPendingRegisterId("");
+    setFormError("");
+    setFormOpen(true);
+  };
+
+  const formik = useFormik({
+    initialValues:
+      formMode === "edit" && editingRow
+        ? toFormValues(editingRow)
+        : { ...emptyForm, registerId: pendingRegisterId },
+    enableReinitialize: true,
+    validationSchema: Yup.object({
+      registerId:
+        formMode === "edit"
+          ? Yup.string().trim().required("Required")
+          : Yup.string().trim(),
+      memberName: Yup.string().trim().required("Required"),
+      mobileNo: Yup.string()
+        .trim()
+        .matches(/^(\+\d{1,3}[- ]?)?\d{10}$/, {
+          message: "Enter a valid 10-digit mobile number",
+          excludeEmptyString: true,
+        }),
+      accommodation: Yup.string().when("hasAccommodation", {
+        is: true,
+        then: (schema) => schema.trim().required("Required"),
+        otherwise: (schema) => schema.trim(),
+      }),
+      accommodationNote: Yup.string(),
+    }),
+    onSubmit: async (values, { setSubmitting }) => {
+      setFormError("");
+      const payload = {
+        familyId: values.familyId.trim(),
+        memberName: values.memberName.trim(),
+        regionName: getRegionLabel(values.regionName.trim()) || values.regionName.trim(),
+        city: values.city.trim(),
+        mobileNo: values.mobileNo.trim(),
+        membersDesignation: values.membersDesignation.trim(),
+        otherMembers:
+          formMode === "create"
+            ? (values.otherMembers || [])
+                .map((name) => String(name || "").trim())
+                .filter(Boolean)
+            : undefined,
+        dateOfArrival: values.dateOfArrival.trim(),
+        timeOfArrival: values.timeOfArrival.trim(),
+        modeOfTravel: values.modeOfTravel.trim(),
+        arrivalStation: values.arrivalStation.trim(),
+        dateOfDeparture: values.dateOfDeparture.trim(),
+        timeOfDeparture: values.timeOfDeparture.trim(),
+        departureTravelMode: values.departureTravelMode.trim(),
+        departureStation: values.departureStation.trim(),
+        hasAccommodation: Boolean(values.hasAccommodation),
+        accommodation: values.hasAccommodation
+          ? values.accommodation || null
+          : null,
+        accommodationNote: values.hasAccommodation
+          ? values.accommodationNote.trim()
+          : "",
+      };
+      try {
+        if (formMode === "create") {
+          if (!canAddVisitor) return;
+          const res = await addVisitor(payload);
+          setFormOpen(false);
+          setEditingRow(null);
+          setFormMode("edit");
+          setPendingRegisterId("");
+          setOtherMemberDraft("");
+          setFormError("");
+          await loadVisitors(q, filtersRef.current, 1);
+          if (res?.data) setViewRow(res.data);
+        } else {
+          if (!isAdmin || !editingRow?.id) return;
+          payload.registerId = values.registerId.trim();
+          const res = await updateVisitor(editingRow.id, payload);
+          const saved = res?.data || { ...editingRow, ...payload };
+          setRows((prev) =>
+            prev.map((row) =>
+              String(row.id) === String(saved.id || editingRow.id)
+                ? saved
+                : row,
+            ),
+          );
+          setViewRow((prev) =>
+            prev && String(prev.id) === String(editingRow.id) ? saved : prev,
+          );
+          setFormOpen(false);
+          setEditingRow(null);
+          setFormError("");
+          await loadVisitors(q);
+        }
+      } catch (err) {
+        setFormError(
+          err.response?.data?.message ||
+            (formMode === "create"
+              ? "Could not create visitor."
+              : "Could not update visitor."),
+        );
+      } finally {
+        setSubmitting(false);
+      }
+    },
+  });
+
+  const closeForm = () => {
+    if (formik.isSubmitting) return;
+    setFormOpen(false);
+    setEditingRow(null);
+    setFormMode("edit");
+    setPendingRegisterId("");
+    setOtherMemberDraft("");
+    setFormError("");
+  };
+
+  const addOtherMemberName = () => {
+    const name = otherMemberDraft.trim();
+    if (!name) return;
+    const existing = Array.isArray(formik.values.otherMembers)
+      ? formik.values.otherMembers
+      : [];
+    if (
+      existing.some(
+        (item) => String(item).trim().toLowerCase() === name.toLowerCase(),
+      )
+    ) {
+      setOtherMemberDraft("");
+      return;
+    }
+    formik.setFieldValue("otherMembers", [...existing, name]);
+    setOtherMemberDraft("");
+  };
+
+  const removeOtherMemberName = (index) => {
+    const existing = Array.isArray(formik.values.otherMembers)
+      ? formik.values.otherMembers
+      : [];
+    formik.setFieldValue(
+      "otherMembers",
+      existing.filter((_, itemIndex) => itemIndex !== index),
+    );
+  };
+
+  const handleDelete = async () => {
+    if (!isAdmin || !deleteTarget?.id) return;
+    setError("");
+    try {
+      await deleteVisitors([deleteTarget.id]);
+      if (viewRow && String(viewRow.id) === String(deleteTarget.id)) {
+        setViewRow(null);
+      }
+      setDeleteTarget(null);
+      clearSelection();
+      await loadVisitors(q);
+    } catch (err) {
+      setError(err.response?.data?.message || "Could not delete visitor.");
+      setDeleteTarget(null);
+    }
+  };
+
+  const handleCheckIn = async () => {
+    if (!isMeeting || !checkInTarget) return;
+    const nextCheckedIn = Boolean(checkInTarget.checkedIn);
+    const bulkIds = Array.isArray(checkInTarget.ids) ? checkInTarget.ids : [];
+    const visitor = checkInTarget.visitor;
+    if (nextCheckedIn && !selectedMeetingId) {
+      setError("Select a meeting location before check-in.");
+      setCheckInTarget(null);
+      return;
+    }
+    setError("");
+    try {
+      if (bulkIds.length) {
+        const res = await checkInVisitors(
+          bulkIds,
+          nextCheckedIn,
+          nextCheckedIn ? selectedMeetingId : null,
+        );
+        const updatedRows = Array.isArray(res?.data) ? res.data : [];
+        setCheckInTarget(null);
+        clearSelection();
+        if (!updatedRows.length) {
+          await loadVisitors(q);
+          return;
+        }
+        const byId = new Map(
+          updatedRows.map((row) => [String(row.id), row]),
+        );
+        setRows((prev) =>
+          prev.map((row) => byId.get(String(row.id)) || row),
+        );
+        setViewRow((prev) =>
+          prev && byId.has(String(prev.id)) ? byId.get(String(prev.id)) : prev,
+        );
+        return;
+      }
+
+      if (!visitor?.id) return;
+      const res = await checkInVisitor(
+        visitor.id,
+        nextCheckedIn,
+        nextCheckedIn ? selectedMeetingId : null,
+      );
+      const updated = res?.data;
+      setCheckInTarget(null);
+      if (!updated?.id) {
+        await loadVisitors(q);
+        return;
+      }
+      setRows((prev) =>
+        prev.map((row) =>
+          String(row.id) === String(updated.id) ? updated : row,
+        ),
+      );
+      setViewRow((prev) =>
+        prev && String(prev.id) === String(updated.id) ? updated : prev,
+      );
+    } catch (err) {
+      setError(
+        err.response?.data?.message ||
+          (nextCheckedIn
+            ? "Could not check in visitor."
+            : "Could not undo check-in."),
+      );
+      setCheckInTarget(null);
+    }
+  };
+
+  const handleBulkDelete = async () => {
+    if (!isAdmin || !selectedIds.length) return;
+    setError("");
+    try {
+      await deleteVisitors(selectedIds);
+      setBulkDeleteOpen(false);
+      clearSelection();
+      if (viewRow && selectedIds.includes(String(viewRow.id))) {
+        setViewRow(null);
+      }
+      await loadVisitors(q);
+    } catch (err) {
+      setError(err.response?.data?.message || "Could not delete visitors.");
+      setBulkDeleteOpen(false);
+    }
+  };
+
+  const closeImport = () => {
+    if (importing) return;
+    setImportOpen(false);
+    setImportError("");
+    setImportResult(null);
+    setSelectedFileName("");
+    setDragActive(false);
+  };
+
+  const runImport = async (file) => {
+    if (!canImport || !file || importing) return;
+    setImporting(true);
+    setImportError("");
+    setImportResult(null);
+    setSelectedFileName(file.name || "Selected file");
+    try {
+      const visitors = await parseVisitorImportFile(file);
+      if (!visitors.length) {
+        throw new Error("No visitor rows found in that file.");
+      }
+      const result = await bulkImportVisitors(visitors);
+      setImportResult({
+        imported: Number(result?.imported) || 0,
+        skipped: Number(result?.skipped) || 0,
+      });
+      await loadVisitors(q, filtersRef.current, 1);
+    } catch (err) {
+      setImportError(
+        err.response?.data?.message ||
+          err.message ||
+          "Could not import visitors.",
+      );
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  const columns = isMeeting
+    ? [
+        {
+          key: "serial",
+          label: "#",
+          render: (row) => {
+            const index = rows.findIndex(
+              (item) => String(item.id) === String(row.id),
+            );
+            if (index < 0) return "—";
+            return (page - 1) * limit + index + 1;
+          },
+        },
+        {
+          key: "regionName",
+          label: "Region",
+          render: (row) => getRegionLabel(row.regionName) || "—",
+        },
+        {
+          key: "memberName",
+          label: "Member name",
+          cardTitle: true,
+          render: (row) => row.memberName || "—",
+        },
+        {
+          key: "membersDesignation",
+          label: "Designation",
+          render: (row) => row.membersDesignation || "—",
+        },
+        {
+          key: "mobileNo",
+          label: "Mobile",
+          render: (row) => row.mobileNo || "—",
+        },
+        {
+          key: "city",
+          label: "City",
+          render: (row) => row.city || "—",
+        },
+        {
+          key: "action",
+          label: "Action",
+          align: "right",
+          cardRole: "action",
+          render: (row) => (
+            <TableActions
+              onView={() => setViewRow(row)}
+              onCheckIn={
+                row.checkedIn
+                  ? undefined
+                  : () => requestCheckIn({ visitor: row, checkedIn: true })
+              }
+              onCheckOut={
+                row.checkedIn
+                  ? () => requestCheckIn({ visitor: row, checkedIn: false })
+                  : undefined
+              }
+            />
+          ),
+        },
+      ]
+    : [
+        {
+          key: "registerId",
+          label: "Register Id",
+          cardTitle: true,
+          render: (row) => row.registerId || "—",
+        },
+        {
+          key: "memberName",
+          label: "Member name",
+          render: (row) => row.memberName || "—",
+        },
+        {
+          key: "familyId",
+          label: "Family Id",
+          render: (row) => row.familyId || "—",
+        },
+        {
+          key: "regionName",
+          label: "Region",
+          render: (row) => getRegionLabel(row.regionName) || "—",
+        },
+        {
+          key: "city",
+          label: "City",
+          render: (row) => row.city || "—",
+        },
+        {
+          key: "mobileNo",
+          label: "Mobile",
+          render: (row) => row.mobileNo || "—",
+        },
+        {
+          key: "membersDesignation",
+          label: "Designation",
+          render: (row) => row.membersDesignation || "—",
+        },
+        {
+          key: "accommodation",
+          label: "Accommodation",
+          render: (row) => {
+            const name = row.hasAccommodation
+              ? row.accommodation?.name || "Yes"
+              : "";
+            const note = row.hasAccommodation ? row.accommodationNote : "";
+            if (!name && !note) return "—";
+            return (
+              <div>
+                <div>{name || "—"}</div>
+                {note ? (
+                  <div className="text-xs text-ink-muted">{note}</div>
+                ) : null}
+              </div>
+            );
+          },
+        },
+        {
+          key: "dateOfArrival",
+          label: "Arrival",
+          sortable: true,
+          sortDirection: arrivalSort,
+          onSort: toggleArrivalSort,
+          render: (row) => {
+            const when = [row.dateOfArrival, row.timeOfArrival]
+              .filter(Boolean)
+              .join(" ");
+            const parts = [
+              when || null,
+              row.modeOfTravel || null,
+              row.arrivalStation || null,
+            ].filter(Boolean);
+            if (!parts.length) return "—";
+            return (
+              <div className="space-y-0.5">
+                {when ? <div>{when}</div> : null}
+                {row.modeOfTravel ? (
+                  <div className="text-xs text-ink-muted">{row.modeOfTravel}</div>
+                ) : null}
+                {row.arrivalStation ? (
+                  <div className="text-xs text-ink-muted">
+                    {row.arrivalStation}
+                  </div>
+                ) : null}
+              </div>
+            );
+          },
+        },
+        {
+          key: "dateOfDeparture",
+          label: "Departure",
+          render: (row) => {
+            const when = [row.dateOfDeparture, row.timeOfDeparture]
+              .filter(Boolean)
+              .join(" ");
+            if (!when && !row.departureTravelMode && !row.departureStation) {
+              return "—";
+            }
+            return (
+              <div className="space-y-0.5">
+                {when ? <div>{when}</div> : null}
+                {row.departureTravelMode ? (
+                  <div className="text-xs text-ink-muted">
+                    {row.departureTravelMode}
+                  </div>
+                ) : null}
+                {row.departureStation ? (
+                  <div className="text-xs text-ink-muted">
+                    {row.departureStation}
+                  </div>
+                ) : null}
+              </div>
+            );
+          },
+        },
+        {
+          key: "action",
+          label: "Action",
+          align: "right",
+          cardRole: "action",
+          render: (row) => (
+            <TableActions
+              onView={() => setViewRow(row)}
+              onAccommodation={
+                isStaff ? () => setAccommodationTargets([row]) : undefined
+              }
+              onEdit={isAdmin ? () => openEdit(row) : undefined}
+              onDelete={isAdmin ? () => setDeleteTarget(row) : undefined}
+            />
+          ),
+        },
+      ];
+
+  const viewItems = viewRow
+    ? [
+        { label: "Register Id", value: viewRow.registerId },
+        { label: "Family Id", value: viewRow.familyId },
+        { label: "Member name", value: viewRow.memberName },
+        { label: "Region", value: getRegionLabel(viewRow.regionName) },
+        { label: "City", value: viewRow.city },
+        { label: "Mobile", value: viewRow.mobileNo },
+        { label: "Designation", value: viewRow.membersDesignation },
+        {
+          label: "Checked in",
+          value: viewRow.checkedIn ? "✓" : "✗",
+        },
+        {
+          label: "Meeting location",
+          value:
+            viewRow.meetingLocation?.name ||
+            (viewRow.checkedIn ? "—" : "Not checked in"),
+        },
+        { label: "Date of arrival", value: viewRow.dateOfArrival },
+        { label: "Time of arrival", value: viewRow.timeOfArrival },
+        { label: "Mode of travel", value: viewRow.modeOfTravel },
+        { label: "Arrival station", value: viewRow.arrivalStation },
+        { label: "Date of departure", value: viewRow.dateOfDeparture },
+        { label: "Time of departure", value: viewRow.timeOfDeparture },
+        { label: "Departure travel mode", value: viewRow.departureTravelMode },
+        { label: "Departure station", value: viewRow.departureStation },
+        {
+          label: "Accommodation",
+          value: viewRow.hasAccommodation
+            ? viewRow.accommodation?.name || "Yes"
+            : "No",
+        },
+        ...(viewRow.hasAccommodation && viewRow.accommodation?.address
+          ? [
+              {
+                label: "Accommodation address",
+                value: viewRow.accommodation.address,
+              },
+            ]
+          : []),
+        ...(viewRow.hasAccommodation && viewRow.accommodationNote
+          ? [
+              {
+                label: "Accommodation note",
+                value: viewRow.accommodationNote,
+              },
+            ]
+          : []),
+      ]
+    : [];
+
+  return (
+    <PageShell>
+      <PageHeader
+        title={isMeeting ? "Meeting" : "Visitors"}
+        description={`${total} total visitors`}
+        actions={
+          isMeeting ? (
+            <div className="flex flex-wrap gap-2">
+              {canAddVisitor ? (
+                <Button
+                  icon={<AddIcon fontSize="small" />}
+                  onClick={openCreate}
+                >
+                  Add visitor
+                </Button>
+              ) : null}
+              <Button
+                variant="secondary"
+                icon={<PlaceOutlinedIcon fontSize="small" />}
+                onClick={() => setMeetingLocationsOpen(true)}
+              >
+                Meeting locations
+              </Button>
+            </div>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              {canAddVisitor ? (
+                <Button
+                  icon={<AddIcon fontSize="small" />}
+                  onClick={openCreate}
+                >
+                  Add visitor
+                </Button>
+              ) : null}
+              {canImport ? (
+                <Button
+                  icon={<UploadFileOutlinedIcon fontSize="small" />}
+                  onClick={() => {
+                    setImportError("");
+                    setImportResult(null);
+                    setSelectedFileName("");
+                    setImportOpen(true);
+                  }}
+                >
+                  Import
+                </Button>
+              ) : null}
+            </div>
+          )
+        }
+      />
+
+      {isMeeting ? (
+        <div className="mb-4 rounded-xl border border-line bg-white px-3 py-3 shadow-card sm:px-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0 w-full sm:max-w-[280px]">
+              <CustomSelect
+                label="Check in For"
+                name="selectedMeetingId"
+                value={selectedMeetingId}
+                onChange={handleSelectMeeting}
+                options={meetingLocationOptions}
+                placeholder={
+                  meetingLocationOptions.length
+                    ? "Select meeting"
+                    : "No meetings yet"
+                }
+                disabled={!meetingLocationOptions.length}
+                helperText=""
+              />
+            </div>
+            <p className="pb-0.5 text-xs leading-snug text-ink-muted sm:max-w-md sm:text-right">
+              {selectedMeeting ? (
+                <>
+                  Showing open visitors and check-ins for{" "}
+                  <span className="font-semibold text-primary">
+                    {selectedMeeting.name}
+                  </span>
+                  .
+                </>
+              ) : (
+                <>Add a meeting location, then select it to start check-in.</>
+              )}
+            </p>
+          </div>
+        </div>
+      ) : null}
+
+      <SearchToolbar
+        mobileFilterModal
+        activeFilterCount={filters.regions.length}
+        exportable
+        value={q}
+        onChange={(e) => {
+          const next = e.target.value;
+          setQ(next);
+          if (!next.trim() && visitorFiltersEmpty(filtersRef.current)) {
+            loadVisitors("", emptyVisitorFilters, 1);
+          }
+        }}
+        onApply={() => {
+          if (!q.trim() && visitorFiltersEmpty(filtersRef.current)) {
+            resetList();
+            return;
+          }
+          loadVisitors(q, filtersRef.current, 1);
+        }}
+        onReset={resetList}
+      >
+        <div className="sm:col-span-2 xl:col-span-2">
+          <div className="w-[80%]">
+            <CustomAutocomplete
+              multiple
+              selectOnlyOnMobile
+              size="small"
+              label="Region"
+              placeholder="All regions"
+              value={filters.regions}
+              options={REGION_OPTIONS}
+              onChange={handleRegionFilter}
+            />
+          </div>
+        </div>
+      </SearchToolbar>
+
+      {error ? <p className="mb-3 text-sm text-red-600">{error}</p> : null}
+
+      <DataTable
+        columns={columns}
+        rows={rows}
+        loading={loading}
+        loadingText="Loading visitors..."
+        emptyText="No visitors found."
+        getRowClassName={
+          isMeeting
+            ? (row) =>
+                row.checkedIn
+                  ? "[&_.text-primary]:!text-green-500 [&_.font-semibold]:!text-green-600"
+                  : "[&_.text-primary]:!text-ink [&_.font-semibold]:!text-ink"
+            : undefined
+        }
+        getRowSx={
+          isMeeting
+            ? (row) =>
+                row.checkedIn
+                  ? {
+                      "& .MuiTableCell-root": {
+                        color: "#16a34a",
+                        fontWeight: 600,
+                      },
+                    }
+                  : {
+                      "& .MuiTableCell-root": {
+                        color: "#111827",
+                      },
+                    }
+            : undefined
+        }
+        selectable
+        embedMobileSelection
+        selectedIds={selectedIds}
+        onSelectionChange={setSelectedIds}
+        selectionExportable
+        renderMobileCard={(row, selection) => (
+          <VisitorMobileCard
+            visitor={row}
+            variant={isMeeting ? "meeting" : "visitors"}
+            isAdmin={isAdmin}
+            canManage={isStaff}
+            selected={Boolean(selection?.selected)}
+            onToggleSelect={selection?.toggle}
+            onView={() => setViewRow(row)}
+            onEdit={() => openEdit(row)}
+            onDelete={() => setDeleteTarget(row)}
+            onAccommodation={() => setAccommodationTargets([row])}
+            onCheckIn={() => requestCheckIn({ visitor: row, checkedIn: true })}
+            onCheckOut={() =>
+              requestCheckIn({ visitor: row, checkedIn: false })
+            }
+          />
+        )}
+        selectionActions={
+          isMeeting ? (
+            <>
+              <button
+                type="button"
+                onClick={() =>
+                  requestCheckIn({
+                    ids: selectedIds,
+                    checkedIn: true,
+                  })
+                }
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-line bg-white px-3 text-xs font-semibold text-primary transition-colors hover:border-primary hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25"
+              >
+                <HowToRegOutlinedIcon sx={{ fontSize: 16 }} />
+                Check in
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  requestCheckIn({
+                    ids: selectedIds,
+                    checkedIn: false,
+                  })
+                }
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-error/25 bg-white px-3 text-xs font-semibold text-error transition-colors hover:border-error/50 hover:bg-error/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-error/25"
+              >
+                <PersonOffOutlinedIcon sx={{ fontSize: 16 }} />
+                Undo check-in
+              </button>
+            </>
+          ) : (
+            <>
+              {isStaff ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const selected = selectedIds
+                      .map((id) =>
+                        rows.find((row) => String(row.id) === String(id)),
+                      )
+                      .filter(Boolean);
+                    const missing = selectedIds.filter(
+                      (id) =>
+                        !selected.some((row) => String(row.id) === String(id)),
+                    );
+                    setAccommodationTargets([
+                      ...selected,
+                      ...missing.map((id) => ({ id })),
+                    ]);
+                  }}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-line bg-white px-3 text-xs font-semibold text-primary transition-colors hover:border-primary hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25"
+                >
+                  <HotelOutlinedIcon sx={{ fontSize: 16 }} />
+                  Accommodation
+                </button>
+              ) : null}
+              {isAdmin ? (
+                <button
+                  type="button"
+                  onClick={() => setBulkDeleteOpen(true)}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-error/25 bg-white px-3 text-xs font-semibold text-error transition-colors hover:border-error/50 hover:bg-error/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-error/25"
+                >
+                  <DeleteOutlineOutlinedIcon sx={{ fontSize: 16 }} />
+                  Delete
+                </button>
+              ) : null}
+            </>
+          )
+        }
+        pagination={{
+          page,
+          limit,
+          total,
+          onPageChange: (nextPage) =>
+            loadVisitors(q, filtersRef.current, nextPage),
+          onLimitChange: (nextLimit) =>
+            loadVisitors(q, filtersRef.current, 1, nextLimit),
+        }}
+      />
+
+      <DetailModal
+        open={Boolean(viewRow)}
+        onClose={() => setViewRow(null)}
+        title={viewRow?.memberName || "Visitor details"}
+        badge={viewRow?.registerId ? `ID ${viewRow.registerId}` : undefined}
+        items={viewItems}
+        exportable={false}
+        stickyHeader
+        inlineBadge
+        maxWidth="640px"
+        fullScreenOnMobile
+      />
+
+      <FormModal
+        open={formOpen}
+        onClose={closeForm}
+        title={formMode === "create" ? "Add visitor" : "Edit visitor"}
+        maxWidth="720px"
+        fullScreenOnMobile
+      >
+        <form onSubmit={formik.handleSubmit} className="flex flex-col gap-3">
+          {formError ? <p className="text-sm text-error">{formError}</p> : null}
+          <div className="grid gap-3 sm:grid-cols-2">
+            <CustomInput
+              label="Register Id"
+              name="registerId"
+              value={formik.values.registerId}
+              onChange={formik.handleChange}
+              onBlur={formik.handleBlur}
+              error={formik.touched.registerId && formik.errors.registerId}
+              helperText={
+                formMode === "create"
+                  ? "Assigned automatically from 5001"
+                  : formik.touched.registerId && formik.errors.registerId
+              }
+              required={formMode === "edit"}
+              disabled={formMode === "create" || formik.isSubmitting}
+            />
+            <CustomInput
+              label="Family Id"
+              name="familyId"
+              value={formik.values.familyId}
+              onChange={formik.handleChange}
+              onBlur={formik.handleBlur}
+              disabled={formik.isSubmitting}
+            />
+            <div className="sm:col-span-2">
+              <CustomInput
+                label="Member name"
+                name="memberName"
+                value={formik.values.memberName}
+                onChange={formik.handleChange}
+                onBlur={formik.handleBlur}
+                error={formik.touched.memberName && formik.errors.memberName}
+                helperText={
+                  formik.touched.memberName && formik.errors.memberName
+                }
+                required
+                disabled={formik.isSubmitting}
+              />
+            </div>
+            <CustomAutocomplete
+              label="Region"
+              name="regionName"
+              placeholder="Select region"
+              value={formik.values.regionName}
+              options={regionFormOptions}
+              selectOnlyOnMobile
+              onChange={(next) => {
+                formik.setFieldValue("regionName", next || "");
+                formik.setFieldTouched("regionName", true, false);
+              }}
+              onBlur={formik.handleBlur}
+              disabled={formik.isSubmitting}
+              noOptionsText="No regions available."
+            />
+            <CustomInput
+              label="City"
+              name="city"
+              value={formik.values.city}
+              onChange={formik.handleChange}
+              onBlur={formik.handleBlur}
+              disabled={formik.isSubmitting}
+            />
+            <CustomInput
+              label="Mobile no"
+              name="mobileNo"
+              type="tel"
+              value={formik.values.mobileNo}
+              onChange={formik.handleChange}
+              onBlur={formik.handleBlur}
+              error={formik.touched.mobileNo && formik.errors.mobileNo}
+              helperText={formik.touched.mobileNo && formik.errors.mobileNo}
+              disabled={formik.isSubmitting}
+            />
+            <CustomInput
+              label="Members designation"
+              name="membersDesignation"
+              value={formik.values.membersDesignation}
+              onChange={formik.handleChange}
+              onBlur={formik.handleBlur}
+              disabled={formik.isSubmitting}
+            />
+          </div>
+          {formMode === "create" ? (
+            <div className="flex flex-col gap-2">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-baseline">
+                <div className="min-w-0 flex-1">
+                  <CustomInput
+                    label="Other members"
+                    name="otherMemberDraft"
+                    value={otherMemberDraft}
+                    onChange={(event) => setOtherMemberDraft(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") {
+                        event.preventDefault();
+                        addOtherMemberName();
+                      }
+                    }}
+                    placeholder="Enter a name and press Add"
+                    disabled={formik.isSubmitting}
+                    helperText="Each name is saved as its own visitor (Register Id-1, -2, …)."
+                  />
+                </div>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={addOtherMemberName}
+                  disabled={formik.isSubmitting || !otherMemberDraft.trim()}
+                >
+                  Add
+                </Button>
+              </div>
+              {Array.isArray(formik.values.otherMembers) &&
+              formik.values.otherMembers.length ? (
+                <div className="flex flex-wrap gap-2">
+                  {formik.values.otherMembers.map((name, index) => (
+                    <span
+                      key={`${name}-${index}`}
+                      className="inline-flex items-center gap-1 rounded-full border border-line bg-white px-2.5 py-1 text-sm text-ink"
+                    >
+                      {name}
+                      <button
+                        type="button"
+                        className="text-ink-muted hover:text-error"
+                        aria-label={`Remove ${name}`}
+                        disabled={formik.isSubmitting}
+                        onClick={() => removeOtherMemberName(index)}
+                      >
+                        ×
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+          <div className="grid gap-3 sm:grid-cols-2">
+            <CustomInput
+              label="Date of arrival"
+              name="dateOfArrival"
+              value={formik.values.dateOfArrival}
+              onChange={formik.handleChange}
+              onBlur={formik.handleBlur}
+              disabled={formik.isSubmitting}
+              placeholder="DD-MM-YY"
+            />
+            <CustomInput
+              label="Time of arrival"
+              name="timeOfArrival"
+              value={formik.values.timeOfArrival}
+              onChange={formik.handleChange}
+              onBlur={formik.handleBlur}
+              disabled={formik.isSubmitting}
+              placeholder="H:mm:ss"
+            />
+            <CustomInput
+              label="Mode of travel"
+              name="modeOfTravel"
+              value={formik.values.modeOfTravel}
+              onChange={formik.handleChange}
+              onBlur={formik.handleBlur}
+              disabled={formik.isSubmitting}
+            />
+            <CustomInput
+              label="Arrival station"
+              name="arrivalStation"
+              value={formik.values.arrivalStation}
+              onChange={formik.handleChange}
+              onBlur={formik.handleBlur}
+              disabled={formik.isSubmitting}
+            />
+            <CustomInput
+              label="Date of departure"
+              name="dateOfDeparture"
+              value={formik.values.dateOfDeparture}
+              onChange={formik.handleChange}
+              onBlur={formik.handleBlur}
+              disabled={formik.isSubmitting}
+              placeholder="DD-MM-YY"
+            />
+            <CustomInput
+              label="Time of departure"
+              name="timeOfDeparture"
+              value={formik.values.timeOfDeparture}
+              onChange={formik.handleChange}
+              onBlur={formik.handleBlur}
+              disabled={formik.isSubmitting}
+              placeholder="H:mm:ss"
+            />
+            <CustomInput
+              label="Departure travel mode"
+              name="departureTravelMode"
+              value={formik.values.departureTravelMode}
+              onChange={formik.handleChange}
+              onBlur={formik.handleBlur}
+              disabled={formik.isSubmitting}
+            />
+            <CustomInput
+              label="Departure station"
+              name="departureStation"
+              value={formik.values.departureStation}
+              onChange={formik.handleChange}
+              onBlur={formik.handleBlur}
+              disabled={formik.isSubmitting}
+            />
+          </div>
+
+          <div className="flex flex-col gap-3 rounded-2xl border border-line bg-surface-muted/60 p-3">
+            <label className="inline-flex items-center gap-2 text-sm text-ink">
+              <Switch
+                checked={Boolean(formik.values.hasAccommodation)}
+                onChange={(event) => {
+                  const enabled = event.target.checked;
+                  formik.setValues((values) => ({
+                    ...values,
+                    hasAccommodation: enabled,
+                    accommodation: enabled ? values.accommodation : "",
+                    accommodationNote: enabled
+                      ? values.accommodationNote
+                      : "",
+                  }));
+                }}
+                disabled={formik.isSubmitting}
+                size="small"
+                color="primary"
+              />
+              Accommodation
+            </label>
+
+            {formik.values.hasAccommodation ? (
+              <div className="grid gap-3 sm:grid-cols-2">
+                <CustomAutocomplete
+                  label="Select accommodation"
+                  name="accommodation"
+                  placeholder="Select accommodation"
+                  value={formik.values.accommodation}
+                  options={accommodationOptions}
+                  onChange={(next) => {
+                    formik.setFieldValue("accommodation", next || "");
+                    formik.setFieldTouched("accommodation", true, false);
+                  }}
+                  onBlur={formik.handleBlur}
+                  error={
+                    formik.touched.accommodation && formik.errors.accommodation
+                  }
+                  helperText={
+                    formik.touched.accommodation && formik.errors.accommodation
+                  }
+                  noOptionsText="No accommodations available."
+                  required
+                  disabled={formik.isSubmitting}
+                />
+                <CustomInput
+                  label="Accommodation note"
+                  name="accommodationNote"
+                  value={formik.values.accommodationNote}
+                  onChange={formik.handleChange}
+                  onBlur={formik.handleBlur}
+                  multiline
+                  rows={3}
+                  disabled={formik.isSubmitting}
+                />
+              </div>
+            ) : null}
+          </div>
+
+          <div className="mt-1 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={closeForm}
+              disabled={formik.isSubmitting}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              loading={formik.isSubmitting}
+              disabled={formMode === "create" && !formik.values.registerId}
+            >
+              {formMode === "create" ? "Add visitor" : "Update visitor"}
+            </Button>
+          </div>
+        </form>
+      </FormModal>
+
+      <VisitorAccommodationModal
+        open={accommodationTargets.length > 0}
+        visitor={
+          accommodationTargets.length === 1 ? accommodationTargets[0] : null
+        }
+        visitors={
+          accommodationTargets.length > 1 ? accommodationTargets : null
+        }
+        onClose={() => setAccommodationTargets([])}
+        onSuccess={(updated, meta) => {
+          if (meta?.bulk) {
+            const list = Array.isArray(updated) ? updated : [];
+            if (!list.length) {
+              clearSelection();
+              loadVisitors(q);
+              return;
+            }
+            const byId = new Map(
+              list.map((row) => [String(row.id), row]),
+            );
+            setRows((prev) =>
+              prev.map((row) => byId.get(String(row.id)) || row),
+            );
+            setViewRow((prev) =>
+              prev && byId.has(String(prev.id))
+                ? byId.get(String(prev.id))
+                : prev,
+            );
+            clearSelection();
+            return;
+          }
+          if (!updated?.id) {
+            loadVisitors(q);
+            return;
+          }
+          setRows((prev) =>
+            prev.map((row) =>
+              String(row.id) === String(updated.id) ? updated : row,
+            ),
+          );
+          setViewRow((prev) =>
+            prev && String(prev.id) === String(updated.id) ? updated : prev,
+          );
+        }}
+      />
+
+      <MeetingLocationsModal
+        open={meetingLocationsOpen}
+        onClose={() => setMeetingLocationsOpen(false)}
+        canManage={isMeeting}
+        onChanged={loadMeetingLocations}
+      />
+
+      <ConfirmModal
+        open={Boolean(deleteTarget)}
+        title="Delete visitor?"
+        description={getDeleteDescription(deleteTarget?.memberName)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={handleDelete}
+      />
+
+      <ConfirmModal
+        open={Boolean(checkInTarget)}
+        title={
+          Array.isArray(checkInTarget?.ids) && checkInTarget.ids.length > 1
+            ? checkInTarget?.checkedIn
+              ? `Check in ${checkInTarget.ids.length} visitors?`
+              : `Undo check-in for ${checkInTarget.ids.length} visitors?`
+            : checkInTarget?.checkedIn
+              ? "Check in visitor?"
+              : "Undo check-in?"
+        }
+        description={
+          Array.isArray(checkInTarget?.ids) && checkInTarget.ids.length
+            ? checkInTarget?.checkedIn
+              ? `Check in ${checkInTarget.ids.length} selected visitor${
+                  checkInTarget.ids.length === 1 ? "" : "s"
+                }${
+                  selectedMeeting?.name
+                    ? ` for "${selectedMeeting.name}"`
+                    : " for the selected meeting"
+                }?`
+              : `Remove check-in for ${checkInTarget.ids.length} selected visitor${
+                  checkInTarget.ids.length === 1 ? "" : "s"
+                }?`
+            : checkInTarget?.checkedIn
+              ? checkInTarget?.visitor?.memberName
+                ? `Check in "${checkInTarget.visitor.memberName}"${
+                    selectedMeeting?.name
+                      ? ` for "${selectedMeeting.name}"`
+                      : " for the selected meeting"
+                  }?`
+                : selectedMeeting?.name
+                  ? `Check in this visitor for "${selectedMeeting.name}"?`
+                  : "Check in this visitor for the selected meeting?"
+              : checkInTarget?.visitor?.memberName
+                ? `Remove check-in for "${checkInTarget.visitor.memberName}"?`
+                : "Remove check-in for this visitor?"
+        }
+        confirmText={checkInTarget?.checkedIn ? "Check in" : "Undo check-in"}
+        confirmVariant={checkInTarget?.checkedIn ? "primary" : "danger"}
+        onClose={() => setCheckInTarget(null)}
+        onConfirm={handleCheckIn}
+      />
+
+      <ConfirmModal
+        open={bulkDeleteOpen}
+        title={
+          selectedIds.length === 1
+            ? "Delete visitor?"
+            : `Delete ${selectedIds.length} visitors?`
+        }
+        description={
+          selectedIds.length === 1
+            ? getDeleteDescription(
+                rows.find((row) => String(row.id) === String(selectedIds[0]))
+                  ?.memberName,
+              )
+            : `Are you sure you want to delete ${selectedIds.length} selected visitors? This action cannot be undone.`
+        }
+        onClose={() => setBulkDeleteOpen(false)}
+        onConfirm={handleBulkDelete}
+      />
+
+      <FormModal
+        open={importOpen}
+        onClose={closeImport}
+        title="Import visitors"
+        maxWidth="520px"
+        fullScreenOnMobile
+      >
+        <div className="flex flex-col gap-4">
+          <p className="text-sm text-ink-muted">
+            Upload an Excel file with visitor rows. Other members become
+            separate visitors with Register Ids like{" "}
+            <span className="font-semibold text-ink">12-1</span>,{" "}
+            <span className="font-semibold text-ink">12-2</span>. Duplicate
+            Register Ids are skipped.
+          </p>
+
+          <div
+            className={`relative overflow-hidden rounded-2xl border-2 border-dashed transition ${
+              dragActive
+                ? "border-primary bg-primary-soft"
+                : "border-line bg-surface-muted hover:border-primary hover:bg-primary-soft/60"
+            } ${importing ? "opacity-60" : ""}`}
+            onDragEnter={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              if (!importing) setDragActive(true);
+            }}
+            onDragOver={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
+            }}
+            onDragLeave={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              setDragActive(false);
+            }}
+            onDrop={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              setDragActive(false);
+              const file = event.dataTransfer?.files?.[0];
+              if (file) runImport(file);
+            }}
+          >
+            <button
+              type="button"
+              disabled={importing}
+              onClick={() => fileInputRef.current?.click()}
+              className="flex w-full flex-col items-center justify-center gap-1 px-4 py-10 text-center"
+            >
+              <CloudUploadOutlinedIcon className="text-primary" />
+              <p className="text-sm font-semibold text-primary">
+                Drag & drop Excel file
+              </p>
+              <p className="text-xs text-ink-muted">
+                .xls, .xlsx, or .csv — or click to browse
+              </p>
+              {selectedFileName ? (
+                <p className="mt-2 text-xs font-medium text-ink">
+                  {selectedFileName}
+                </p>
+              ) : null}
+            </button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".xls,.xlsx,.csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,text/plain"
+              className="hidden"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                event.target.value = "";
+                if (file) runImport(file);
+              }}
+            />
+          </div>
+
+          {importing ? (
+            <p className="text-sm text-ink-muted">Importing visitors…</p>
+          ) : null}
+          {importError ? (
+            <p className="text-sm text-red-600">{importError}</p>
+          ) : null}
+          {importResult ? (
+            <p className="rounded-xl border border-line bg-primary-soft px-3 py-2 text-sm text-primary">
+              Imported {importResult.imported}
+              {importResult.skipped
+                ? `, skipped ${importResult.skipped} duplicate${
+                    importResult.skipped === 1 ? "" : "s"
+                  }`
+                : ""}
+              .
+            </p>
+          ) : null}
+
+          <div className="flex justify-end">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={closeImport}
+              disabled={importing}
+            >
+              Close
+            </Button>
+          </div>
+        </div>
+      </FormModal>
+    </PageShell>
+  );
+};
+
+export default Visitors;

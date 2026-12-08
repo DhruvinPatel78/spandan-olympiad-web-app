@@ -44,6 +44,7 @@ import {
 } from "../../util/export/exportRecords";
 import usePagination, { getListSeed } from "../../util/usePagination";
 import useRowSelection from "../../util/useRowSelection";
+import { isStaff } from "../../util/roles";
 
 const TEAM_TYPE_OPTIONS = [
   { value: "male", label: "Male" },
@@ -68,6 +69,7 @@ const Teams = () => {
   const navigate = useNavigate();
   const { user: currentUser } = useSelector((state) => state.auth);
   const isAdmin = String(currentUser?.role || "").toLowerCase() === "admin";
+  const canAddTeam = isStaff(currentUser?.role);
   const listSeed = getListSeed(listTeams);
   const [rows, setRows] = useState(listSeed.rows);
   const [total, setTotal] = useState(listSeed.total);
@@ -615,14 +617,16 @@ const Teams = () => {
         title="Teams"
         description={`${total} total teams`}
         actions={
-          <div className="flex flex-wrap gap-2">
-            <Button
-              icon={<AddIcon fontSize="small" />}
-              onClick={() => navigate("/teams/new")}
-            >
-              Add team
-            </Button>
-          </div>
+          canAddTeam ? (
+            <div className="flex flex-wrap gap-2">
+              <Button
+                icon={<AddIcon fontSize="small" />}
+                onClick={() => navigate("/teams/new")}
+              >
+                Add team
+              </Button>
+            </div>
+          ) : undefined
         }
       />
 

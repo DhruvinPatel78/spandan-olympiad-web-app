@@ -21,7 +21,7 @@ const CustomSelect = ({
     onChange={onChange}
     onBlur={onBlur}
     error={Boolean(error)}
-    helperText={helperText || " "}
+    helperText={helperText === undefined ? " " : helperText || undefined}
     disabled={disabled}
     required={required}
     slotProps={{

@@ -1,21 +1,27 @@
 import { listAccommodations } from "../accommodationApi";
 import { listEvents } from "../eventApi";
+import { getAllMeetingLocations } from "../meetingLocationApi";
 import { listPlayers } from "../playerApi";
 import { listTeams } from "../teamApi";
 import { listUsers } from "../userApi";
+import { listVisitors } from "../visitorApi";
 import {
   ACCOMMODATION_EXPORT_COLUMNS,
   ACCOMMODATION_TEAM_COLUMNS,
+  ACCOMMODATION_VISITOR_COLUMNS,
   TEAM_EXPORT_COLUMNS,
   USER_EXPORT_COLUMNS,
+  VISITOR_EXPORT_COLUMNS,
   buildAccommodationReport,
   buildAccommodationSheets,
   buildEventScheduleSections,
   buildEventSheets,
+  buildMeetingSheets,
   buildPlayerRecord,
   buildTeamSheets,
   buildTeamSportSections,
   buildUserRow,
+  buildVisitorRow,
   recordsToSheets,
 } from "./exportRecords";
 import { fetchAllPages, fetchByIds, throwIfAborted } from "./exportService";
@@ -80,9 +86,38 @@ const EXPORT_MODULES = {
     pdfHeader: "banner",
     excel: { sheetName: "Users", title: "Portal Users Report" },
   },
+  visitors: {
+    label: "Visitors",
+    kind: "table",
+    listFn: listVisitors,
+    maxRecords: 5000,
+    columns: VISITOR_EXPORT_COLUMNS,
+    buildRow: buildVisitorRow,
+    pdfHeader: "banner",
+    excel: { sheetName: "Visitors", title: "Visitors Report" },
+  },
+  meeting: {
+    label: "Meeting",
+    kind: "sheets",
+    listFn: listVisitors,
+    maxRecords: 5000,
+    buildSheets: async (rows, { params = {} } = {}) => {
+      const res = await getAllMeetingLocations();
+      const allLocations = Array.isArray(res) ? res : res?.data || [];
+      const selectedId = params?.meetingLocation
+        ? String(params.meetingLocation)
+        : "";
+      const locations = selectedId
+        ? allLocations.filter((loc) => String(loc.id) === selectedId)
+        : allLocations;
+      return buildMeetingSheets(rows, locations);
+    },
+    pdfHeader: "banner",
+    hideEventTitle: true,
+  },
   accommodations: {
     label: "Accommodations",
-    // Accommodations list first, then the teams of each accommodation.
+    // Accommodations list first, then teams and visitors of each place.
     kind: "accommodationSections",
     listFn: listAccommodations,
     maxRecords: 5000,
@@ -105,7 +140,13 @@ export const hasActiveParams = (params = {}) =>
   );
 
 /** Parameters that only shape the list (not user filters). */
-const STRUCTURAL_PARAMS = new Set(["staffOnly", "page", "limit"]);
+const STRUCTURAL_PARAMS = new Set([
+  "staffOnly",
+  "page",
+  "limit",
+  "sortArrival",
+  "meetingLocation",
+]);
 
 export const hasUserFilters = (params = {}) =>
   hasActiveParams(
@@ -196,7 +237,21 @@ export const runBulkExport = async ({
       { signal, onProgress: (done, total) => report("Fetching teams", done, total) },
     );
     throwIfAborted(signal);
-    const accommodationReport = buildAccommodationReport(rows, teams);
+    report("Fetching visitors");
+    const visitors = await fetchAllPages(
+      (params = {}) => listVisitors(params),
+      {},
+      {
+        signal,
+        onProgress: (done, total) => report("Fetching visitors", done, total),
+      },
+    );
+    throwIfAborted(signal);
+    const accommodationReport = buildAccommodationReport(
+      rows,
+      teams,
+      visitors,
+    );
 
     if (isPdf) {
       const { exportAccommodationReportToPDF } = await import("./exportPDF");
@@ -204,6 +259,7 @@ export const runBulkExport = async ({
         listColumns: ACCOMMODATION_EXPORT_COLUMNS,
         listRows: accommodationReport.listRows,
         teamColumns: ACCOMMODATION_TEAM_COLUMNS,
+        visitorColumns: ACCOMMODATION_VISITOR_COLUMNS,
         sections: accommodationReport.sections,
         subtitle: `${scopeLabel} • ${rows.length} ${config.label}`,
         fileBase,
@@ -282,7 +338,7 @@ export const runBulkExport = async ({
     config.kind === "eventSections" ||
     config.kind === "sheets"
   ) {
-    sheets = await config.buildSheets(rows);
+    sheets = await config.buildSheets(rows, { params, scope });
   } else if (config.kind === "cards") {
     const records = await config.buildRecords(rows);
     sheets = recordsToSheets({ records, ...config.excel });
@@ -297,10 +353,28 @@ export const runBulkExport = async ({
       },
     ];
   }
+  if (!sheets.length) {
+    throw new Error(`There are no ${config.label.toLowerCase()} to export.`);
+  }
+
   const mainSheet = sheets[0];
   const count = rows.length;
 
   if (isPdf) {
+    if (sheets.length > 1 || config.kind === "sheets") {
+      const { exportSheetSectionsToPDF } = await import("./exportPDF");
+      const fileName = await exportSheetSectionsToPDF({
+        sheets,
+        subtitle: `${scopeLabel} • ${count} ${config.label}`,
+        headerVariant: config.pdfHeader || "banner",
+        hideEventTitle: Boolean(config.hideEventTitle),
+        fileBase,
+        filtered,
+        signal,
+        onProgress: (done, total) => report("Building PDF", done, total),
+      });
+      return { fileName, count };
+    }
     const { exportRowsToPDF } = await import("./exportPDF");
     const fileName = await exportRowsToPDF({
       title: mainSheet.title,
@@ -325,6 +399,7 @@ export const runBulkExport = async ({
     filtered,
     generatedBy,
     scopeLabel,
+    hideEventTitle: Boolean(config.hideEventTitle),
     signal,
     onProgress: (done, total) => report("Loading photos", done, total),
   });

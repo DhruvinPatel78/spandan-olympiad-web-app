@@ -3,6 +3,7 @@ import VisibilityIcon from "@mui/icons-material/Visibility";
 import ModeEditIcon from "@mui/icons-material/ModeEdit";
 import DeleteIcon from "@mui/icons-material/Delete";
 import HowToRegOutlinedIcon from "@mui/icons-material/HowToRegOutlined";
+import PersonOffOutlinedIcon from "@mui/icons-material/PersonOffOutlined";
 import HotelOutlinedIcon from "@mui/icons-material/HotelOutlined";
 import PlayCircleOutlinedIcon from "@mui/icons-material/PlayCircleOutlined";
 import StopCircleOutlinedIcon from "@mui/icons-material/StopCircleOutlined";
@@ -12,6 +13,7 @@ export default function TableActions({
   onView,
   onEdit,
   onCheckIn,
+  onCheckOut,
   onAccommodation,
   checkInCount = null,
   onStart,
@@ -76,6 +78,18 @@ export default function TableActions({
                 <HowToRegOutlinedIcon fontSize="small" />
               </Badge>
             )}
+          </IconButton>
+        </Tooltip>
+      ) : null}
+      {onCheckOut ? (
+        <Tooltip title="Undo check in">
+          <IconButton
+            size="small"
+            aria-label="Undo check in"
+            onClick={onCheckOut}
+            className="!text-error hover:!bg-red-50"
+          >
+            <PersonOffOutlinedIcon fontSize="small" />
           </IconButton>
         </Tooltip>
       ) : null}
