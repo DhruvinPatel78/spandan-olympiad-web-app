@@ -6,11 +6,17 @@ const bustUserCaches = () =>
 
 export const listUsers = async (params = {}) => {
   const { signal, ...query } = params;
-  return cachedGet("user:list", query, async () => {
-    const response = await axios.get("/user/list", { params: query, signal });
-    return response.data;
-  });
+  return cachedGet(
+    listUsers.cacheScope,
+    query,
+    async () => {
+      const response = await axios.get("/user/list", { params: query });
+      return response.data;
+    },
+    signal,
+  );
 };
+listUsers.cacheScope = "user:list";
 
 export const addUser = async (payload) => {
   bustUserCaches();

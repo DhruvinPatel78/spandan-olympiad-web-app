@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from "react";
+import { getCached, hasCached } from "./apiCache";
 
 export const DEFAULT_PAGE_SIZE = 10;
 
@@ -8,9 +9,36 @@ export const isAbortError = (err) =>
   err?.name === "AbortError";
 
 /**
+ * Sync seed for list page state so remounts with a cache hit
+ * don't flash the empty ("No … found") state for a frame.
+ */
+export const getListSeed = (
+  listFn,
+  params = {},
+  page = 1,
+  limit = DEFAULT_PAGE_SIZE,
+) => {
+  const query = {
+    ...params,
+    page: Math.max(1, Number(page) || 1),
+    limit: Math.max(1, Number(limit) || DEFAULT_PAGE_SIZE),
+  };
+  if (!listFn?.cacheScope || !hasCached(listFn.cacheScope, query)) {
+    return { rows: [], total: 0, hit: false };
+  }
+  const res = getCached(listFn.cacheScope, query);
+  return {
+    rows: res?.data || [],
+    total: Number(res?.total) || 0,
+    hit: true,
+  };
+};
+
+/**
  * Shared pagination state and list-loader helper for server-paginated tables.
  * Automatically clamps the page if deletions leave the current page empty.
  * Cancels the previous in-flight list request when a newer one starts.
+ * Skips the loading spinner when `listFn.cacheScope` already has a hit.
  */
 export default function usePagination(initialLimit = DEFAULT_PAGE_SIZE) {
   const [page, setPageState] = useState(1);
@@ -18,6 +46,7 @@ export default function usePagination(initialLimit = DEFAULT_PAGE_SIZE) {
   const pageRef = useRef(1);
   const limitRef = useRef(initialLimit);
   const abortRef = useRef(null);
+  const loadSeqRef = useRef(0);
 
   const loadPage = useCallback(
     async (
@@ -25,13 +54,26 @@ export default function usePagination(initialLimit = DEFAULT_PAGE_SIZE) {
       params = {},
       nextPage = pageRef.current,
       nextLimit = limitRef.current,
+      { setLoading } = {},
     ) => {
       abortRef.current?.abort();
       const controller = new AbortController();
       abortRef.current = controller;
+      const seq = ++loadSeqRef.current;
 
       const targetPage = Math.max(1, Number(nextPage) || 1);
       const targetLimit = Math.max(1, Number(nextLimit) || initialLimit);
+      const cacheQuery = {
+        ...params,
+        page: targetPage,
+        limit: targetLimit,
+      };
+      const fromCache = Boolean(
+        listFn?.cacheScope && hasCached(listFn.cacheScope, cacheQuery),
+      );
+
+      if (setLoading && !fromCache) setLoading(true);
+
       try {
         let res = await listFn({
           ...params,
@@ -55,7 +97,7 @@ export default function usePagination(initialLimit = DEFAULT_PAGE_SIZE) {
           });
         }
         if (controller.signal.aborted) {
-          return { aborted: true };
+          return { aborted: true, fromCache };
         }
         pageRef.current = clampedPage;
         limitRef.current = targetLimit;
@@ -63,6 +105,7 @@ export default function usePagination(initialLimit = DEFAULT_PAGE_SIZE) {
         setLimitState(targetLimit);
         return {
           aborted: false,
+          fromCache,
           res,
           rows: res?.data || [],
           total: totalCount,
@@ -72,9 +115,13 @@ export default function usePagination(initialLimit = DEFAULT_PAGE_SIZE) {
         };
       } catch (err) {
         if (controller.signal.aborted || isAbortError(err)) {
-          return { aborted: true };
+          return { aborted: true, fromCache };
         }
         throw err;
+      } finally {
+        if (setLoading && seq === loadSeqRef.current) {
+          setLoading(false);
+        }
       }
     },
     [initialLimit],

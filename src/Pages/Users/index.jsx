@@ -27,7 +27,7 @@ import {
   updateUser,
 } from "../../util/userApi";
 import { useExportRegistration } from "../../util/export/exportContext";
-import usePagination from "../../util/usePagination";
+import usePagination, { getListSeed } from "../../util/usePagination";
 import useRowSelection from "../../util/useRowSelection";
 
 const buildAutoUserName = (firstName = "", lastName = "") => {
@@ -50,9 +50,10 @@ const emptyForm = {
 const Users = () => {
   const { user: currentUser } = useSelector((state) => state.auth);
   const isAdmin = String(currentUser?.role || "").toLowerCase() === "admin";
-  const [rows, setRows] = useState([]);
-  const [total, setTotal] = useState(0);
-  const [loading, setLoading] = useState(false);
+  const listSeed = getListSeed(listUsers, { staffOnly: true });
+  const [rows, setRows] = useState(listSeed.rows);
+  const [total, setTotal] = useState(listSeed.total);
+  const [loading, setLoading] = useState(!listSeed.hit);
   const [open, setOpen] = useState(false);
   const [editingRow, setEditingRow] = useState(null);
   const [viewRow, setViewRow] = useState(null);
@@ -81,24 +82,23 @@ const Users = () => {
       nextPage = pageRef.current,
       nextLimit = limitRef.current,
     ) => {
-      setLoading(true);
       setError("");
       try {
         const params = {
           staffOnly: true,
           q: search || undefined,
         };
-        const result = await loadPage(listUsers, params, nextPage, nextLimit);
+        const result = await loadPage(listUsers, params, nextPage, nextLimit, {
+          setLoading,
+        });
         if (result.aborted) return;
         setAppliedParams(params);
         setRows(result.rows);
         setTotal(result.total);
-        setLoading(false);
       } catch (err) {
         setError(err.response?.data?.message || "Could not load users.");
         setRows([]);
         setTotal(0);
-        setLoading(false);
       }
     },
     [limitRef, loadPage, pageRef],

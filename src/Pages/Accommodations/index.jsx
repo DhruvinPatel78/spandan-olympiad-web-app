@@ -24,7 +24,7 @@ import {
   updateAccommodation,
 } from "../../util/accommodationApi";
 import { useExportRegistration } from "../../util/export/exportContext";
-import usePagination from "../../util/usePagination";
+import usePagination, { getListSeed } from "../../util/usePagination";
 import useRowSelection from "../../util/useRowSelection";
 
 const emptyForm = {
@@ -38,9 +38,10 @@ const Accommodations = () => {
   const { user: currentUser } = useSelector((state) => state.auth);
   const isAdmin = String(currentUser?.role || "").toLowerCase() === "admin";
 
-  const [rows, setRows] = useState([]);
-  const [total, setTotal] = useState(0);
-  const [loading, setLoading] = useState(false);
+  const listSeed = getListSeed(listAccommodations);
+  const [rows, setRows] = useState(listSeed.rows);
+  const [total, setTotal] = useState(listSeed.total);
+  const [loading, setLoading] = useState(!listSeed.hit);
   const [q, setQ] = useState("");
   const [error, setError] = useState("");
   const [appliedParams, setAppliedParams] = useState({});
@@ -65,7 +66,6 @@ const Accommodations = () => {
       nextPage = pageRef.current,
       nextLimit = limitRef.current,
     ) => {
-      setLoading(true);
       setError("");
       try {
         const params = { q: search || undefined };
@@ -74,19 +74,18 @@ const Accommodations = () => {
           params,
           nextPage,
           nextLimit,
+          { setLoading },
         );
         if (result.aborted) return;
         setAppliedParams(params);
         setRows(result.rows);
         setTotal(result.total);
-        setLoading(false);
       } catch (err) {
         setError(
           err.response?.data?.message || "Could not load accommodations.",
         );
         setRows([]);
         setTotal(0);
-        setLoading(false);
       }
     },
     [limitRef, loadPage, pageRef],

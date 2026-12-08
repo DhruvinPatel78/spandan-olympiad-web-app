@@ -11,11 +11,17 @@ const bustEventCaches = () =>
 
 export const listEvents = async (params = {}) => {
   const { signal, ...query } = params;
-  return cachedGet("event:list", query, async () => {
-    const response = await axios.get("/event/list", { params: query, signal });
-    return response.data;
-  });
+  return cachedGet(
+    listEvents.cacheScope,
+    query,
+    async () => {
+      const response = await axios.get("/event/list", { params: query });
+      return response.data;
+    },
+    signal,
+  );
 };
+listEvents.cacheScope = "event:list";
 
 export const getEvent = async (id) =>
   cachedGet("event:info", { id }, async () => {

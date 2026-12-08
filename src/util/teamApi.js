@@ -14,11 +14,17 @@ const bustTeamCaches = () =>
 
 export const listTeams = async (params = {}) => {
   const { signal, ...query } = params;
-  return cachedGet("team:list", query, async () => {
-    const response = await axios.get("/team/list", { params: query, signal });
-    return response.data;
-  });
+  return cachedGet(
+    listTeams.cacheScope,
+    query,
+    async () => {
+      const response = await axios.get("/team/list", { params: query });
+      return response.data;
+    },
+    signal,
+  );
 };
+listTeams.cacheScope = "team:list";
 
 export const getAllTeams = async () =>
   cachedGet("team:all", {}, async () => {

@@ -14,11 +14,17 @@ const bustSportCaches = () =>
 
 export const listSports = async (params = {}) => {
   const { signal, ...query } = params;
-  return cachedGet("sport:list", query, async () => {
-    const response = await axios.get("/sport/list", { params: query, signal });
-    return response.data;
-  });
+  return cachedGet(
+    listSports.cacheScope,
+    query,
+    async () => {
+      const response = await axios.get("/sport/list", { params: query });
+      return response.data;
+    },
+    signal,
+  );
 };
+listSports.cacheScope = "sport:list";
 
 export const getAllSports = async () =>
   cachedGet("sport:all", {}, async () => {

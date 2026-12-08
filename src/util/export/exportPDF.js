@@ -428,10 +428,11 @@ const renderTeamPosterPDF = async (
     }),
   );
 
+  let headerTop = playerBannerTops(pageWidth).full;
   const drawTeamHeader = () => {
     drawStadiumBackground(doc, "team");
     const sportLine = [sportName, teamType].filter(Boolean).join(" • ");
-    drawPlayerBannerHeader(doc, {
+    headerTop = drawPlayerBannerHeader(doc, {
       title: teamName,
       pillText: sportLine,
       bannerDataUrl,
@@ -464,7 +465,6 @@ const renderTeamPosterPDF = async (
   drawTeamHeader();
 
   // Two soft-tinted leadership/contact boxes, kept short so 16 players fit below.
-  const headerTop = playerBannerTops(pageWidth).full;
   const pillY = headerTop + 1.2;
   const pillH = 12;
   const pillGap = 6;
@@ -1280,6 +1280,7 @@ const drawRecordPages = async (doc, record, { headerPhoto, logoDataUrl, bannerDa
       headerPhoto,
       meta,
       logoDataUrl,
+      bannerDataUrl,
     });
   } else if (recordType === "event") {
     await renderEventPosterPDF(doc, {
