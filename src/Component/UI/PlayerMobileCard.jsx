@@ -9,6 +9,7 @@ import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
 import ModeEditOutlineOutlinedIcon from "@mui/icons-material/ModeEditOutlineOutlined";
 import DeleteOutlineOutlinedIcon from "@mui/icons-material/DeleteOutlineOutlined";
 import { getCouncilLabel, getRegionLabel } from "../../util/locationOptions";
+import { formatTShirtLabel } from "../../util/export/exportRecords";
 import toPascalCase from "../../util/toPascalCase";
 import SelectionCheckbox from "./SelectionCheckbox";
 
@@ -140,7 +141,7 @@ export default function PlayerMobileCard({
             </MetaItem>
             <Dot />
             <MetaItem icon={CheckroomOutlinedIcon}>
-              {player?.tShirtSize || "—"}
+              {formatTShirtLabel(player?.tShirtSize, player?.tShirtQuantity)}
             </MetaItem>
             <Dot />
             <MetaItem icon={PersonOutlineOutlinedIcon}>{genderLabel}</MetaItem>
