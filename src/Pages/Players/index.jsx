@@ -20,7 +20,10 @@ import {
 import { deletePlayers, listPlayers } from "../../util/playerApi";
 import toPascalCase from "../../util/toPascalCase.js";
 import { useExportRegistration } from "../../util/export/exportContext";
-import { buildPlayerRecord } from "../../util/export/exportRecords";
+import {
+    buildPlayerRecord,
+    formatTShirtLabel,
+} from "../../util/export/exportRecords";
 import usePagination, {
     getListSeed,
 } from "../../util/usePagination";
@@ -291,7 +294,11 @@ const Players = () => {
         { key: "dateOfBirth", label: "DOB" },
         { key: "familyId", label: "Family ID" },
         { key: "yskNo", label: "YSK No" },
-        { key: "tShirtSize", label: "T-shirt" },
+        {
+            key: "tShirtSize",
+            label: "T-shirt",
+            render: (row) => formatTShirtLabel(row.tShirtSize, row.tShirtQuantity),
+        },
         {
             key: "gender",
             label: "Gender",

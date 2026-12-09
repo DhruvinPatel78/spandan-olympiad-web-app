@@ -14,6 +14,7 @@ import {
 } from "./exportHelpers";
 import { throwIfAborted } from "./exportService";
 import { getCouncilLabel, getRegionCode, getRegionLabel } from "../locationOptions";
+import { formatTShirtLabel } from "./exportRecords";
 
 /* -------------------------------------------------------------------------- */
 /*  STADIUM POSTER HELPERS (Matching attached Yuva Khel Mahotsav posters)     */
@@ -631,9 +632,10 @@ const renderTeamPosterPDF = async (
       align: "center",
     });
 
+    const tShirtLabel = formatTShirtLabel(player.tShirtSize, player.tShirtQuantity);
     const dobLine = [
       player.dateOfBirth ? `DOB: ${player.dateOfBirth}` : "DOB: —",
-      player.tShirtSize ? `Size: ${player.tShirtSize}` : "",
+      tShirtLabel !== "—" ? `Size: ${tShirtLabel}` : "",
     ]
       .filter(Boolean)
       .join(" | ");
@@ -875,7 +877,13 @@ const renderEventPosterPDF = async (doc, { title, items, meta, logoDataUrl }) =>
         if (p.mobile != null && String(p.mobile).trim()) details.push(String(p.mobile));
         if (p.familyId != null && String(p.familyId).trim()) details.push(`Family ID: ${String(p.familyId)}`);
         if (p.yskNo != null && String(p.yskNo).trim()) details.push(`YSK: ${String(p.yskNo)}`);
-        if (p.tShirtSize != null && String(p.tShirtSize).trim()) details.push(`Size: ${String(p.tShirtSize)}`);
+        {
+          const sizeLabel =
+            p.tShirtQuantity != null
+              ? formatTShirtLabel(p.tShirtSize, p.tShirtQuantity)
+              : String(p.tShirtSize || "").trim();
+          if (sizeLabel && sizeLabel !== "—") details.push(`Size: ${sizeLabel}`);
+        }
         if (p.dateOfBirth != null && String(p.dateOfBirth).trim()) details.push(`DOB: ${String(p.dateOfBirth)}`);
         doc.setFont("helvetica", "normal");
         doc.setFontSize(6.2);
@@ -1717,7 +1725,7 @@ export const exportPlayerCardsToPDF = async ({
     familyId: player?.familyId,
     dateOfBirth: formatReportDob(player?.dateOfBirth),
     yskNo: player?.yskNo,
-    tShirtSize: player?.tShirtSize,
+    tShirtSize: formatTShirtLabel(player?.tShirtSize, player?.tShirtQuantity),
     region: getRegionCode(player?.region),
     council: getCouncilLabel(player?.council),
     photoInfo: thumbMap.get(imageRefKey(player?.photo)) || null,
