@@ -39,6 +39,14 @@ export const eventStatusText = (event) => {
   return "Scheduled";
 };
 
+/** Formats t-shirt size + count for tables/exports, e.g. `XL - (2)`. */
+export const formatTShirtLabel = (size, count) => {
+  const label = String(size || "").trim();
+  if (!label) return "—";
+  const qty = Math.max(1, Math.floor(Number(count) || 1));
+  return `${label} - (${qty})`;
+};
+
 const fullName = (person) =>
   `${person?.firstName || ""} ${person?.lastName || ""}`.trim();
 
@@ -81,7 +89,10 @@ export const buildPlayerRecord = (player) => {
       { label: "Date of birth", value: player?.dateOfBirth },
       { label: "Family ID", value: player?.familyId },
       { label: "YSK No", value: player?.yskNo },
-      { label: "T-shirt size", value: player?.tShirtSize },
+      {
+        label: "T-shirt",
+        value: formatTShirtLabel(player?.tShirtSize, player?.tShirtQuantity),
+      },
       { label: "Gender", value: toPascalCase(player?.gender) || "—" },
       { label: "Region", value: getRegionCode(player?.region) },
       { label: "Council", value: getCouncilLabel(player?.council) },
@@ -223,7 +234,7 @@ export const buildTeamRecord = (team) => {
           mobile: player.mobile || "",
           familyId: player.familyId || "",
           yskNo: player.yskNo || "",
-          tShirtSize: player.tShirtSize || "",
+          tShirtSize: formatTShirtLabel(player.tShirtSize, player.tShirtQuantity),
           gender: toPascalCase(player.gender) || "",
           photo: player.photo || null,
         };
@@ -245,7 +256,10 @@ export const buildTeamRecord = (team) => {
               yskNo: player.yskNo || "—",
               mobile: player.mobile || "—",
               gender: toPascalCase(player.gender) || "—",
-              tShirtSize: player.tShirtSize || "—",
+              tShirtSize: formatTShirtLabel(
+                player.tShirtSize,
+                player.tShirtQuantity,
+              ),
             })),
           },
         ]
@@ -289,7 +303,7 @@ const normalizeMatchTeam = (full, fallback) => {
             familyId: p.familyId != null ? String(p.familyId) : "",
             yskNo: p.yskNo != null ? String(p.yskNo) : "",
             gender: toPascalCase(p.gender) || "",
-            tShirtSize: p.tShirtSize != null ? String(p.tShirtSize) : "",
+            tShirtSize: formatTShirtLabel(p.tShirtSize, p.tShirtQuantity),
             photo: p.photo || null,
           };
         })

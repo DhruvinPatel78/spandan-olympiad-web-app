@@ -11,6 +11,7 @@ import CloseIcon from "@mui/icons-material/Close";
 import ModeEditIcon from "@mui/icons-material/ModeEdit";
 import PhotoPreviewModal from "./PhotoPreviewModal";
 import { getCouncilLabel, getRegionLabel } from "../../util/locationOptions";
+import { formatTShirtLabel } from "../../util/export/exportRecords";
 import toPascalCase from "../../util/toPascalCase";
 
 const initialsFromName = (firstName = "", lastName = "") => {
@@ -223,7 +224,7 @@ export default function PlayerSelectCard({
             </MetaItem>
             <Dot />
             <MetaItem icon={CheckroomOutlinedIcon}>
-              {player?.tShirtSize || "—"}
+              {formatTShirtLabel(player?.tShirtSize, player?.tShirtQuantity)}
             </MetaItem>
             <Dot />
             <MetaItem icon={PersonOutlineOutlinedIcon}>{genderLabel}</MetaItem>

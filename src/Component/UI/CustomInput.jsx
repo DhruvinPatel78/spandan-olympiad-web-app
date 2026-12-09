@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { IconButton, InputAdornment, TextField } from "@mui/material";
 import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
 import VisibilityOffOutlinedIcon from "@mui/icons-material/VisibilityOffOutlined";
@@ -46,12 +46,28 @@ const CustomInput = ({
   min,
   max,
   maxLength,
+  hideSpinButtons = false,
 }) => {
   const [showPassword, setShowPassword] = useState(false);
   const [dragActive, setDragActive] = useState(false);
+  const inputRef = useRef(null);
   const isPassword = type === "password";
   const isDate = type === "date" || type === "datetime-local";
   const isFile = type === "file";
+  const isNumber = type === "number";
+
+  // React's onWheel is passive, so browsers still change number values on scroll.
+  // Attach a non-passive native listener to fully block that behavior.
+  useEffect(() => {
+    if (!isNumber) return undefined;
+    const input = inputRef.current;
+    if (!input) return undefined;
+    const blockWheel = (event) => {
+      event.preventDefault();
+    };
+    input.addEventListener("wheel", blockWheel, { passive: false });
+    return () => input.removeEventListener("wheel", blockWheel);
+  }, [isNumber]);
 
   if (isFile) {
     const fileName = typeof value === "string" ? value : value?.name || "";
@@ -145,6 +161,21 @@ const CustomInput = ({
       disabled={disabled}
       required={required}
       autoComplete={autoComplete}
+      inputRef={inputRef}
+      sx={
+        hideSpinButtons && isNumber
+          ? {
+              "& input[type=number]": {
+                MozAppearance: "textfield",
+              },
+              "& input[type=number]::-webkit-outer-spin-button, & input[type=number]::-webkit-inner-spin-button":
+                {
+                  WebkitAppearance: "none",
+                  margin: 0,
+                },
+            }
+          : undefined
+      }
       slotProps={{
         inputLabel: isDate ? { shrink: true } : undefined,
         htmlInput: {

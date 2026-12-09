@@ -55,6 +55,7 @@ const emptyForm = {
   familyId: "",
   yskNo: "",
   tShirtSize: "M",
+  tShirtQuantity: 1,
   gender: "",
   region: "",
   council: "",
@@ -217,6 +218,11 @@ export default function PlayerFormModal({
         .required("Required"),
       yskNo: Yup.string().matches(/^\d*$/, "YSK number must contain numbers only"),
       tShirtSize: Yup.string().required("Required"),
+      tShirtQuantity: Yup.number()
+        .typeError("Must be a number")
+        .integer("Must be a whole number")
+        .min(1, "Minimum is 1")
+        .required("Required"),
       gender: Yup.string().required("Required"),
       region: Yup.string().required("Required"),
       council: Yup.string().required("Required"),
@@ -237,6 +243,7 @@ export default function PlayerFormModal({
           familyId: values.familyId.trim(),
           yskNo: values.yskNo.trim(),
           tShirtSize: values.tShirtSize,
+          tShirtQuantity: Math.max(1, Math.floor(Number(values.tShirtQuantity) || 1)),
           gender: values.gender,
           region: values.region.trim(),
           council: values.council.trim(),
@@ -303,6 +310,10 @@ export default function PlayerFormModal({
           familyId: editingRow.familyId || "",
           yskNo: editingRow.yskNo || "",
           tShirtSize: editingRow.tShirtSize || "M",
+          tShirtQuantity: Math.max(
+            1,
+            Math.floor(Number(editingRow.tShirtQuantity) || 1),
+          ),
           gender: editingRow.gender || "",
           region: editingRow.region || "",
           council: editingRow.council || "",
@@ -556,17 +567,68 @@ export default function PlayerFormModal({
                 }
                 required
               />
-              <CustomSelect
-                label="T-shirt size"
-                name="tShirtSize"
-                value={formik.values.tShirtSize}
-                onChange={formik.handleChange}
-                onBlur={formik.handleBlur}
-                error={formik.touched.tShirtSize && formik.errors.tShirtSize}
-                helperText={formik.touched.tShirtSize && formik.errors.tShirtSize}
-                options={T_SHIRT_OPTIONS}
-                required
-              />
+              <div className="grid grid-cols-2 gap-3">
+                <CustomSelect
+                  label="T-shirt size"
+                  name="tShirtSize"
+                  value={formik.values.tShirtSize}
+                  onChange={(event) => {
+                    const nextSize = event.target.value;
+                    formik.setFieldValue("tShirtSize", nextSize);
+                    if (!String(nextSize || "").trim()) {
+                      formik.setFieldValue("tShirtQuantity", 1);
+                    }
+                  }}
+                  onBlur={formik.handleBlur}
+                  error={formik.touched.tShirtSize && formik.errors.tShirtSize}
+                  helperText={
+                    formik.touched.tShirtSize && formik.errors.tShirtSize
+                  }
+                  options={T_SHIRT_OPTIONS}
+                  required
+                />
+                <CustomInput
+                  label="T-shirt Quantity"
+                  name="tShirtQuantity"
+                  type="text"
+                  inputMode="numeric"
+                  value={formik.values.tShirtQuantity}
+                  disabled={!String(formik.values.tShirtSize || "").trim()}
+                  onChange={(event) => {
+                    const digits = String(event.target.value || "").replace(
+                      /\D/g,
+                      "",
+                    );
+                    if (digits === "") {
+                      formik.setFieldValue("tShirtQuantity", "");
+                      return;
+                    }
+                    const next = Math.floor(Number(digits));
+                    formik.setFieldValue(
+                      "tShirtQuantity",
+                      Number.isFinite(next) ? Math.max(1, next) : 1,
+                    );
+                  }}
+                  onBlur={(event) => {
+                    formik.handleBlur(event);
+                    if (
+                      formik.values.tShirtQuantity === "" ||
+                      !Number.isFinite(Number(formik.values.tShirtQuantity))
+                    ) {
+                      formik.setFieldValue("tShirtQuantity", 1);
+                    }
+                  }}
+                  error={
+                    formik.touched.tShirtQuantity &&
+                    formik.errors.tShirtQuantity
+                  }
+                  helperText={
+                    formik.touched.tShirtQuantity &&
+                    formik.errors.tShirtQuantity
+                  }
+                  required
+                />
+              </div>
               <CustomSelect
                 label="Gender"
                 name="gender"
