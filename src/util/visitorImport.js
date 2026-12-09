@@ -38,6 +38,10 @@ const cellText = (value) => {
   return String(value).trim();
 };
 
+/** 00001 → 1, 000102 → 102, 000102-1 → 102-1 (keeps a lone 0). */
+const normalizeRegisterId = (value) =>
+  cellText(value).replace(/^0+(?=\d)/, "");
+
 const parseAccommodation = (value) => {
   const text = cellText(value).toLowerCase();
   if (!text) return false;
@@ -144,6 +148,8 @@ const rowsFromMatrix = (matrix = []) => {
         const needs = parseAccommodation(raw);
         visitor.hasAccommodation = needs;
         visitor.accommodation = needs;
+      } else if (field === "registerId") {
+        visitor.registerId = normalizeRegisterId(raw);
       } else {
         visitor[field] = cellText(raw);
       }
