@@ -518,7 +518,7 @@ const Visitors = ({ variant = "visitors" } = {}) => {
           if (res?.data) setViewRow(res.data);
         } else {
           if (!isAdmin || !editingRow?.id) return;
-          payload.registerId = values.registerId.trim();
+          payload.registerId = values.registerId.trim().replace(/^0+(?=\d)/, "");
           const res = await updateVisitor(editingRow.id, payload);
           const saved = res?.data || { ...editingRow, ...payload };
           setRows((prev) =>

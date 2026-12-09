@@ -113,7 +113,12 @@ export default function ExportProvider({ children }) {
               severity={notice.severity}
               variant="filled"
               onClose={() => setNotice(null)}
-              sx={{ width: "100%", maxWidth: 520 }}
+              sx={{
+                width: "100%",
+                maxWidth: 520,
+                overflow: "hidden",
+                "& .MuiAlert-message": { overflowWrap: "anywhere" },
+              }}
             >
               {notice.message}
             </Alert>

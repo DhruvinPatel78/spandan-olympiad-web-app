@@ -804,7 +804,7 @@ export const ACCOMMODATION_EXPORT_COLUMNS = [
   { header: "Address", key: "address", minWidth: 40 },
   { header: "Contact Person", key: "contactPersonName", minWidth: 20 },
   { header: "Contact Number", key: "contactPersonNumber", minWidth: 16 },
-  { header: "Teams", key: "teamCount", minWidth: 8, pdfWidth: 12 },
+  { header: "Teams", key: "teamCount", minWidth: 8, pdfWidth: 16 },
   { header: "Visitors", key: "visitorCount", minWidth: 9, pdfWidth: 14 },
 ];
 
