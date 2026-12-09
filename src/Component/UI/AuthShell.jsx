@@ -43,8 +43,10 @@ const AuthShell = ({
       </div>
     </Card>
 
-    <p className="mt-8 text-center text-xs text-ink-muted">
+    <p className="mt-8 text-center text-xs leading-relaxed text-ink-muted">
       © {new Date().getFullYear()} Spandan Olympiad
+      <br />
+      Developed By Dhruvin Ragani - Bardoli (DGR)
     </p>
   </div>
 );
