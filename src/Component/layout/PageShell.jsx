@@ -1,3 +1,4 @@
+import AppFooter from "./AppFooter";
 import AppHeader from "./AppHeader";
 
 const PageShell = ({ children, dense = false, className = "" }) => (
@@ -10,6 +11,7 @@ const PageShell = ({ children, dense = false, className = "" }) => (
     >
       {children}
     </main>
+    <AppFooter />
   </div>
 );
 
