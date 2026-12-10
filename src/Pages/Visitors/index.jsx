@@ -106,6 +106,22 @@ const regionQueryValues = (codes = []) => {
   return [...new Set(values)];
 };
 
+const toDateInputValue = (value) => {
+  const text = String(value || "").trim();
+  if (!text || /^\d{4}-\d{2}-\d{2}$/.test(text)) return text;
+  const match = text.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2}|\d{4})$/);
+  if (!match) return "";
+  const year = match[3].length === 2 ? `20${match[3]}` : match[3];
+  return `${year}-${match[2].padStart(2, "0")}-${match[1].padStart(2, "0")}`;
+};
+
+const fromDateInputValue = (value) => {
+  const text = String(value || "").trim();
+  const match = text.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return text;
+  return `${match[3]}-${match[2]}-${match[1].slice(-2)}`;
+};
+
 const emptyForm = {
   registerId: "",
   familyId: "",
@@ -137,11 +153,11 @@ const toFormValues = (row) => ({
   mobileNo: row?.mobileNo || "",
   membersDesignation: row?.membersDesignation || "",
   otherMembers: [],
-  dateOfArrival: row?.dateOfArrival || "",
+  dateOfArrival: toDateInputValue(row?.dateOfArrival),
   timeOfArrival: row?.timeOfArrival || "",
   modeOfTravel: row?.modeOfTravel || "",
   arrivalStation: row?.arrivalStation || "",
-  dateOfDeparture: row?.dateOfDeparture || "",
+  dateOfDeparture: toDateInputValue(row?.dateOfDeparture),
   timeOfDeparture: row?.timeOfDeparture || "",
   departureTravelMode: row?.departureTravelMode || "",
   departureStation: row?.departureStation || "",
@@ -462,7 +478,7 @@ const Visitors = ({ variant = "visitors" } = {}) => {
       memberName: Yup.string().trim().required("Required"),
       mobileNo: Yup.string()
         .trim()
-        .matches(/^(\+\d{1,3}[- ]?)?\d{10}$/, {
+        .matches(/^\d{10}$/, {
           message: "Enter a valid 10-digit mobile number",
           excludeEmptyString: true,
         }),
@@ -488,11 +504,11 @@ const Visitors = ({ variant = "visitors" } = {}) => {
                 .map((name) => String(name || "").trim())
                 .filter(Boolean)
             : undefined,
-        dateOfArrival: values.dateOfArrival.trim(),
+        dateOfArrival: fromDateInputValue(values.dateOfArrival),
         timeOfArrival: values.timeOfArrival.trim(),
         modeOfTravel: values.modeOfTravel.trim(),
         arrivalStation: values.arrivalStation.trim(),
-        dateOfDeparture: values.dateOfDeparture.trim(),
+        dateOfDeparture: fromDateInputValue(values.dateOfDeparture),
         timeOfDeparture: values.timeOfDeparture.trim(),
         departureTravelMode: values.departureTravelMode.trim(),
         departureStation: values.departureStation.trim(),
@@ -1320,8 +1336,16 @@ const Visitors = ({ variant = "visitors" } = {}) => {
               label="Mobile no"
               name="mobileNo"
               type="tel"
+              inputMode="numeric"
+              maxLength={10}
+              placeholder="10-digit mobile number"
               value={formik.values.mobileNo}
-              onChange={formik.handleChange}
+              onChange={(event) => {
+                formik.setFieldValue(
+                  "mobileNo",
+                  String(event.target.value || "").replace(/\D/g, "").slice(0, 10),
+                );
+              }}
               onBlur={formik.handleBlur}
               error={formik.touched.mobileNo && formik.errors.mobileNo}
               helperText={formik.touched.mobileNo && formik.errors.mobileNo}
@@ -1393,11 +1417,11 @@ const Visitors = ({ variant = "visitors" } = {}) => {
             <CustomInput
               label="Date of arrival"
               name="dateOfArrival"
+              type="date"
               value={formik.values.dateOfArrival}
               onChange={formik.handleChange}
               onBlur={formik.handleBlur}
               disabled={formik.isSubmitting}
-              placeholder="DD-MM-YY"
             />
             <CustomInput
               label="Time of arrival"
@@ -1427,11 +1451,11 @@ const Visitors = ({ variant = "visitors" } = {}) => {
             <CustomInput
               label="Date of departure"
               name="dateOfDeparture"
+              type="date"
               value={formik.values.dateOfDeparture}
               onChange={formik.handleChange}
               onBlur={formik.handleBlur}
               disabled={formik.isSubmitting}
-              placeholder="DD-MM-YY"
             />
             <CustomInput
               label="Time of departure"

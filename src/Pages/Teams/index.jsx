@@ -121,6 +121,7 @@ const Teams = () => {
       const res = await listPlayers({
         ids: player.id,
         includeTeams: 1,
+        includeAadhaar: 1,
         limit: 1,
       });
       const full = res?.data?.[0];
@@ -134,9 +135,22 @@ const Teams = () => {
     }
   };
 
-  const openPlayerEdit = (player) => {
+  const openPlayerEdit = async (player) => {
     if (!isAdmin || !player?.id) return;
-    setEditingPlayer(player);
+    if (player.aadharCard !== undefined) {
+      setEditingPlayer(player);
+      return;
+    }
+    try {
+      const res = await listPlayers({
+        ids: player.id,
+        includeAadhaar: 1,
+        limit: 1,
+      });
+      setEditingPlayer(res?.data?.[0] || player);
+    } catch {
+      setEditingPlayer(player);
+    }
   };
 
   const handlePlayerSaved = async (saved) => {
@@ -154,6 +168,7 @@ const Teams = () => {
         const res = await listPlayers({
           ids: saved.id,
           includeTeams: 1,
+          includeAadhaar: 1,
           limit: 1,
         });
         const full = res?.data?.[0];
@@ -539,17 +554,17 @@ const Teams = () => {
           alt: viewPlayerName || "Player photo",
         })
       }
-      className="mx-auto block cursor-zoom-in rounded-xl border border-line p-0"
+      className="mx-auto block h-40 w-40 shrink-0 cursor-zoom-in overflow-hidden rounded-xl border border-line bg-surface-muted p-0"
       aria-label="View player photo full screen"
     >
       <img
         src={viewPlayer.photo.url}
         alt={viewPlayerName || "Player photo"}
-        className="h-40 w-40 rounded-xl object-cover"
+        className="h-full w-full object-cover"
       />
     </button>
   ) : (
-    <div className="mx-auto flex h-40 w-40 items-center justify-center rounded-xl border border-line bg-surface-muted text-sm text-ink-muted">
+    <div className="mx-auto flex h-40 w-40 shrink-0 items-center justify-center rounded-xl border border-line bg-surface-muted text-sm text-ink-muted">
       No photo
     </div>
   );
@@ -571,17 +586,19 @@ const Teams = () => {
                 : "Aadhaar card",
             })
           }
-          className="mt-2 block w-full cursor-zoom-in rounded-xl border border-line p-0"
+          className="mt-2 block h-56 w-full cursor-zoom-in overflow-hidden rounded-xl border border-line bg-surface-muted p-0"
           aria-label="View Aadhaar full screen"
         >
           <img
             src={viewPlayer.aadharCard.url}
             alt="Aadhaar card"
-            className="max-h-56 w-full rounded-xl object-contain bg-surface-muted"
+            className="h-full w-full object-contain"
           />
         </button>
       ) : (
-        <p className="mt-2 text-sm text-ink-muted">No Aadhaar image</p>
+        <div className="mt-2 flex h-56 w-full items-center justify-center rounded-xl border border-line bg-surface-muted text-sm text-ink-muted">
+          No Aadhaar image
+        </div>
       )}
     </div>
   );

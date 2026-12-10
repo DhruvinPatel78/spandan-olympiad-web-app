@@ -24,6 +24,7 @@ import {
 import { deleteImage, uploadImage } from "../../util/imageApi";
 import { getAllAccommodations } from "../../util/accommodationApi";
 import { getAllSports } from "../../util/sportApi";
+import { listPlayers } from "../../util/playerApi";
 import { addTeam, getTeam, updateTeam } from "../../util/teamApi";
 import {
   findPlayerIdByName,
@@ -471,6 +472,24 @@ const AddTeam = () => {
     setPlayerPickerOpen(true);
   };
 
+  const openPlayerEdit = async (player) => {
+    if (!isAdmin || !player?.id) return;
+    if (player.aadharCard !== undefined) {
+      setEditingPlayer(player);
+      return;
+    }
+    try {
+      const res = await listPlayers({
+        ids: player.id,
+        includeAadhaar: 1,
+        limit: 1,
+      });
+      setEditingPlayer(res?.data?.[0] || player);
+    } catch {
+      setEditingPlayer(player);
+    }
+  };
+
   const resetCaptainSelection = () => {
     setCaptainId("");
     setViceCaptainId("");
@@ -913,7 +932,7 @@ const AddTeam = () => {
                       showRemove
                       onRemove={() => removeSelectedPlayer(player.id)}
                       onEdit={
-                        isAdmin ? () => setEditingPlayer(player) : undefined
+                        isAdmin ? () => openPlayerEdit(player) : undefined
                       }
                     />
                   ))}
@@ -966,7 +985,12 @@ const AddTeam = () => {
                 maxLength={10}
                 placeholder="10-digit mobile number"
                 value={formik.values.contactPersonNumber}
-                onChange={formik.handleChange}
+                onChange={(event) => {
+                  formik.setFieldValue(
+                    "contactPersonNumber",
+                    String(event.target.value || "").replace(/\D/g, "").slice(0, 10),
+                  );
+                }}
                 onBlur={formik.handleBlur}
                 error={
                   formik.touched.contactPersonNumber &&

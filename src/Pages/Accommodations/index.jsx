@@ -376,7 +376,12 @@ const Accommodations = () => {
               maxLength={10}
               placeholder="10-digit mobile number"
               value={formik.values.contactPersonNumber}
-              onChange={formik.handleChange}
+              onChange={(event) => {
+                formik.setFieldValue(
+                  "contactPersonNumber",
+                  String(event.target.value || "").replace(/\D/g, "").slice(0, 10),
+                );
+              }}
               onBlur={formik.handleBlur}
               error={
                 formik.touched.contactPersonNumber &&
