@@ -547,7 +547,12 @@ export default function PlayerFormModal({
                 maxLength={10}
                 placeholder="10-digit mobile number"
                 value={formik.values.mobile}
-                onChange={formik.handleChange}
+                onChange={(event) => {
+                  formik.setFieldValue(
+                    "mobile",
+                    String(event.target.value || "").replace(/\D/g, "").slice(0, 10),
+                  );
+                }}
                 onBlur={formik.handleBlur}
                 error={formik.touched.mobile && formik.errors.mobile}
                 helperText={formik.touched.mobile && formik.errors.mobile}
