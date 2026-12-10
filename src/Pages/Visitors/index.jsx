@@ -122,8 +122,15 @@ const fromDateInputValue = (value) => {
   return `${match[3]}-${match[2]}-${match[1].slice(-2)}`;
 };
 
+const MEMBER_TYPE_OPTIONS = [
+  { value: "SAMAJ", label: "SAMAJ" },
+  { value: "MAHILASANGH", label: "MAHILASANGH" },
+  { value: "YUVASANGH", label: "YUVASANGH" },
+];
+
 const emptyForm = {
   registerId: "",
+  memberType: "",
   familyId: "",
   memberName: "",
   regionName: "",
@@ -146,6 +153,7 @@ const emptyForm = {
 
 const toFormValues = (row) => ({
   registerId: row?.registerId || "",
+  memberType: row?.memberType || "",
   familyId: row?.familyId || "",
   memberName: row?.memberName || "",
   regionName: toRegionOptionValue(row?.regionName),
@@ -211,6 +219,7 @@ const Visitors = ({ variant = "visitors" } = {}) => {
   const [accommodationTargets, setAccommodationTargets] = useState([]);
   const [importOpen, setImportOpen] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [importMemberType, setImportMemberType] = useState("");
   const [importError, setImportError] = useState("");
   const [importResult, setImportResult] = useState(null);
   const [dragActive, setDragActive] = useState(false);
@@ -476,6 +485,7 @@ const Visitors = ({ variant = "visitors" } = {}) => {
           ? Yup.string().trim().required("Required")
           : Yup.string().trim(),
       memberName: Yup.string().trim().required("Required"),
+      memberType: Yup.string().trim().required("Required"),
       mobileNo: Yup.string()
         .trim()
         .matches(/^\d{10}$/, {
@@ -493,6 +503,7 @@ const Visitors = ({ variant = "visitors" } = {}) => {
       setFormError("");
       const payload = {
         familyId: values.familyId.trim(),
+        memberType: values.memberType,
         memberName: values.memberName.trim(),
         regionName: getRegionLabel(values.regionName.trim()) || values.regionName.trim(),
         city: values.city.trim(),
@@ -708,6 +719,7 @@ const Visitors = ({ variant = "visitors" } = {}) => {
   const closeImport = () => {
     if (importing) return;
     setImportOpen(false);
+    setImportMemberType("");
     setImportError("");
     setImportResult(null);
     setSelectedFileName("");
@@ -716,6 +728,10 @@ const Visitors = ({ variant = "visitors" } = {}) => {
 
   const runImport = async (file) => {
     if (!canImport || !file || importing) return;
+    if (!importMemberType) {
+      setImportError("Select a member type.");
+      return;
+    }
     setImporting(true);
     setImportError("");
     setImportResult(null);
@@ -725,7 +741,7 @@ const Visitors = ({ variant = "visitors" } = {}) => {
       if (!visitors.length) {
         throw new Error("No visitor rows found in that file.");
       }
-      const result = await bulkImportVisitors(visitors);
+      const result = await bulkImportVisitors(visitors, importMemberType);
       setImportResult({
         imported: Number(result?.imported) || 0,
         skipped: Number(result?.skipped) || 0,
@@ -814,6 +830,11 @@ const Visitors = ({ variant = "visitors" } = {}) => {
           key: "memberName",
           label: "Member name",
           render: (row) => row.memberName || "—",
+        },
+        {
+          key: "memberType",
+          label: "Member Type",
+          render: (row) => row.memberType || "—",
         },
         {
           key: "familyId",
@@ -938,6 +959,7 @@ const Visitors = ({ variant = "visitors" } = {}) => {
   const viewItems = viewRow
     ? [
         { label: "Register Id", value: viewRow.registerId },
+        { label: "Member Type", value: viewRow.memberType },
         { label: "Family Id", value: viewRow.familyId },
         { label: "Member name", value: viewRow.memberName },
         { label: "Region", value: getRegionLabel(viewRow.regionName) },
@@ -1025,6 +1047,7 @@ const Visitors = ({ variant = "visitors" } = {}) => {
                 <Button
                   icon={<UploadFileOutlinedIcon fontSize="small" />}
                   onClick={() => {
+                    setImportMemberType("");
                     setImportError("");
                     setImportResult(null);
                     setSelectedFileName("");
@@ -1294,7 +1317,7 @@ const Visitors = ({ variant = "visitors" } = {}) => {
               onBlur={formik.handleBlur}
               disabled={formik.isSubmitting}
             />
-            <div className="sm:col-span-2">
+            {/*<div className="sm:col-span-2">*/}
               <CustomInput
                 label="Member name"
                 name="memberName"
@@ -1308,7 +1331,20 @@ const Visitors = ({ variant = "visitors" } = {}) => {
                 required
                 disabled={formik.isSubmitting}
               />
-            </div>
+              <CustomSelect
+                  label="Member Type"
+                  name="memberType"
+                  value={formik.values.memberType}
+                  onChange={formik.handleChange}
+                  onBlur={formik.handleBlur}
+                  options={MEMBER_TYPE_OPTIONS}
+                  placeholder="Select member type"
+                  required
+                  error={formik.touched.memberType && formik.errors.memberType}
+                  helperText={formik.touched.memberType && formik.errors.memberType}
+                  disabled={formik.isSubmitting}
+              />
+            {/*</div>*/}
             <CustomAutocomplete
               label="Region"
               name="regionName"
@@ -1702,17 +1738,31 @@ const Visitors = ({ variant = "visitors" } = {}) => {
             <span className="font-semibold text-ink">12-2</span>. Duplicate
             Register Ids are skipped.
           </p>
+          <CustomSelect
+            label="Member Type"
+            name="importMemberType"
+            value={importMemberType}
+            onChange={(event) => {
+              setImportMemberType(event.target.value);
+              setImportError("");
+            }}
+            options={MEMBER_TYPE_OPTIONS}
+            placeholder="Select member type"
+            required
+            disabled={importing}
+            helperText=""
+          />
 
           <div
             className={`relative overflow-hidden rounded-2xl border-2 border-dashed transition ${
               dragActive
                 ? "border-primary bg-primary-soft"
                 : "border-line bg-surface-muted hover:border-primary hover:bg-primary-soft/60"
-            } ${importing ? "opacity-60" : ""}`}
+            } ${importing || !importMemberType ? "opacity-60" : ""}`}
             onDragEnter={(event) => {
               event.preventDefault();
               event.stopPropagation();
-              if (!importing) setDragActive(true);
+              if (!importing && importMemberType) setDragActive(true);
             }}
             onDragOver={(event) => {
               event.preventDefault();
@@ -1734,7 +1784,7 @@ const Visitors = ({ variant = "visitors" } = {}) => {
           >
             <button
               type="button"
-              disabled={importing}
+              disabled={importing || !importMemberType}
               onClick={() => fileInputRef.current?.click()}
               className="flex w-full flex-col items-center justify-center gap-1 px-4 py-10 text-center"
             >
