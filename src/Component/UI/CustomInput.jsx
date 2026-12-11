@@ -52,7 +52,7 @@ const CustomInput = ({
   const [dragActive, setDragActive] = useState(false);
   const inputRef = useRef(null);
   const isPassword = type === "password";
-  const isDate = type === "date" || type === "datetime-local";
+  const shouldShrinkLabel = type === "date" || type === "time" || type === "datetime-local";
   const isFile = type === "file";
   const isNumber = type === "number";
 
@@ -177,7 +177,7 @@ const CustomInput = ({
           : undefined
       }
       slotProps={{
-        inputLabel: isDate ? { shrink: true } : undefined,
+        inputLabel: shouldShrinkLabel ? { shrink: true } : undefined,
         htmlInput: {
           ...(inputMode ? { inputMode } : {}),
           ...(min !== undefined ? { min } : {}),

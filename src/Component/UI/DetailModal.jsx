@@ -58,6 +58,8 @@ export default function DetailModal({
   const [exporting, setExporting] = useState("");
   const [exportError, setExportError] = useState("");
   const hasTabs = Array.isArray(tabs) && tabs.length > 0;
+  const isPinned = stickyHeader || scrollBottomOnly;
+  const scrollBottomOnlyDesktop = scrollBottomOnly && !stickyHeader;
   const [activeTab, setActiveTab] = useState(tabs?.[0]?.id || "");
 
   useEffect(() => {
@@ -151,13 +153,13 @@ export default function DetailModal({
     exportable && (exportItems || items).length > 0 ? (
       <div
         className={`border-t border-line ${
-          stickyHeader
-            ? compact
-              ? "shrink-0 pt-3"
-              : "shrink-0 pt-4"
-            : `${compact ? "mt-3 pt-3" : "mt-5 pt-4"} ${
-                scrollBottomOnly ? "md:shrink-0" : ""
+          isPinned
+            ? `${compact ? "shrink-0 pt-3" : "shrink-0 pt-4"}${
+                scrollBottomOnlyDesktop ? " md:mt-3" : ""
               }`
+            : compact
+              ? "mt-3 pt-3"
+              : "mt-5 pt-4"
         }`}
       >
         {exportError ? (
@@ -199,7 +201,7 @@ export default function DetailModal({
           hasTabs
             ? "mt-0 border-t-0 pt-1"
             : ""
-        } ${scrollBottomOnly && !stickyHeader ? "md:shrink-0" : ""}`}
+        } ${scrollBottomOnlyDesktop ? "md:shrink-0" : ""}`}
       >
         {items.map((item) => (
           <DetailItem
@@ -218,7 +220,7 @@ export default function DetailModal({
           className={`border-t border-line ${
             compact ? "mt-3 pt-3" : "mt-5 pt-5"
           } ${
-            scrollBottomOnly && !stickyHeader
+            scrollBottomOnlyDesktop
               ? "md:flex md:min-h-0 md:flex-auto md:flex-col"
               : ""
           }`}
@@ -227,7 +229,7 @@ export default function DetailModal({
         </div>
       ) : null}
 
-      {!stickyHeader ? exportSection : null}
+      {!isPinned ? exportSection : null}
     </>
   );
 
@@ -248,19 +250,13 @@ export default function DetailModal({
       fullScreenOnMobile={fullScreenOnMobile}
       className={`min-h-0 flex-1 overscroll-contain ${
         compact ? "p-4 pt-5 sm:p-5" : "p-4 pt-6 sm:p-6 sm:pt-7"
-      } ${
-        stickyHeader
-          ? "overflow-hidden"
-          : scrollBottomOnly
-            ? "overflow-y-auto md:overflow-hidden"
-            : "overflow-y-auto"
-      }`}
+      } ${isPinned ? "overflow-hidden" : "overflow-y-auto"}`}
     >
       <button
         type="button"
         aria-label="Close"
         onClick={onClose}
-        className="absolute right-3 top-3 flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md p-2 text-primary hover:bg-primary-soft md:right-4 md:top-4 md:min-h-0 md:min-w-0 md:p-1"
+        className="absolute right-3 top-3 z-10 flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md p-2 text-primary hover:bg-primary-soft md:right-4 md:top-4 md:min-h-0 md:min-w-0 md:p-1"
       >
         <CloseIcon fontSize="small" />
       </button>
@@ -268,7 +264,7 @@ export default function DetailModal({
       {compact && topContent ? (
         <div
           className={`flex items-center gap-4 pr-8 ${
-            stickyHeader ? "shrink-0" : scrollBottomOnly ? "md:shrink-0" : ""
+            isPinned ? "shrink-0" : ""
           }`}
         >
           <div className="shrink-0">{topContent}</div>
@@ -277,19 +273,11 @@ export default function DetailModal({
       ) : (
         <>
           {topContent ? (
-            <div
-              className={`mb-4 pr-8 ${
-                stickyHeader ? "shrink-0" : scrollBottomOnly ? "md:shrink-0" : ""
-              }`}
-            >
+            <div className={`mb-4 pr-8 ${isPinned ? "shrink-0" : ""}`}>
               {topContent}
             </div>
           ) : null}
-          <div
-            className={
-              stickyHeader ? "shrink-0" : scrollBottomOnly ? "md:shrink-0" : ""
-            }
-          >
+          <div className={isPinned ? "shrink-0" : ""}>
             {titleBlock}
           </div>
         </>
@@ -298,7 +286,7 @@ export default function DetailModal({
       {hasTabs ? (
         <div
           className={`mt-4 flex gap-1 border-b border-line ${
-            stickyHeader ? "shrink-0" : ""
+            isPinned ? "shrink-0" : ""
           }`}
           role="tablist"
           aria-label="Detail sections"
@@ -325,10 +313,21 @@ export default function DetailModal({
         </div>
       ) : null}
 
-      {stickyHeader ? (
+      {isPinned ? (
         <>
-          <div className="mt-0 min-h-0 flex-1 overflow-y-auto overscroll-contain">
-            <div className={hasTabs ? "py-4" : "pb-4"}>{detailsBody}</div>
+          <div className={`mt-0 min-h-0 flex-1 overflow-y-auto overscroll-contain ${
+              scrollBottomOnlyDesktop
+                ? "md:flex md:flex-col md:overflow-hidden"
+                : ""
+            }`}
+          >
+            {scrollBottomOnlyDesktop ? (
+              <div className="pb-4 md:flex md:min-h-0 md:flex-1 md:flex-col md:pb-0">
+                {detailsBody}
+              </div>
+            ) : (
+              <div className={hasTabs ? "py-4" : "pb-4"}>{detailsBody}</div>
+            )}
           </div>
           {exportSection}
         </>
