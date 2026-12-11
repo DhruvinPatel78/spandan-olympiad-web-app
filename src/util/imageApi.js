@@ -102,13 +102,24 @@ const triggerBlobDownload = (blob, downloadName) => {
   setTimeout(() => URL.revokeObjectURL(blobUrl), 1500);
 };
 
-export const uploadImage = async (file, { folder, filename } = {}) => {
+export const uploadImage = async (
+  file,
+  { folder, filename, onProgress } = {},
+) => {
   const formData = new FormData();
   formData.append("image", file);
   if (folder) formData.append("folder", folder);
   if (filename) formData.append("filename", filename);
   const response = await axios.post("/image/upload", formData, {
     headers: { "Content-Type": "multipart/form-data" },
+    onUploadProgress: (event) => {
+      if (typeof onProgress !== "function" || !event.total) return;
+      const percent = Math.min(
+        100,
+        Math.max(0, Math.round((event.loaded * 100) / event.total)),
+      );
+      onProgress(percent);
+    },
   });
   return response.data;
 };

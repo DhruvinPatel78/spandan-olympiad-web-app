@@ -122,6 +122,25 @@ const fromDateInputValue = (value) => {
   return `${match[3]}-${match[2]}-${match[1].slice(-2)}`;
 };
 
+const toTimeInputValue = (value) => {
+  const text = String(value || "").trim();
+  if (!text) return "";
+  const match = text.match(/^(\d{1,2}):(\d{2})(?::\d{2})?(?:\s*(am|pm))?$/i);
+  if (!match) return "";
+  let hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  const meridiem = match[3]?.toLowerCase();
+  if (minutes > 59) return "";
+  if (meridiem) {
+    if (hours < 1 || hours > 12) return "";
+    if (meridiem === "am" && hours === 12) hours = 0;
+    else if (meridiem === "pm" && hours !== 12) hours += 12;
+  } else if (hours > 23) {
+    return "";
+  }
+  return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
+};
+
 const MEMBER_TYPE_OPTIONS = [
   { value: "SAMAJ", label: "SAMAJ" },
   { value: "MAHILASANGH", label: "MAHILASANGH" },
@@ -162,11 +181,11 @@ const toFormValues = (row) => ({
   membersDesignation: row?.membersDesignation || "",
   otherMembers: [],
   dateOfArrival: toDateInputValue(row?.dateOfArrival),
-  timeOfArrival: row?.timeOfArrival || "",
+  timeOfArrival: toTimeInputValue(row?.timeOfArrival),
   modeOfTravel: row?.modeOfTravel || "",
   arrivalStation: row?.arrivalStation || "",
   dateOfDeparture: toDateInputValue(row?.dateOfDeparture),
-  timeOfDeparture: row?.timeOfDeparture || "",
+  timeOfDeparture: toTimeInputValue(row?.timeOfDeparture),
   departureTravelMode: row?.departureTravelMode || "",
   departureStation: row?.departureStation || "",
   hasAccommodation: Boolean(row?.hasAccommodation),
@@ -1290,8 +1309,32 @@ const Visitors = ({ variant = "visitors" } = {}) => {
         title={formMode === "create" ? "Add visitor" : "Edit visitor"}
         maxWidth="720px"
         fullScreenOnMobile
+        footer={
+          <>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={closeForm}
+              disabled={formik.isSubmitting}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              form="visitor-form"
+              loading={formik.isSubmitting}
+              disabled={formMode === "create" && !formik.values.registerId}
+            >
+              {formMode === "create" ? "Add visitor" : "Update visitor"}
+            </Button>
+          </>
+        }
       >
-        <form onSubmit={formik.handleSubmit} className="flex flex-col gap-3">
+        <form
+          id="visitor-form"
+          onSubmit={formik.handleSubmit}
+          className="flex flex-col gap-3"
+        >
           {formError ? <p className="text-sm text-error">{formError}</p> : null}
           <div className="grid gap-3 sm:grid-cols-2">
             <CustomInput
@@ -1462,11 +1505,11 @@ const Visitors = ({ variant = "visitors" } = {}) => {
             <CustomInput
               label="Time of arrival"
               name="timeOfArrival"
+              type="time"
               value={formik.values.timeOfArrival}
               onChange={formik.handleChange}
               onBlur={formik.handleBlur}
               disabled={formik.isSubmitting}
-              placeholder="H:mm:ss"
             />
             <CustomInput
               label="Mode of travel"
@@ -1496,11 +1539,11 @@ const Visitors = ({ variant = "visitors" } = {}) => {
             <CustomInput
               label="Time of departure"
               name="timeOfDeparture"
+              type="time"
               value={formik.values.timeOfDeparture}
               onChange={formik.handleChange}
               onBlur={formik.handleBlur}
               disabled={formik.isSubmitting}
-              placeholder="H:mm:ss"
             />
             <CustomInput
               label="Departure travel mode"
@@ -1577,24 +1620,6 @@ const Visitors = ({ variant = "visitors" } = {}) => {
                 />
               </div>
             ) : null}
-          </div>
-
-          <div className="mt-1 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={closeForm}
-              disabled={formik.isSubmitting}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              loading={formik.isSubmitting}
-              disabled={formMode === "create" && !formik.values.registerId}
-            >
-              {formMode === "create" ? "Add visitor" : "Update visitor"}
-            </Button>
           </div>
         </form>
       </FormModal>

@@ -98,7 +98,7 @@ const theme = createTheme({
           "& .MuiInputLabel-root.Mui-focused": {
             color: tokens.primary,
           },
-          "& input[type='date']": {
+          "& input[type='date'], & input[type='time']": {
             minHeight: 22,
           },
         },

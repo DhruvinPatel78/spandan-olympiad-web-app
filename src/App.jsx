@@ -10,6 +10,7 @@ import { logout, setUser } from "./store/authSlice";
 import Login from "./Pages/Login";
 import ForgotPassword from "./Pages/ForgotPassword";
 import InstallPrompt from "./Component/UI/InstallPrompt";
+import PageLoader from "./Component/UI/PageLoader";
 
 const Dashboard = lazy(() => import("./Pages/Dashboard"));
 const Profile = lazy(() => import("./Pages/Profile"));
@@ -30,12 +31,6 @@ const RootRedirect = () => {
   return <Navigate to={loggedIn ? "/dashboard" : "/login"} replace />;
 };
 
-const RouteFallback = () => (
-  <div className="flex min-h-screen items-center justify-center bg-surface text-sm text-ink-muted">
-    Loading…
-  </div>
-);
-
 function App() {
   const dispatch = useDispatch();
   const token = useSelector((state) => state.auth.token);
@@ -52,7 +47,7 @@ function App() {
       <CssBaseline />
       <ExportProvider>
       <InstallPrompt />
-      <Suspense fallback={<RouteFallback />}>
+      <Suspense fallback={<PageLoader />}>
       <Routes>
         <Route path="/" element={<RootRedirect />} />
         <Route path="/login" element={<Login />} />

@@ -457,8 +457,28 @@ const Users = () => {
         onClose={closeForm}
         title={editingRow ? "Edit user" : "Add user"}
         maxWidth="520px"
+        footer={
+          <>
+            <Button variant="secondary" onClick={closeForm}>
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              form="user-form"
+              disabled={
+                !formik.isValid ||
+                usernameStatus.state === "exists" ||
+                usernameStatus.state === "checking"
+              }
+              loading={formik.isSubmitting}
+            >
+              {editingRow ? "Update user" : "Save user"}
+            </Button>
+          </>
+        }
       >
         <form
+          id="user-form"
           onSubmit={formik.handleSubmit}
           autoComplete="off"
           className="flex flex-col gap-5"
@@ -602,23 +622,6 @@ const Users = () => {
               options={PORTAL_USER_ROLE_OPTIONS}
               required
             />
-          </div>
-
-          <div className="flex flex-col-reverse gap-2 border-t border-line pt-4 sm:flex-row sm:justify-end">
-            <Button variant="secondary" onClick={closeForm}>
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              disabled={
-                !formik.isValid ||
-                usernameStatus.state === "exists" ||
-                usernameStatus.state === "checking"
-              }
-              loading={formik.isSubmitting}
-            >
-              {editingRow ? "Update user" : "Save user"}
-            </Button>
           </div>
         </form>
       </FormModal>
