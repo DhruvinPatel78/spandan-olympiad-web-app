@@ -566,6 +566,7 @@ const Events = () => {
             extraTables: buildEventExtraTables(viewRow, team1Full, team2Full),
           };
         }}
+        stickyHeader
         maxWidth="640px"
         fullScreenOnMobile
       />

@@ -361,7 +361,12 @@ const Profile = () => {
                   required={isAdmin}
                   disabled={!isAdmin}
                   value={formValues.mobile}
-                  onChange={formik.handleChange}
+                  onChange={(event) => {
+                    formik.setFieldValue(
+                      "mobile",
+                      String(event.target.value || "").replace(/\D/g, "").slice(0, 10),
+                    );
+                  }}
                   onBlur={formik.handleBlur}
                   error={isAdmin && touched.mobile && Boolean(errors.mobile)}
                   helperText={

@@ -5,7 +5,6 @@ import { useFormik } from "formik";
 import * as Yup from "yup";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import Switch from "@mui/material/Switch";
-import CloudUploadOutlinedIcon from "@mui/icons-material/CloudUploadOutlined";
 import { PageShell } from "../../Component/layout";
 import {
   Button,
@@ -14,6 +13,7 @@ import {
   CustomInput,
   CustomSelect,
   ImageCropModal,
+  ImageDropZone,
   LoadingSpinner,
   PageHeader,
   PlayerFormModal,
@@ -24,6 +24,7 @@ import {
 import { deleteImage, uploadImage } from "../../util/imageApi";
 import { getAllAccommodations } from "../../util/accommodationApi";
 import { getAllSports } from "../../util/sportApi";
+import { listPlayers } from "../../util/playerApi";
 import { addTeam, getTeam, updateTeam } from "../../util/teamApi";
 import {
   findPlayerIdByName,
@@ -107,8 +108,8 @@ const AddTeam = () => {
   const [photoPreview, setPhotoPreview] = useState("");
   const [photoFileName, setPhotoFileName] = useState("");
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [photoProgress, setPhotoProgress] = useState(null);
   const [cropState, setCropState] = useState(null);
-  const [dragActive, setDragActive] = useState(false);
   const [selectedPlayers, setSelectedPlayers] = useState([]);
   const [playerPickerOpen, setPlayerPickerOpen] = useState(false);
   const [editingPlayer, setEditingPlayer] = useState(null);
@@ -121,7 +122,6 @@ const AddTeam = () => {
 
   const savedRef = useRef(false);
   const photoRef = useRef(photo);
-  const photoInputRef = useRef(null);
   const sessionUploadsRef = useRef(new Set());
   const baselineRef = useRef({ photo: "" });
   photoRef.current = photo;
@@ -471,6 +471,24 @@ const AddTeam = () => {
     setPlayerPickerOpen(true);
   };
 
+  const openPlayerEdit = async (player) => {
+    if (!isAdmin || !player?.id) return;
+    if (player.aadharCard !== undefined) {
+      setEditingPlayer(player);
+      return;
+    }
+    try {
+      const res = await listPlayers({
+        ids: player.id,
+        includeAadhaar: 1,
+        limit: 1,
+      });
+      setEditingPlayer(res?.data?.[0] || player);
+    } catch {
+      setEditingPlayer(player);
+    }
+  };
+
   const resetCaptainSelection = () => {
     setCaptainId("");
     setViceCaptainId("");
@@ -549,6 +567,7 @@ const AddTeam = () => {
   const replaceAndUpload = async ({ file, previous }) => {
     setError("");
     setUploadingPhoto(true);
+    setPhotoProgress(0);
 
     const localPreview = file.type?.startsWith("image/")
       ? URL.createObjectURL(file)
@@ -570,6 +589,7 @@ const AddTeam = () => {
       const uploaded = await uploadImage(file, {
         folder: "team_images",
         filename: buildTeamFileBase(formik.values),
+        onProgress: setPhotoProgress,
       });
       const data = uploaded?.data || emptyFileRef();
       if (data.awsId) sessionUploadsRef.current.add(data.awsId);
@@ -591,6 +611,7 @@ const AddTeam = () => {
       setError(err.response?.data?.message || "Could not upload file.");
     } finally {
       setUploadingPhoto(false);
+      setPhotoProgress(null);
     }
   };
 
@@ -603,23 +624,6 @@ const AddTeam = () => {
     setError("");
     const src = URL.createObjectURL(file);
     setCropState({ src });
-  };
-
-  const handlePhotoSelect = (event) => {
-    const file = event.target.files?.[0] || null;
-    event.target.value = "";
-    openCropForFile(file);
-  };
-
-  const handlePhotoDrop = (event) => {
-    event.preventDefault();
-    event.stopPropagation();
-    setDragActive(false);
-    if (uploadingPhoto || formik.isSubmitting || cropState || loadingTeam) {
-      return;
-    }
-    const file = event.dataTransfer?.files?.[0] || null;
-    openCropForFile(file);
   };
 
   const handleCropConfirm = async (croppedFile) => {
@@ -656,93 +660,31 @@ const AddTeam = () => {
           <form onSubmit={formik.handleSubmit} className="flex flex-col gap-3">
             {error ? <p className="text-sm text-red-600">{error}</p> : null}
 
-            <div className="flex flex-col items-center gap-2">
-              <p className="w-full text-[13px] font-medium text-ink-muted">
-                Team image
-              </p>
-              <div
-                role="button"
-                tabIndex={0}
-                onClick={() => {
-                  if (uploadingPhoto || formik.isSubmitting || cropState) return;
-                  photoInputRef.current?.click();
-                }}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" || event.key === " ") {
-                    event.preventDefault();
-                    if (uploadingPhoto || formik.isSubmitting || cropState) {
-                      return;
-                    }
-                    photoInputRef.current?.click();
-                  }
-                }}
-                onDragEnter={(event) => {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  if (uploadingPhoto || formik.isSubmitting || cropState) return;
-                  setDragActive(true);
-                }}
-                onDragOver={(event) => {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  if (uploadingPhoto || formik.isSubmitting || cropState) return;
-                  setDragActive(true);
-                }}
-                onDragLeave={(event) => {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  setDragActive(false);
-                }}
-                onDrop={handlePhotoDrop}
-                className={`relative flex h-[200px] w-[200px] cursor-pointer flex-col items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed transition ${
-                  dragActive
-                    ? "border-primary bg-primary-soft"
-                    : "border-line bg-surface-muted hover:border-primary hover:bg-primary-soft/60"
-                } ${
-                  uploadingPhoto || formik.isSubmitting || cropState
-                    ? "pointer-events-none opacity-60"
-                    : ""
-                }`}
-                aria-label="Upload team image"
-              >
-                {photoPreview ? (
-                  <img
-                    src={photoPreview}
-                    alt="Team preview"
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
-                  <div className="flex flex-col items-center gap-2 px-4 text-center">
-                    <CloudUploadOutlinedIcon className="text-primary" />
-                    <p className="text-sm font-semibold text-primary">
-                      Drag & drop
-                    </p>
-                    <p className="text-xs text-ink-muted">
-                      or click to browse
-                      <br />
-                      200 × 200
-                    </p>
-                  </div>
-                )}
-                {uploadingPhoto ? (
-                  <div className="absolute inset-0 flex items-center justify-center bg-white/70 text-sm font-semibold text-primary">
-                    Uploading...
-                  </div>
-                ) : null}
-              </div>
-              <input
-                ref={photoInputRef}
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={handlePhotoSelect}
-              />
-              <p className="text-xs text-ink-muted">
-                {photo.awsId
-                  ? photoFileName || photo.name
-                  : "Square image recommended"}
-              </p>
-            </div>
+            <ImageDropZone
+              label="Team image"
+              name="teamPhoto"
+              previewUrl={photoPreview}
+              emptyHint={
+                <>
+                  or click to browse
+                  <br />
+                  200 × 200
+                </>
+              }
+              align="center"
+              frameClassName="h-[200px] w-[200px]"
+              disabled={formik.isSubmitting || Boolean(cropState) || loadingTeam}
+              uploading={uploadingPhoto}
+              progress={photoProgress}
+              helperText={
+                uploadingPhoto
+                  ? "Uploading team image..."
+                  : photo.awsId
+                    ? photoFileName || photo.name
+                    : "Square image recommended"
+              }
+              onFile={openCropForFile}
+            />
 
             <div className="grid gap-3 sm:grid-cols-2">
               <CustomInput
@@ -913,7 +855,7 @@ const AddTeam = () => {
                       showRemove
                       onRemove={() => removeSelectedPlayer(player.id)}
                       onEdit={
-                        isAdmin ? () => setEditingPlayer(player) : undefined
+                        isAdmin ? () => openPlayerEdit(player) : undefined
                       }
                     />
                   ))}
@@ -966,7 +908,12 @@ const AddTeam = () => {
                 maxLength={10}
                 placeholder="10-digit mobile number"
                 value={formik.values.contactPersonNumber}
-                onChange={formik.handleChange}
+                onChange={(event) => {
+                  formik.setFieldValue(
+                    "contactPersonNumber",
+                    String(event.target.value || "").replace(/\D/g, "").slice(0, 10),
+                  );
+                }}
                 onBlur={formik.handleBlur}
                 error={
                   formik.touched.contactPersonNumber &&

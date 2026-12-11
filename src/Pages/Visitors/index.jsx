@@ -106,8 +106,50 @@ const regionQueryValues = (codes = []) => {
   return [...new Set(values)];
 };
 
+const toDateInputValue = (value) => {
+  const text = String(value || "").trim();
+  if (!text || /^\d{4}-\d{2}-\d{2}$/.test(text)) return text;
+  const match = text.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2}|\d{4})$/);
+  if (!match) return "";
+  const year = match[3].length === 2 ? `20${match[3]}` : match[3];
+  return `${year}-${match[2].padStart(2, "0")}-${match[1].padStart(2, "0")}`;
+};
+
+const fromDateInputValue = (value) => {
+  const text = String(value || "").trim();
+  const match = text.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return text;
+  return `${match[3]}-${match[2]}-${match[1].slice(-2)}`;
+};
+
+const toTimeInputValue = (value) => {
+  const text = String(value || "").trim();
+  if (!text) return "";
+  const match = text.match(/^(\d{1,2}):(\d{2})(?::\d{2})?(?:\s*(am|pm))?$/i);
+  if (!match) return "";
+  let hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  const meridiem = match[3]?.toLowerCase();
+  if (minutes > 59) return "";
+  if (meridiem) {
+    if (hours < 1 || hours > 12) return "";
+    if (meridiem === "am" && hours === 12) hours = 0;
+    else if (meridiem === "pm" && hours !== 12) hours += 12;
+  } else if (hours > 23) {
+    return "";
+  }
+  return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
+};
+
+const MEMBER_TYPE_OPTIONS = [
+  { value: "SAMAJ", label: "SAMAJ" },
+  { value: "MAHILASANGH", label: "MAHILASANGH" },
+  { value: "YUVASANGH", label: "YUVASANGH" },
+];
+
 const emptyForm = {
   registerId: "",
+  memberType: "",
   familyId: "",
   memberName: "",
   regionName: "",
@@ -130,6 +172,7 @@ const emptyForm = {
 
 const toFormValues = (row) => ({
   registerId: row?.registerId || "",
+  memberType: row?.memberType || "",
   familyId: row?.familyId || "",
   memberName: row?.memberName || "",
   regionName: toRegionOptionValue(row?.regionName),
@@ -137,12 +180,12 @@ const toFormValues = (row) => ({
   mobileNo: row?.mobileNo || "",
   membersDesignation: row?.membersDesignation || "",
   otherMembers: [],
-  dateOfArrival: row?.dateOfArrival || "",
-  timeOfArrival: row?.timeOfArrival || "",
+  dateOfArrival: toDateInputValue(row?.dateOfArrival),
+  timeOfArrival: toTimeInputValue(row?.timeOfArrival),
   modeOfTravel: row?.modeOfTravel || "",
   arrivalStation: row?.arrivalStation || "",
-  dateOfDeparture: row?.dateOfDeparture || "",
-  timeOfDeparture: row?.timeOfDeparture || "",
+  dateOfDeparture: toDateInputValue(row?.dateOfDeparture),
+  timeOfDeparture: toTimeInputValue(row?.timeOfDeparture),
   departureTravelMode: row?.departureTravelMode || "",
   departureStation: row?.departureStation || "",
   hasAccommodation: Boolean(row?.hasAccommodation),
@@ -195,6 +238,7 @@ const Visitors = ({ variant = "visitors" } = {}) => {
   const [accommodationTargets, setAccommodationTargets] = useState([]);
   const [importOpen, setImportOpen] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [importMemberType, setImportMemberType] = useState("");
   const [importError, setImportError] = useState("");
   const [importResult, setImportResult] = useState(null);
   const [dragActive, setDragActive] = useState(false);
@@ -460,9 +504,10 @@ const Visitors = ({ variant = "visitors" } = {}) => {
           ? Yup.string().trim().required("Required")
           : Yup.string().trim(),
       memberName: Yup.string().trim().required("Required"),
+      memberType: Yup.string().trim().required("Required"),
       mobileNo: Yup.string()
         .trim()
-        .matches(/^(\+\d{1,3}[- ]?)?\d{10}$/, {
+        .matches(/^\d{10}$/, {
           message: "Enter a valid 10-digit mobile number",
           excludeEmptyString: true,
         }),
@@ -477,6 +522,7 @@ const Visitors = ({ variant = "visitors" } = {}) => {
       setFormError("");
       const payload = {
         familyId: values.familyId.trim(),
+        memberType: values.memberType,
         memberName: values.memberName.trim(),
         regionName: getRegionLabel(values.regionName.trim()) || values.regionName.trim(),
         city: values.city.trim(),
@@ -488,11 +534,11 @@ const Visitors = ({ variant = "visitors" } = {}) => {
                 .map((name) => String(name || "").trim())
                 .filter(Boolean)
             : undefined,
-        dateOfArrival: values.dateOfArrival.trim(),
+        dateOfArrival: fromDateInputValue(values.dateOfArrival),
         timeOfArrival: values.timeOfArrival.trim(),
         modeOfTravel: values.modeOfTravel.trim(),
         arrivalStation: values.arrivalStation.trim(),
-        dateOfDeparture: values.dateOfDeparture.trim(),
+        dateOfDeparture: fromDateInputValue(values.dateOfDeparture),
         timeOfDeparture: values.timeOfDeparture.trim(),
         departureTravelMode: values.departureTravelMode.trim(),
         departureStation: values.departureStation.trim(),
@@ -692,6 +738,7 @@ const Visitors = ({ variant = "visitors" } = {}) => {
   const closeImport = () => {
     if (importing) return;
     setImportOpen(false);
+    setImportMemberType("");
     setImportError("");
     setImportResult(null);
     setSelectedFileName("");
@@ -700,6 +747,10 @@ const Visitors = ({ variant = "visitors" } = {}) => {
 
   const runImport = async (file) => {
     if (!canImport || !file || importing) return;
+    if (!importMemberType) {
+      setImportError("Select a member type.");
+      return;
+    }
     setImporting(true);
     setImportError("");
     setImportResult(null);
@@ -709,7 +760,7 @@ const Visitors = ({ variant = "visitors" } = {}) => {
       if (!visitors.length) {
         throw new Error("No visitor rows found in that file.");
       }
-      const result = await bulkImportVisitors(visitors);
+      const result = await bulkImportVisitors(visitors, importMemberType);
       setImportResult({
         imported: Number(result?.imported) || 0,
         skipped: Number(result?.skipped) || 0,
@@ -798,6 +849,11 @@ const Visitors = ({ variant = "visitors" } = {}) => {
           key: "memberName",
           label: "Member name",
           render: (row) => row.memberName || "—",
+        },
+        {
+          key: "memberType",
+          label: "Member Type",
+          render: (row) => row.memberType || "—",
         },
         {
           key: "familyId",
@@ -922,6 +978,7 @@ const Visitors = ({ variant = "visitors" } = {}) => {
   const viewItems = viewRow
     ? [
         { label: "Register Id", value: viewRow.registerId },
+        { label: "Member Type", value: viewRow.memberType },
         { label: "Family Id", value: viewRow.familyId },
         { label: "Member name", value: viewRow.memberName },
         { label: "Region", value: getRegionLabel(viewRow.regionName) },
@@ -1009,6 +1066,7 @@ const Visitors = ({ variant = "visitors" } = {}) => {
                 <Button
                   icon={<UploadFileOutlinedIcon fontSize="small" />}
                   onClick={() => {
+                    setImportMemberType("");
                     setImportError("");
                     setImportResult(null);
                     setSelectedFileName("");
@@ -1251,8 +1309,32 @@ const Visitors = ({ variant = "visitors" } = {}) => {
         title={formMode === "create" ? "Add visitor" : "Edit visitor"}
         maxWidth="720px"
         fullScreenOnMobile
+        footer={
+          <>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={closeForm}
+              disabled={formik.isSubmitting}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              form="visitor-form"
+              loading={formik.isSubmitting}
+              disabled={formMode === "create" && !formik.values.registerId}
+            >
+              {formMode === "create" ? "Add visitor" : "Update visitor"}
+            </Button>
+          </>
+        }
       >
-        <form onSubmit={formik.handleSubmit} className="flex flex-col gap-3">
+        <form
+          id="visitor-form"
+          onSubmit={formik.handleSubmit}
+          className="flex flex-col gap-3"
+        >
           {formError ? <p className="text-sm text-error">{formError}</p> : null}
           <div className="grid gap-3 sm:grid-cols-2">
             <CustomInput
@@ -1278,7 +1360,7 @@ const Visitors = ({ variant = "visitors" } = {}) => {
               onBlur={formik.handleBlur}
               disabled={formik.isSubmitting}
             />
-            <div className="sm:col-span-2">
+            {/*<div className="sm:col-span-2">*/}
               <CustomInput
                 label="Member name"
                 name="memberName"
@@ -1292,7 +1374,20 @@ const Visitors = ({ variant = "visitors" } = {}) => {
                 required
                 disabled={formik.isSubmitting}
               />
-            </div>
+              <CustomSelect
+                  label="Member Type"
+                  name="memberType"
+                  value={formik.values.memberType}
+                  onChange={formik.handleChange}
+                  onBlur={formik.handleBlur}
+                  options={MEMBER_TYPE_OPTIONS}
+                  placeholder="Select member type"
+                  required
+                  error={formik.touched.memberType && formik.errors.memberType}
+                  helperText={formik.touched.memberType && formik.errors.memberType}
+                  disabled={formik.isSubmitting}
+              />
+            {/*</div>*/}
             <CustomAutocomplete
               label="Region"
               name="regionName"
@@ -1320,8 +1415,16 @@ const Visitors = ({ variant = "visitors" } = {}) => {
               label="Mobile no"
               name="mobileNo"
               type="tel"
+              inputMode="numeric"
+              maxLength={10}
+              placeholder="10-digit mobile number"
               value={formik.values.mobileNo}
-              onChange={formik.handleChange}
+              onChange={(event) => {
+                formik.setFieldValue(
+                  "mobileNo",
+                  String(event.target.value || "").replace(/\D/g, "").slice(0, 10),
+                );
+              }}
               onBlur={formik.handleBlur}
               error={formik.touched.mobileNo && formik.errors.mobileNo}
               helperText={formik.touched.mobileNo && formik.errors.mobileNo}
@@ -1393,20 +1496,20 @@ const Visitors = ({ variant = "visitors" } = {}) => {
             <CustomInput
               label="Date of arrival"
               name="dateOfArrival"
+              type="date"
               value={formik.values.dateOfArrival}
               onChange={formik.handleChange}
               onBlur={formik.handleBlur}
               disabled={formik.isSubmitting}
-              placeholder="DD-MM-YY"
             />
             <CustomInput
               label="Time of arrival"
               name="timeOfArrival"
+              type="time"
               value={formik.values.timeOfArrival}
               onChange={formik.handleChange}
               onBlur={formik.handleBlur}
               disabled={formik.isSubmitting}
-              placeholder="H:mm:ss"
             />
             <CustomInput
               label="Mode of travel"
@@ -1427,20 +1530,20 @@ const Visitors = ({ variant = "visitors" } = {}) => {
             <CustomInput
               label="Date of departure"
               name="dateOfDeparture"
+              type="date"
               value={formik.values.dateOfDeparture}
               onChange={formik.handleChange}
               onBlur={formik.handleBlur}
               disabled={formik.isSubmitting}
-              placeholder="DD-MM-YY"
             />
             <CustomInput
               label="Time of departure"
               name="timeOfDeparture"
+              type="time"
               value={formik.values.timeOfDeparture}
               onChange={formik.handleChange}
               onBlur={formik.handleBlur}
               disabled={formik.isSubmitting}
-              placeholder="H:mm:ss"
             />
             <CustomInput
               label="Departure travel mode"
@@ -1517,24 +1620,6 @@ const Visitors = ({ variant = "visitors" } = {}) => {
                 />
               </div>
             ) : null}
-          </div>
-
-          <div className="mt-1 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={closeForm}
-              disabled={formik.isSubmitting}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              loading={formik.isSubmitting}
-              disabled={formMode === "create" && !formik.values.registerId}
-            >
-              {formMode === "create" ? "Add visitor" : "Update visitor"}
-            </Button>
           </div>
         </form>
       </FormModal>
@@ -1678,17 +1763,31 @@ const Visitors = ({ variant = "visitors" } = {}) => {
             <span className="font-semibold text-ink">12-2</span>. Duplicate
             Register Ids are skipped.
           </p>
+          <CustomSelect
+            label="Member Type"
+            name="importMemberType"
+            value={importMemberType}
+            onChange={(event) => {
+              setImportMemberType(event.target.value);
+              setImportError("");
+            }}
+            options={MEMBER_TYPE_OPTIONS}
+            placeholder="Select member type"
+            required
+            disabled={importing}
+            helperText=""
+          />
 
           <div
             className={`relative overflow-hidden rounded-2xl border-2 border-dashed transition ${
               dragActive
                 ? "border-primary bg-primary-soft"
                 : "border-line bg-surface-muted hover:border-primary hover:bg-primary-soft/60"
-            } ${importing ? "opacity-60" : ""}`}
+            } ${importing || !importMemberType ? "opacity-60" : ""}`}
             onDragEnter={(event) => {
               event.preventDefault();
               event.stopPropagation();
-              if (!importing) setDragActive(true);
+              if (!importing && importMemberType) setDragActive(true);
             }}
             onDragOver={(event) => {
               event.preventDefault();
@@ -1710,7 +1809,7 @@ const Visitors = ({ variant = "visitors" } = {}) => {
           >
             <button
               type="button"
-              disabled={importing}
+              disabled={importing || !importMemberType}
               onClick={() => fileInputRef.current?.click()}
               className="flex w-full flex-col items-center justify-center gap-1 px-4 py-10 text-center"
             >

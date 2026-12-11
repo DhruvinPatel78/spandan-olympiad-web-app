@@ -23,9 +23,12 @@ export const listVisitors = async (params = {}) => {
 };
 listVisitors.cacheScope = "visitor:list";
 
-export const bulkImportVisitors = async (visitors) => {
+export const bulkImportVisitors = async (visitors, memberType) => {
   bustVisitorCaches();
-  const response = await axios.post("/visitor/bulk-import", { visitors });
+  const response = await axios.post("/visitor/bulk-import", {
+    visitors,
+    memberType,
+  });
   return response.data;
 };
 

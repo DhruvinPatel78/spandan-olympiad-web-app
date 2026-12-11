@@ -132,6 +132,8 @@ export default function PlayerFormModal({
   const [aadharFileName, setAadharFileName] = useState("");
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [uploadingAadhar, setUploadingAadhar] = useState(false);
+  const [photoProgress, setPhotoProgress] = useState(null);
+  const [aadharProgress, setAadharProgress] = useState(null);
   const [cropState, setCropState] = useState(null);
   const [yskStatus, setYskStatus] = useState("idle");
 
@@ -161,6 +163,8 @@ export default function PlayerFormModal({
     setAadharFileName("");
     setUploadingPhoto(false);
     setUploadingAadhar(false);
+    setPhotoProgress(null);
+    setAadharProgress(null);
     closeCropModal();
     sessionUploadsRef.current = new Set();
     baselineRef.current = { photo: "", aadhar: "" };
@@ -373,9 +377,11 @@ export default function PlayerFormModal({
     setPreview,
     setDisplayName,
     setUploading,
+    setProgress,
   }) => {
     setError("");
     setUploading(true);
+    setProgress(0);
 
     const localPreview = file.type?.startsWith("image/")
       ? URL.createObjectURL(file)
@@ -394,7 +400,11 @@ export default function PlayerFormModal({
         sessionUploadsRef.current.delete(previous.awsId);
       }
 
-      const uploaded = await uploadImage(file, { folder, filename });
+      const uploaded = await uploadImage(file, {
+        folder,
+        filename,
+        onProgress: setProgress,
+      });
       const data = uploaded?.data || emptyFileRef();
       if (data.awsId) {
         sessionUploadsRef.current.add(data.awsId);
@@ -417,6 +427,7 @@ export default function PlayerFormModal({
       setError(err.response?.data?.message || "Could not upload file.");
     } finally {
       setUploading(false);
+      setProgress(null);
     }
   };
 
@@ -470,6 +481,7 @@ export default function PlayerFormModal({
         setPreview: setPhotoPreview,
         setDisplayName: setPhotoFileName,
         setUploading: setUploadingPhoto,
+        setProgress: setPhotoProgress,
       });
       return;
     }
@@ -483,6 +495,7 @@ export default function PlayerFormModal({
       setPreview: setAadharPreview,
       setDisplayName: setAadharFileName,
       setUploading: setUploadingAadhar,
+      setProgress: setAadharProgress,
     });
   };
 
@@ -496,8 +509,37 @@ export default function PlayerFormModal({
         title={editingRow ? "Edit player" : "Add player"}
         maxWidth="720px"
         fullScreenOnMobile
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              onClick={() => handleClose()}
+              disabled={
+                formik.isSubmitting || uploadingPhoto || uploadingAadhar
+              }
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              form="player-form"
+              disabled={
+                !formik.isValid ||
+                yskStatus === "taken" ||
+                yskStatus === "checking" ||
+                uploadingPhoto ||
+                uploadingAadhar ||
+                Boolean(cropState)
+              }
+              loading={formik.isSubmitting}
+            >
+              {editingRow ? "Update player" : "Save player"}
+            </Button>
+          </>
+        }
       >
         <form
+          id="player-form"
           onSubmit={formik.handleSubmit}
           autoComplete="off"
           className="flex flex-col gap-5"
@@ -547,7 +589,12 @@ export default function PlayerFormModal({
                 maxLength={10}
                 placeholder="10-digit mobile number"
                 value={formik.values.mobile}
-                onChange={formik.handleChange}
+                onChange={(event) => {
+                  formik.setFieldValue(
+                    "mobile",
+                    String(event.target.value || "").replace(/\D/g, "").slice(0, 10),
+                  );
+                }}
                 onBlur={formik.handleBlur}
                 error={formik.touched.mobile && formik.errors.mobile}
                 helperText={formik.touched.mobile && formik.errors.mobile}
@@ -733,12 +780,15 @@ export default function PlayerFormModal({
                   Boolean(cropState)
                 }
                 uploading={uploadingPhoto}
+                progress={photoProgress}
                 helperText={
                   !canUploadImages
                     ? "Fill all fields above to enable photo upload."
-                    : photo.awsId
-                      ? photoFileName || photo.name
-                      : " "
+                    : uploadingPhoto
+                      ? "Uploading photo..."
+                      : photo.awsId
+                        ? photoFileName || photo.name
+                        : " "
                 }
                 onFile={handlePhotoFile}
               />
@@ -754,42 +804,19 @@ export default function PlayerFormModal({
                   Boolean(cropState)
                 }
                 uploading={uploadingAadhar}
+                progress={aadharProgress}
                 helperText={
                   !canUploadImages
                     ? "Fill all fields above to enable Aadhaar upload."
-                    : aadharCard.awsId
-                      ? aadharFileName || aadharCard.name
-                      : " "
+                    : uploadingAadhar
+                      ? "Uploading Aadhaar..."
+                      : aadharCard.awsId
+                        ? aadharFileName || aadharCard.name
+                        : " "
                 }
                 onFile={handleAadharFile}
               />
             </div>
-          </div>
-
-          <div className="flex flex-col-reverse gap-2 border-t border-line pt-4 sm:flex-row sm:justify-end">
-            <Button
-              variant="secondary"
-              onClick={() => handleClose()}
-              disabled={
-                formik.isSubmitting || uploadingPhoto || uploadingAadhar
-              }
-            >
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              disabled={
-                !formik.isValid ||
-                yskStatus === "taken" ||
-                yskStatus === "checking" ||
-                uploadingPhoto ||
-                uploadingAadhar ||
-                Boolean(cropState)
-              }
-              loading={formik.isSubmitting}
-            >
-              {editingRow ? "Update player" : "Save player"}
-            </Button>
           </div>
         </form>
       </FormModal>

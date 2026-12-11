@@ -199,6 +199,7 @@ export default function VisitorMobileCard({
             </>
           ) : (
             <>
+              <Field label="Member Type">{visitor?.memberType || "—"}</Field>
               <Field label="Mobile">{visitor?.mobileNo || "—"}</Field>
               <Field label="Region">{region}</Field>
               <Field label="City">{visitor?.city || "—"}</Field>

@@ -334,9 +334,31 @@ const Accommodations = () => {
         onClose={closeForm}
         title={editingRow ? "Edit accommodation" : "Add accommodation"}
         maxWidth="520px"
-        fullScreenOnMobile
+        footer={
+          <>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={closeForm}
+              disabled={formik.isSubmitting}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              form="accommodation-form"
+              loading={formik.isSubmitting}
+            >
+              {editingRow ? "Update accommodation" : "Save accommodation"}
+            </Button>
+          </>
+        }
       >
-        <form onSubmit={formik.handleSubmit} className="flex flex-col gap-3">
+        <form
+          id="accommodation-form"
+          onSubmit={formik.handleSubmit}
+          className="flex flex-col gap-3"
+        >
           {formError ? <p className="text-sm text-error">{formError}</p> : null}
           <CustomInput
             label="Name"
@@ -376,7 +398,12 @@ const Accommodations = () => {
               maxLength={10}
               placeholder="10-digit mobile number"
               value={formik.values.contactPersonNumber}
-              onChange={formik.handleChange}
+              onChange={(event) => {
+                formik.setFieldValue(
+                  "contactPersonNumber",
+                  String(event.target.value || "").replace(/\D/g, "").slice(0, 10),
+                );
+              }}
               onBlur={formik.handleBlur}
               error={
                 formik.touched.contactPersonNumber &&
@@ -387,20 +414,6 @@ const Accommodations = () => {
                 formik.errors.contactPersonNumber
               }
             />
-          </div>
-
-          <div className="mt-1 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={closeForm}
-              disabled={formik.isSubmitting}
-            >
-              Cancel
-            </Button>
-            <Button type="submit" loading={formik.isSubmitting}>
-              {editingRow ? "Update accommodation" : "Save accommodation"}
-            </Button>
           </div>
         </form>
       </FormModal>

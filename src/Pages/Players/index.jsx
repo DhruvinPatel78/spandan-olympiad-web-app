@@ -112,6 +112,7 @@ const Players = () => {
             const res = await listPlayers({
                 ids: row.id,
                 includeTeams: 1,
+                includeAadhaar: 1,
                 limit: 1,
             });
             const full = res?.data?.[0];
@@ -220,10 +221,19 @@ const Players = () => {
         setOpen(true);
     };
 
-    const openEdit = (row) => {
-        if (!isAdmin) return;
-        setEditingRow(row);
+    const openEdit = async (row) => {
+        if (!isAdmin || !row?.id) return;
         setError("");
+        try {
+            const res = await listPlayers({
+                ids: row.id,
+                includeAadhaar: 1,
+                limit: 1,
+            });
+            setEditingRow(res?.data?.[0] || row);
+        } catch {
+            setEditingRow(row);
+        }
         setOpen(true);
     };
 
@@ -377,17 +387,17 @@ const Players = () => {
                     alt: viewName || "Player photo",
                 })
             }
-            className="mx-auto block cursor-zoom-in rounded-xl border border-line p-0"
+            className="mx-auto block h-40 w-40 shrink-0 cursor-zoom-in overflow-hidden rounded-xl border border-line bg-surface-muted p-0"
             aria-label="View player photo full screen"
         >
             <img
                 src={viewRow.photo.url}
                 alt={viewName || "Player photo"}
-                className="h-40 w-40 rounded-xl object-cover"
+                className="h-full w-full object-cover"
             />
         </button>
     ) : (
-        <div className="mx-auto flex h-40 w-40 items-center justify-center rounded-xl border border-line bg-surface-muted text-sm text-ink-muted">
+        <div className="mx-auto flex h-40 w-40 shrink-0 items-center justify-center rounded-xl border border-line bg-surface-muted text-sm text-ink-muted">
             No photo
         </div>
     );
@@ -407,17 +417,19 @@ const Players = () => {
                             alt: viewName ? `${viewName} Aadhaar` : "Aadhaar card",
                         })
                     }
-                    className="mt-2 block w-full cursor-zoom-in rounded-xl border border-line p-0"
+                    className="mt-2 block h-56 w-full cursor-zoom-in overflow-hidden rounded-xl border border-line bg-surface-muted p-0"
                     aria-label="View Aadhaar full screen"
                 >
                     <img
                         src={viewRow.aadharCard.url}
                         alt="Aadhaar card"
-                        className="max-h-56 w-full rounded-xl object-contain bg-surface-muted"
+                        className="h-full w-full object-contain"
                     />
                 </button>
             ) : (
-                <p className="mt-2 text-sm text-ink-muted">No Aadhaar image</p>
+                <div className="mt-2 flex h-56 w-full items-center justify-center rounded-xl border border-line bg-surface-muted text-sm text-ink-muted">
+                    No Aadhaar image
+                </div>
             )}
         </div>
     );

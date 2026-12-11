@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { CircularProgress, LinearProgress } from "@mui/material";
 import CloudUploadOutlinedIcon from "@mui/icons-material/CloudUploadOutlined";
 
 export default function ImageDropZone({
@@ -9,12 +10,16 @@ export default function ImageDropZone({
   helperText = "",
   disabled = false,
   uploading = false,
+  progress = null,
+  align = "left",
   frameClassName = "aspect-[35/45] w-36",
   onFile,
 }) {
   const inputRef = useRef(null);
   const [dragActive, setDragActive] = useState(false);
   const blocked = disabled || uploading;
+  const centered = align === "center";
+  const hasProgress = typeof progress === "number" && progress > 0 && progress < 100;
 
   const openPicker = () => {
     if (blocked) return;
@@ -48,14 +53,19 @@ export default function ImageDropZone({
   };
 
   return (
-    <div className="w-full">
-      <p className="mb-1.5 text-[13px] font-medium text-ink-muted">{label}</p>
+    <div className={centered ? "flex w-full flex-col items-center" : "w-full"}>
+      <p className={`mb-1.5 text-[13px] font-medium text-ink-muted ${
+          centered ? "w-full" : ""
+        }`}
+      >
+        {label}
+      </p>
       <div
         className={`relative overflow-hidden rounded-2xl border-2 border-dashed transition ${frameClassName} ${
-          dragActive
+          uploading || dragActive
             ? "border-primary bg-primary-soft"
             : "border-line bg-surface-muted hover:border-primary hover:bg-primary-soft/60"
-        } ${blocked ? "opacity-60" : ""}`}
+        } ${disabled && !uploading ? "opacity-60" : ""}`}
       >
         {previewUrl ? (
           <img
@@ -111,7 +121,7 @@ export default function ImageDropZone({
               : ""
           }`}
         >
-          {previewUrl ? (
+          {previewUrl && !uploading ? (
             <span className="pointer-events-none mb-2 rounded-full bg-black/65 px-2.5 py-1 text-[11px] font-semibold text-white">
               {dragActive ? "Drop to replace" : "Drag & drop to replace"}
             </span>
@@ -119,8 +129,38 @@ export default function ImageDropZone({
         </div>
 
         {uploading ? (
-          <div className="absolute inset-0 z-20 flex items-center justify-center bg-white/75 text-sm font-semibold text-primary">
-            Uploading...
+          <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 bg-white/85 px-3 text-center backdrop-blur-[2px]"
+            role="status"
+            aria-live="polite"
+            aria-busy="true"
+          >
+            <CircularProgress
+              size={28}
+              thickness={4}
+              sx={{ color: "var(--color-primary)" }}
+            />
+            <span className="text-xs font-semibold text-primary">
+              {hasProgress
+                ? `Uploading ${progress}%`
+                : progress === 100
+                  ? "Saving..."
+                  : "Uploading..."}
+            </span>
+            <LinearProgress
+              variant={hasProgress ? "determinate" : "indeterminate"}
+              value={hasProgress ? progress : 0}
+              sx={{
+                width: "100%",
+                maxWidth: 120,
+                height: 4,
+                borderRadius: 999,
+                backgroundColor: "var(--color-primary-soft)",
+                "& .MuiLinearProgress-bar": {
+                  borderRadius: 999,
+                  backgroundColor: "var(--color-primary)",
+                },
+              }}
+            />
           </div>
         ) : null}
       </div>
@@ -138,7 +178,12 @@ export default function ImageDropZone({
           acceptFile(file);
         }}
       />
-      <p className="mt-1 min-h-[20px] text-xs text-ink-muted">{helperText || " "}</p>
+      <p className={`mt-1 min-h-[20px] text-xs text-ink-muted ${
+          centered ? "text-center" : ""
+        }`}
+      >
+        {helperText || " "}
+      </p>
     </div>
   );
 }

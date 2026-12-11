@@ -65,6 +65,8 @@ export default function AppModal({
                 width: width || "100%",
                 height: height || undefined,
                 maxHeight: height || undefined,
+                borderBottomLeftRadius: 0,
+                borderBottomRightRadius: 0,
               },
         }}
       >
@@ -81,6 +83,7 @@ export function FormModal({
   onClose,
   title,
   children,
+  footer = null,
   maxWidth = "600px",
   width,
   height,
@@ -118,6 +121,11 @@ export function FormModal({
       >
         {children}
       </div>
+      {footer ? (
+        <div className="mt-3 flex shrink-0 flex-col-reverse gap-2 border-t border-line pt-4 sm:flex-row sm:justify-end">
+          {footer}
+        </div>
+      ) : null}
     </AppModal>
   );
 }
