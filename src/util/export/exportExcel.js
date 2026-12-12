@@ -6,6 +6,7 @@ import {
   imageRefKey,
   preloadThumbnails,
 } from "./exportHelpers";
+import { excelItemParts } from "./exportRecords";
 import { throwIfAborted } from "./exportService";
 
 const ExcelWorkbook = ExcelJS?.Workbook || ExcelJS?.default?.Workbook;
@@ -359,10 +360,12 @@ export const exportRecordToExcel = async ({
   ];
   const thumbMap = refs.length ? await preloadThumbnails(refs) : new Map();
 
-  const detailRows = items.map((item) => ({
-    field: String(item.label || "—"),
-    value: String(item.value ?? "—") || "—",
-  }));
+  const detailRows = items.flatMap((item) =>
+    excelItemParts(item).map((part) => ({
+      field: String(part.label || "—"),
+      value: String(part.value ?? "—") || "—",
+    })),
+  );
   if (badge) {
     detailRows.unshift({ field: "Status", value: String(badge) });
   }
