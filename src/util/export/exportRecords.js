@@ -39,13 +39,25 @@ export const eventStatusText = (event) => {
   return "Scheduled";
 };
 
-/** Formats t-shirt size + count for tables/exports, e.g. `XL - (2)`. */
+/** Formats t-shirt size + count for tables/PDFs, e.g. `XL - (2)`. */
 export const formatTShirtLabel = (size, count) => {
   const label = String(size || "").trim();
   if (!label) return "—";
   const qty = Math.max(1, Math.floor(Number(count) || 1));
   return `${label} - (${qty})`;
 };
+
+/** Excel cells: size and quantity in their own columns. */
+const tShirtExcelCells = (size, count) => {
+  const label = String(size || "").trim();
+  if (!label) return { tShirtSize: "—", tShirtQuantity: "—" };
+  const qty = Math.max(1, Math.floor(Number(count) || 1));
+  return { tShirtSize: label, tShirtQuantity: String(qty) };
+};
+
+/** Detail items may list extra Excel-only columns (PDF/UI keep `label`/`value`). */
+export const excelItemParts = (item) =>
+  Array.isArray(item?.excel) && item.excel.length ? item.excel : [item];
 
 const fullName = (person) =>
   `${person?.firstName || ""} ${person?.lastName || ""}`.trim();
@@ -79,6 +91,7 @@ export const buildPlayerRecord = (player) => {
           photo: team?.photo || null,
         }))
     : [];
+  const shirt = tShirtExcelCells(player?.tShirtSize, player?.tShirtQuantity);
   return {
     recordType: "player",
     title: name || "Player details",
@@ -92,6 +105,10 @@ export const buildPlayerRecord = (player) => {
       {
         label: "T-shirt",
         value: formatTShirtLabel(player?.tShirtSize, player?.tShirtQuantity),
+        excel: [
+          { label: "T-shirt size", value: shirt.tShirtSize },
+          { label: "T-shirt Quantity", value: shirt.tShirtQuantity },
+        ],
       },
       { label: "Gender", value: toPascalCase(player?.gender) || "—" },
       { label: "Region", value: getRegionCode(player?.region) },
@@ -131,7 +148,8 @@ const TEAM_PLAYER_COLUMNS = [
   { header: "YSK No", key: "yskNo", minWidth: 14 },
   { header: "Mobile", key: "mobile", minWidth: 14 },
   { header: "Gender", key: "gender", minWidth: 10 },
-  { header: "T-Shirt", key: "tShirtSize", minWidth: 10 },
+  { header: "T-shirt size", key: "tShirtSize", minWidth: 12 },
+  { header: "T-shirt Quantity", key: "tShirtQuantity", minWidth: 16 },
 ];
 
 export const buildTeamRecord = (team) => {
@@ -256,10 +274,7 @@ export const buildTeamRecord = (team) => {
               yskNo: player.yskNo || "—",
               mobile: player.mobile || "—",
               gender: toPascalCase(player.gender) || "—",
-              tShirtSize: formatTShirtLabel(
-                player.tShirtSize,
-                player.tShirtQuantity,
-              ),
+              ...tShirtExcelCells(player.tShirtSize, player.tShirtQuantity),
             })),
           },
         ]
@@ -303,7 +318,8 @@ const normalizeMatchTeam = (full, fallback) => {
             familyId: p.familyId != null ? String(p.familyId) : "",
             yskNo: p.yskNo != null ? String(p.yskNo) : "",
             gender: toPascalCase(p.gender) || "",
-            tShirtSize: formatTShirtLabel(p.tShirtSize, p.tShirtQuantity),
+            tShirtSize: String(p.tShirtSize || "").trim(),
+            tShirtQuantity: p.tShirtQuantity,
             photo: p.photo || null,
           };
         })
@@ -366,7 +382,7 @@ export const buildEventExtraTables = (event, team1Full, team2Full) => {
         yskNo: player.yskNo || "—",
         mobile: player.mobile || "—",
         gender: player.gender || "—",
-        tShirtSize: player.tShirtSize || "—",
+        ...tShirtExcelCells(player.tShirtSize, player.tShirtQuantity),
       })),
     };
   });
@@ -1185,7 +1201,9 @@ export const recordsToSheets = ({
   const itemLabels = [];
   records.forEach((record) => {
     (record.items || []).forEach((item) => {
-      if (!itemLabels.includes(item.label)) itemLabels.push(item.label);
+      excelItemParts(item).forEach((part) => {
+        if (!itemLabels.includes(part.label)) itemLabels.push(part.label);
+      });
     });
   });
   const hasSubtitle = records.some((record) => record.subtitle);
@@ -1226,8 +1244,14 @@ export const recordsToSheets = ({
       __badge: cellText(record.badge),
     };
     itemLabels.forEach((label, idx) => {
-      const item = (record.items || []).find((entry) => entry.label === label);
-      row[`item_${idx}`] = cellText(item?.value);
+      let value;
+      (record.items || []).some((item) => {
+        const part = excelItemParts(item).find((entry) => entry.label === label);
+        if (!part) return false;
+        value = part.value;
+        return true;
+      });
+      row[`item_${idx}`] = cellText(value);
     });
     return row;
   });
