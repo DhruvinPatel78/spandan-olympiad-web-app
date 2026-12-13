@@ -11,6 +11,7 @@ import Login from "./Pages/Login";
 import ForgotPassword from "./Pages/ForgotPassword";
 import InstallPrompt from "./Component/UI/InstallPrompt";
 import PageLoader from "./Component/UI/PageLoader";
+import PwaAutoLogout from "./util/PwaAutoLogout";
 
 const Dashboard = lazy(() => import("./Pages/Dashboard"));
 const Profile = lazy(() => import("./Pages/Profile"));
@@ -47,6 +48,7 @@ function App() {
       <CssBaseline />
       <ExportProvider>
       <InstallPrompt />
+      <PwaAutoLogout />
       <Suspense fallback={<PageLoader />}>
       <Routes>
         <Route path="/" element={<RootRedirect />} />

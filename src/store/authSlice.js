@@ -1,5 +1,16 @@
 import { createSlice } from "@reduxjs/toolkit";
 import { clearApiCache } from "../util/apiCache";
+import {
+  clearPwaActiveMark,
+  shouldLogoutAfterPwaClose,
+} from "../util/pwaInstall";
+
+if (shouldLogoutAfterPwaClose()) {
+  localStorage.removeItem("token");
+  localStorage.removeItem("user");
+  clearPwaActiveMark();
+  clearApiCache();
+}
 
 const savedUser = (() => {
   try {
@@ -40,6 +51,7 @@ const authSlice = createSlice({
       state.token = "";
       localStorage.removeItem("token");
       localStorage.removeItem("user");
+      clearPwaActiveMark();
       clearApiCache();
     },
   },

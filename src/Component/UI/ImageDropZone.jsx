@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { CircularProgress, LinearProgress } from "@mui/material";
 import CloudUploadOutlinedIcon from "@mui/icons-material/CloudUploadOutlined";
+import CloseIcon from "@mui/icons-material/Close";
 
 export default function ImageDropZone({
   label,
@@ -14,6 +15,8 @@ export default function ImageDropZone({
   align = "left",
   frameClassName = "aspect-[35/45] w-36",
   onFile,
+  onRemove,
+  removeDisabled = false,
 }) {
   const inputRef = useRef(null);
   const [dragActive, setDragActive] = useState(false);
@@ -127,6 +130,23 @@ export default function ImageDropZone({
             </span>
           ) : null}
         </div>
+
+        {previewUrl && onRemove && !uploading ? (
+          <button
+            type="button"
+            aria-label={`Remove ${label}`}
+            disabled={removeDisabled}
+            onClick={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              if (removeDisabled) return;
+              onRemove();
+            }}
+            className="absolute right-1.5 top-1.5 z-30 flex h-7 w-7 items-center justify-center rounded-full bg-black/70 text-white shadow-sm hover:bg-black/85 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <CloseIcon sx={{ fontSize: 16 }} />
+          </button>
+        ) : null}
 
         {uploading ? (
           <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 bg-white/85 px-3 text-center backdrop-blur-[2px]"
