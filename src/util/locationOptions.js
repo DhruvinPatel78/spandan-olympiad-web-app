@@ -1,4 +1,9 @@
 export const REGION_DATA = {
+  CENTRAL: {
+    label: "CENTRAL - Yuvasangh",
+    code: "CENTRAL",
+    council: "NA",
+  },
   TAP: {
     label: "TAP - TELANGANA AP REGION",
     code: "TAP",
@@ -148,7 +153,7 @@ export const COUNCIL_DATA = {
   },
   NA: {
     name: "NA",
-    region: ["FRR"],
+    region: ["CENTRAL","FRR"],
   },
 };
 
