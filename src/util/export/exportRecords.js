@@ -60,7 +60,10 @@ export const excelItemParts = (item) =>
   Array.isArray(item?.excel) && item.excel.length ? item.excel : [item];
 
 const fullName = (person) =>
-  `${person?.firstName || ""} ${person?.lastName || ""}`.trim();
+  [person?.firstName, person?.middleName, person?.lastName]
+    .map((part) => String(part || "").trim())
+    .filter(Boolean)
+    .join(" ");
 
 const idOfRef = (value) =>
   typeof value === "string" ? value : value?.id || value?._id || "";
@@ -98,6 +101,7 @@ export const buildPlayerRecord = (player) => {
     subtitle: "",
     badge: toPascalCase(player?.gender),
     items: [
+      { label: "Middle name", value: player?.middleName || "—" },
       { label: "Mobile", value: player?.mobile },
       { label: "Date of birth", value: player?.dateOfBirth },
       { label: "Family ID", value: player?.familyId },

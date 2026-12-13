@@ -557,7 +557,10 @@ const Teams = () => {
   );
 
   const viewPlayerName = viewPlayer
-    ? `${viewPlayer.firstName || ""} ${viewPlayer.lastName || ""}`.trim()
+    ? [viewPlayer.firstName, viewPlayer.middleName, viewPlayer.lastName]
+        .map((part) => String(part || "").trim())
+        .filter(Boolean)
+        .join(" ")
     : "";
   const viewPlayerRecord = viewPlayer ? buildPlayerRecord(viewPlayer) : null;
   const viewPlayerItems = viewPlayerRecord

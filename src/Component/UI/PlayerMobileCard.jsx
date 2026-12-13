@@ -10,6 +10,7 @@ import ModeEditOutlineOutlinedIcon from "@mui/icons-material/ModeEditOutlineOutl
 import DeleteOutlineOutlinedIcon from "@mui/icons-material/DeleteOutlineOutlined";
 import { getCouncilLabel, getRegionLabel } from "../../util/locationOptions";
 import { formatTShirtLabel } from "../../util/export/exportRecords";
+import { playerFullName } from "../../util/teamCaptain";
 import toPascalCase from "../../util/toPascalCase";
 import SelectionCheckbox from "./SelectionCheckbox";
 
@@ -39,8 +40,7 @@ export default function PlayerMobileCard({
   onDelete,
   onPreviewPhoto,
 }) {
-  const fullName =
-    `${player?.firstName || ""} ${player?.lastName || ""}`.trim() || "Player";
+  const fullName = playerFullName(player) || "Player";
   const photoUrl = player?.photo?.url || "";
   const genderLabel = player?.gender
     ? toPascalCase(String(player.gender))
