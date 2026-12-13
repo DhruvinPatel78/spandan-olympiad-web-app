@@ -615,6 +615,26 @@ const AddTeam = () => {
     }
   };
 
+  const handleRemovePhoto = async () => {
+    const current = photoRef.current;
+    setPhoto(emptyFileRef());
+    setPhotoPreview((prev) => {
+      revokePreview(prev);
+      return "";
+    });
+    setPhotoFileName("");
+    setError("");
+    if (
+      current?.awsId &&
+      sessionUploadsRef.current.has(current.awsId)
+    ) {
+      sessionUploadsRef.current.delete(current.awsId);
+      if (current.awsId !== baselineRef.current.photo) {
+        await deleteImage(current.awsId).catch(() => null);
+      }
+    }
+  };
+
   const openCropForFile = (file) => {
     if (!file) return;
     if (!file.type?.startsWith("image/")) {
@@ -684,6 +704,10 @@ const AddTeam = () => {
                     : "Square image recommended"
               }
               onFile={openCropForFile}
+              onRemove={handleRemovePhoto}
+              removeDisabled={
+                formik.isSubmitting || uploadingPhoto || Boolean(cropState)
+              }
             />
 
             <div className="grid gap-3 sm:grid-cols-2">
