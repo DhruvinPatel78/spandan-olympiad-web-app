@@ -10,6 +10,7 @@ import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
 import ModeEditOutlineOutlinedIcon from "@mui/icons-material/ModeEditOutlineOutlined";
 import DeleteOutlineOutlinedIcon from "@mui/icons-material/DeleteOutlineOutlined";
 import { getCouncilLabel, getRegionLabel } from "../../util/locationOptions";
+import { formatTShirtLabel } from "../../util/export/exportRecords";
 import toPascalCase from "../../util/toPascalCase";
 import SelectionCheckbox from "./SelectionCheckbox";
 
@@ -118,8 +119,31 @@ export default function TeamMobileCard({
 
           <div className="mt-1.5 flex min-w-0 items-center gap-1.5 text-[13px] text-ink-muted">
             <PhoneOutlinedIcon sx={{ fontSize: 15 }} className="shrink-0" />
-            <span className="min-w-0 truncate">{team?.contactPersonNumber || "—"}</span>
+            <span className="min-w-0 truncate">
+              {[
+                team?.managerName || team?.contactPersonName,
+                team?.managerNumber || team?.contactPersonNumber,
+              ]
+                .filter((value) => value != null && String(value).trim())
+                .join(" · ") || "—"}
+            </span>
           </div>
+          {team?.managerTShirtSize ? (
+            <div className="mt-1 text-[12px] text-ink-muted">
+              T-shirt {formatTShirtLabel(team.managerTShirtSize, team.managerTShirtQuantity)}
+            </div>
+          ) : null}
+          {team?.coachName || team?.coachNumber ? (
+            <div className="mt-1 text-[12px] text-ink-muted">
+              Coach{" "}
+              {[team?.coachName, team?.coachNumber]
+                .filter((value) => value != null && String(value).trim())
+                .join(" · ")}
+              {team?.coachTShirtSize
+                ? ` · ${formatTShirtLabel(team.coachTShirtSize, team.coachTShirtQuantity)}`
+                : ""}
+            </div>
+          ) : null}
 
           <div className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-ink">
             <span className="inline-flex min-w-0 max-w-full items-center gap-1">

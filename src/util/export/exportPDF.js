@@ -457,8 +457,16 @@ const renderTeamPosterPDF = async (
   const council = teamInfo.council || getField("council", EXPORT_BRAND.organizer);
   const captain = teamInfo.captain || getField("captain", "—");
   const viceCaptain = teamInfo.viceCaptain || getField("vice captain", "—");
-  const contactName = teamInfo.contactPersonName || getField("contact person", "—");
-  const contactNo = teamInfo.contactPersonNumber || getField("contact number", "—");
+  const contactName =
+    teamInfo.managerName ||
+    teamInfo.contactPersonName ||
+    getField("manager", "—");
+  const contactNo =
+    teamInfo.managerNumber ||
+    teamInfo.contactPersonNumber ||
+    getField("manager number", "—");
+  const coachName = teamInfo.coachName || getField("coach", "");
+  const coachNo = teamInfo.coachNumber || getField("coach number", "");
   const sponsor = teamInfo.sponsor || getField("sponsor", "");
 
   const players = Array.isArray(meta?.players) ? meta.players : [];
@@ -536,7 +544,7 @@ const renderTeamPosterPDF = async (
   doc.setTextColor(...PDF_COLORS.ink);
   doc.text(doc.splitTextToSize(String(viceCaptain || "—"), boxW - 32)[0] || "—", 40, pillY + 9);
 
-  // Right box: Contact Person & Sponsor
+  // Right box: Manager & Sponsor
   const rightBoxX = 12 + boxW + pillGap;
   doc.setFillColor(...PDF_COLORS.softTint);
   doc.setDrawColor(...PDF_COLORS.primary);
@@ -544,17 +552,28 @@ const renderTeamPosterPDF = async (
   doc.setFont("helvetica", "bold");
   doc.setFontSize(7.5);
   doc.setTextColor(...PDF_COLORS.primaryDark);
-  doc.text("CONTACT:", rightBoxX + 3.5, pillY + 4.4);
+  doc.text("MANAGER:", rightBoxX + 3.5, pillY + 4.4);
   doc.setTextColor(...PDF_COLORS.ink);
-  const contactLine = `${String(contactName || "—")}${contactNo && contactNo !== "—" ? ` • ${String(contactNo)}` : ""}`;
-  doc.text(doc.splitTextToSize(contactLine, boxW - 24)[0] || "—", rightBoxX + 20.5, pillY + 4.4);
+  const managerShirt = teamInfo.managerTShirtSize
+    ? ` • ${formatTShirtLabel(teamInfo.managerTShirtSize, teamInfo.managerTShirtQuantity)}`
+    : "";
+  const contactLine = `${String(contactName || "—")}${contactNo && contactNo !== "—" ? ` • ${String(contactNo)}` : ""}${managerShirt}`;
+  doc.text(doc.splitTextToSize(contactLine, boxW - 26)[0] || "—", rightBoxX + 22.5, pillY + 4.4);
 
   doc.setTextColor(...PDF_COLORS.primaryDark);
-  doc.text(sponsor && sponsor !== "—" ? "SPONSOR:" : "PLAYERS:", rightBoxX + 3.5, pillY + 9);
+  doc.text(coachName ? "COACH:" : sponsor && sponsor !== "—" ? "SPONSOR:" : "PLAYERS:", rightBoxX + 3.5, pillY + 9);
   doc.setTextColor(...PDF_COLORS.ink);
+  const coachShirt = teamInfo.coachTShirtSize
+    ? ` • ${formatTShirtLabel(teamInfo.coachTShirtSize, teamInfo.coachTShirtQuantity)}`
+    : "";
+  const coachLine = `${String(coachName)}${coachNo && coachNo !== "—" ? ` • ${String(coachNo)}` : ""}${coachShirt}`;
   doc.text(
     doc.splitTextToSize(
-      sponsor && sponsor !== "—" ? String(sponsor) : `${loadedPlayers.length} Registered`,
+      coachName
+        ? coachLine
+        : sponsor && sponsor !== "—"
+          ? String(sponsor)
+          : `${loadedPlayers.length} Registered`,
       boxW - 24,
     )[0] || "—",
     rightBoxX + 20.5,
@@ -915,14 +934,23 @@ const renderEventPosterPDF = async (doc, { title, items, meta, logoDataUrl }) =>
     doc.text(doc.splitTextToSize(String(team.captain || "—"), panelW - 22)[0] || "—", x + 19, footY + 5.5);
 
     doc.setTextColor(...PDF_COLORS.primaryDark);
-    doc.text("CONTACT:", x + 3.5, footY + 10.6);
+    doc.text("MANAGER:", x + 3.5, footY + 10.6);
     doc.setTextColor(...PDF_COLORS.ink);
     const contactStr =
-      [team.contactPersonName, team.contactPersonNumber]
+      [
+        team.managerName || team.contactPersonName,
+        team.managerNumber || team.contactPersonNumber,
+        team.managerTShirtSize
+          ? formatTShirtLabel(team.managerTShirtSize, team.managerTShirtQuantity)
+          : "",
+        team.coachName
+          ? `Coach ${[team.coachName, team.coachNumber].filter(Boolean).join(" ")}`
+          : "",
+      ]
         .filter((v) => v != null && String(v).trim())
         .map(String)
         .join(" • ") || "—";
-    doc.text(doc.splitTextToSize(contactStr, panelW - 22)[0] || "—", x + 19, footY + 10.6);
+    doc.text(doc.splitTextToSize(contactStr, panelW - 24)[0] || "—", x + 21, footY + 10.6);
   };
 
   drawTeamRosterPanel(t1, leftPanelX, false);

@@ -1,4 +1,5 @@
 import { listAccommodations } from "../accommodationApi";
+import { listSportsConvenors } from "../sportsConvenorApi";
 import { listEvents } from "../eventApi";
 import { getAllMeetingLocations } from "../meetingLocationApi";
 import { listPlayers } from "../playerApi";
@@ -9,6 +10,7 @@ import {
   ACCOMMODATION_EXPORT_COLUMNS,
   ACCOMMODATION_TEAM_COLUMNS,
   ACCOMMODATION_VISITOR_COLUMNS,
+  SPORTS_CONVENOR_EXPORT_COLUMNS,
   TEAM_EXPORT_COLUMNS,
   USER_EXPORT_COLUMNS,
   VISITOR_EXPORT_COLUMNS,
@@ -20,6 +22,7 @@ import {
   buildPlayerRecord,
   buildTeamSheets,
   buildTeamSportSections,
+  buildSportsConvenorRow,
   buildUserRow,
   buildVisitorRow,
   recordsToSheets,
@@ -75,6 +78,16 @@ const EXPORT_MODULES = {
     maxRecords: 5000,
     buildSections: async (rows) => buildEventScheduleSections(rows),
     buildSheets: async (rows) => buildEventSheets(rows),
+  },
+  sportsConvenors: {
+    label: "Sports Convenors",
+    kind: "table",
+    listFn: listSportsConvenors,
+    maxRecords: 5000,
+    columns: SPORTS_CONVENOR_EXPORT_COLUMNS,
+    buildRow: buildSportsConvenorRow,
+    pdfHeader: "banner",
+    excel: { sheetName: "Sports Convenors", title: "Sports Convenors Report" },
   },
   users: {
     label: "Users",

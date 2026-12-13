@@ -1,0 +1,526 @@
+import { useCallback, useEffect, useState } from "react";
+import { useSelector } from "react-redux";
+import { useFormik } from "formik";
+import * as Yup from "yup";
+import AddIcon from "@mui/icons-material/Add";
+import { PageShell } from "../../Component/layout";
+import {
+  Button,
+  ConfirmModal,
+  CustomAutocomplete,
+  CustomInput,
+  CustomSelect,
+  DataTable,
+  DetailModal,
+  FormModal,
+  getDeleteDescription,
+  PageHeader,
+  SearchToolbar,
+  SportsConvenorMobileCard,
+  TableActions,
+} from "../../Component/UI";
+import {
+  addSportsConvenor,
+  deleteSportsConvenors,
+  listSportsConvenors,
+  updateSportsConvenor,
+} from "../../util/sportsConvenorApi";
+import { getRegionLabel, REGION_OPTIONS } from "../../util/locationOptions";
+import { isStaff } from "../../util/roles";
+import { useExportRegistration } from "../../util/export/exportContext";
+import usePagination, { getListSeed } from "../../util/usePagination";
+import useRowSelection from "../../util/useRowSelection";
+
+const T_SHIRT_OPTIONS = [
+  "XS",
+  "S",
+  "M",
+  "L",
+  "XL",
+  "XXL",
+  "3XL",
+  "4XL",
+  "5XL",
+  "6XL",
+  "34",
+  "36",
+  "38",
+  "40",
+  "42",
+  "44",
+  "46",
+].map((size) => ({ value: size, label: size }));
+
+const emptyForm = {
+  region: "",
+  name: "",
+  contactNumber: "",
+  tShirtSize: "M",
+  tShirtQuantity: 1,
+};
+
+const SportsConvenors = () => {
+  const { user: currentUser } = useSelector((state) => state.auth);
+  const isAdmin = String(currentUser?.role || "").toLowerCase() === "admin";
+  const staff = isStaff(currentUser?.role);
+
+  const listSeed = getListSeed(listSportsConvenors);
+  const [rows, setRows] = useState(listSeed.rows);
+  const [total, setTotal] = useState(listSeed.total);
+  const [loading, setLoading] = useState(!listSeed.hit);
+  const [q, setQ] = useState("");
+  const [regions, setRegions] = useState([]);
+  const [error, setError] = useState("");
+  const [appliedParams, setAppliedParams] = useState({});
+  const { page, limit, pageRef, limitRef, loadPage } = usePagination();
+  const { selectedIds, setSelectedIds } = useRowSelection(rows);
+
+  useExportRegistration({
+    module: "sportsConvenors",
+    selectedIds,
+    params: appliedParams,
+    total,
+  });
+  const [formError, setFormError] = useState("");
+  const [viewRow, setViewRow] = useState(null);
+  const [editingRow, setEditingRow] = useState(null);
+  const [formOpen, setFormOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+
+  const loadConvenors = useCallback(
+    async (
+      search = "",
+      nextRegions = regions,
+      nextPage = pageRef.current,
+      nextLimit = limitRef.current,
+    ) => {
+      setError("");
+      try {
+        const params = {
+          q: search || undefined,
+          region: nextRegions.length ? nextRegions.join(",") : undefined,
+        };
+        const result = await loadPage(
+          listSportsConvenors,
+          params,
+          nextPage,
+          nextLimit,
+          { setLoading },
+        );
+        if (result.aborted) return;
+        setAppliedParams(params);
+        setRows(result.rows);
+        setTotal(result.total);
+      } catch (err) {
+        setError(
+          err.response?.data?.message || "Could not load sports convenors.",
+        );
+        setRows([]);
+        setTotal(0);
+      }
+    },
+    [limitRef, loadPage, pageRef, regions],
+  );
+
+  useEffect(() => {
+    loadConvenors();
+    // Initial list only; later loads come from search, filters, and paging.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const formik = useFormik({
+    initialValues: emptyForm,
+    enableReinitialize: true,
+    validationSchema: Yup.object({
+      region: Yup.string().trim().required("Required"),
+      name: Yup.string().trim().required("Required"),
+      contactNumber: Yup.string()
+        .trim()
+        .required("Required")
+        .matches(/^\d{10}$/, "Enter a valid 10-digit mobile number"),
+      tShirtSize: Yup.string().trim().required("Required"),
+      tShirtQuantity: Yup.number()
+        .transform((value, original) => (original === "" ? undefined : value))
+        .typeError("Required")
+        .required("Required")
+        .min(1, "Minimum quantity is 1"),
+    }),
+    onSubmit: async (values, { setSubmitting }) => {
+      setFormError("");
+      const quantity = Math.max(1, Math.floor(Number(values.tShirtQuantity) || 1));
+      const payload = {
+        region: values.region,
+        name: values.name.trim(),
+        contactNumber: values.contactNumber.trim(),
+        tShirtSize: values.tShirtSize,
+        tShirtQuantity: quantity,
+      };
+      try {
+        if (editingRow?.id) {
+          await updateSportsConvenor(editingRow.id, payload);
+        } else {
+          await addSportsConvenor(payload);
+        }
+        closeForm();
+        await loadConvenors(q, regions);
+      } catch (err) {
+        setFormError(
+          err.response?.data?.message || "Could not save sports convenor.",
+        );
+      } finally {
+        setSubmitting(false);
+      }
+    },
+  });
+
+  const closeForm = () => {
+    setFormOpen(false);
+    setEditingRow(null);
+    setFormError("");
+    formik.resetForm({ values: emptyForm });
+  };
+
+  const openCreate = () => {
+    setEditingRow(null);
+    setFormError("");
+    formik.resetForm({ values: emptyForm });
+    setFormOpen(true);
+  };
+
+  const openEdit = (row) => {
+    setEditingRow(row);
+    setFormError("");
+    formik.resetForm({
+      values: {
+        region: row.region || "",
+        name: row.name || "",
+        contactNumber: row.contactNumber || "",
+        tShirtSize: row.tShirtSize || "M",
+        tShirtQuantity:
+          Number(row.tShirtQuantity) >= 1 ? Number(row.tShirtQuantity) : 1,
+      },
+    });
+    setFormOpen(true);
+  };
+
+  const handleDelete = async () => {
+    if (!isAdmin || !deleteTarget?.id) return;
+    setError("");
+    try {
+      await deleteSportsConvenors([deleteTarget.id]);
+      setDeleteTarget(null);
+      await loadConvenors(q, regions);
+    } catch (err) {
+      setError(
+        err.response?.data?.message || "Could not delete sports convenor.",
+      );
+      setDeleteTarget(null);
+    }
+  };
+
+  const resetList = () => {
+    setQ("");
+    setRegions([]);
+    loadConvenors("", [], 1);
+  };
+
+  const columns = [
+    {
+      key: "region",
+      label: "Region",
+      render: (row) => getRegionLabel(row.region) || row.region || "—",
+    },
+    {
+      key: "name",
+      label: "Name",
+      cardTitle: true,
+      render: (row) => (
+        <button
+          type="button"
+          onClick={() => setViewRow(row)}
+          className="cursor-pointer text-left font-semibold text-primary hover:underline"
+        >
+          {row.name}
+        </button>
+      ),
+    },
+    {
+      key: "contactNumber",
+      label: "Contact Number",
+      render: (row) => row.contactNumber || "—",
+    },
+    {
+      key: "tShirtSize",
+      label: "T-shirt size",
+      render: (row) => row.tShirtSize || "—",
+    },
+    {
+      key: "tShirtQuantity",
+      label: "T-shirt quantity",
+      align: "right",
+      render: (row) =>
+        Number(row.tShirtQuantity) >= 1 ? Number(row.tShirtQuantity) : 1,
+    },
+    {
+      key: "action",
+      label: "Action",
+      align: "right",
+      render: (row) => (
+        <TableActions
+          onView={() => setViewRow(row)}
+          onEdit={isAdmin ? () => openEdit(row) : undefined}
+          onDelete={isAdmin ? () => setDeleteTarget(row) : undefined}
+        />
+      ),
+    },
+  ];
+
+  const viewItems = viewRow
+    ? [
+        {
+          label: "Region",
+          value: getRegionLabel(viewRow.region) || viewRow.region,
+        },
+        { label: "Name", value: viewRow.name },
+        { label: "Contact Number", value: viewRow.contactNumber },
+        { label: "T-shirt size", value: viewRow.tShirtSize },
+        {
+          label: "T-shirt quantity",
+          value:
+            Number(viewRow.tShirtQuantity) >= 1
+              ? Number(viewRow.tShirtQuantity)
+              : 1,
+        },
+      ]
+    : [];
+
+  return (
+    <PageShell>
+      <PageHeader
+        title="Sports Convenor"
+        description={`${total} total sports convenors`}
+        actions={
+          staff ? (
+            <Button icon={<AddIcon fontSize="small" />} onClick={openCreate}>
+              Add convenor
+            </Button>
+          ) : null
+        }
+      />
+
+      <SearchToolbar
+        exportable
+        mobileFilterModal
+        activeFilterCount={regions.length}
+        value={q}
+        onChange={(e) => {
+          const next = e.target.value;
+          setQ(next);
+          if (!next.trim() && regions.length === 0) {
+            loadConvenors("", [], 1);
+          }
+        }}
+        onApply={() => loadConvenors(q, regions, 1)}
+        onReset={resetList}
+      >
+        <CustomAutocomplete
+          multiple
+          selectOnlyOnMobile
+          size="small"
+          label="Region"
+          placeholder="All regions"
+          value={regions}
+          options={REGION_OPTIONS}
+          onChange={(next) => setRegions(next)}
+        />
+      </SearchToolbar>
+
+      {error ? <p className="mb-3 text-sm text-red-600">{error}</p> : null}
+
+      <DataTable
+        columns={columns}
+        rows={rows}
+        loading={loading}
+        loadingText="Loading sports convenors..."
+        emptyText="No sports convenors found."
+        selectable
+        embedMobileSelection
+        selectedIds={selectedIds}
+        onSelectionChange={setSelectedIds}
+        pagination={{
+          page,
+          limit,
+          total,
+          onPageChange: (nextPage) => loadConvenors(q, regions, nextPage),
+          onLimitChange: (nextLimit) => loadConvenors(q, regions, 1, nextLimit),
+        }}
+        renderMobileCard={(row, selection) => (
+          <SportsConvenorMobileCard
+            convenor={row}
+            isAdmin={isAdmin}
+            selected={Boolean(selection?.selected)}
+            onToggleSelect={selection?.toggle}
+            onView={() => setViewRow(row)}
+            onEdit={() => openEdit(row)}
+            onDelete={() => setDeleteTarget(row)}
+          />
+        )}
+      />
+
+      <DetailModal
+        open={Boolean(viewRow)}
+        onClose={() => setViewRow(null)}
+        title={viewRow?.name || "Sports convenor details"}
+        items={viewItems}
+      />
+
+      <FormModal
+        open={formOpen}
+        onClose={closeForm}
+        title={editingRow ? "Edit sports convenor" : "Add sports convenor"}
+        maxWidth="520px"
+        footer={
+          <>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={closeForm}
+              disabled={formik.isSubmitting}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              form="sports-convenor-form"
+              loading={formik.isSubmitting}
+            >
+              {editingRow ? "Update convenor" : "Save convenor"}
+            </Button>
+          </>
+        }
+      >
+        <form
+          id="sports-convenor-form"
+          onSubmit={formik.handleSubmit}
+          className="flex flex-col gap-3"
+        >
+          {formError ? <p className="text-sm text-error">{formError}</p> : null}
+          <CustomAutocomplete
+            label="Region"
+            name="region"
+            placeholder="Select region"
+            value={formik.values.region}
+            options={REGION_OPTIONS}
+            onChange={(next) => {
+              formik.setFieldValue("region", next || "");
+              formik.setFieldTouched("region", true, false);
+            }}
+            onBlur={formik.handleBlur}
+            error={formik.touched.region && formik.errors.region}
+            helperText={formik.touched.region && formik.errors.region}
+            required
+          />
+          <CustomInput
+            label="Name"
+            name="name"
+            value={formik.values.name}
+            onChange={formik.handleChange}
+            onBlur={formik.handleBlur}
+            error={formik.touched.name && formik.errors.name}
+            helperText={formik.touched.name && formik.errors.name}
+            required
+          />
+          <CustomInput
+            label="Contact Number"
+            name="contactNumber"
+            type="tel"
+            inputMode="numeric"
+            maxLength={10}
+            placeholder="10-digit mobile number"
+            value={formik.values.contactNumber}
+            onChange={(event) => {
+              formik.setFieldValue(
+                "contactNumber",
+                String(event.target.value || "").replace(/\D/g, "").slice(0, 10),
+              );
+            }}
+            onBlur={formik.handleBlur}
+            error={formik.touched.contactNumber && formik.errors.contactNumber}
+            helperText={
+              formik.touched.contactNumber && formik.errors.contactNumber
+            }
+            required
+          />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <CustomSelect
+              label="T-shirt size"
+              name="tShirtSize"
+              value={formik.values.tShirtSize}
+              onChange={(event) => {
+                const nextSize = event.target.value;
+                formik.setFieldValue("tShirtSize", nextSize);
+                if (!String(nextSize || "").trim()) {
+                  formik.setFieldValue("tShirtQuantity", 1);
+                }
+              }}
+              onBlur={formik.handleBlur}
+              error={formik.touched.tShirtSize && formik.errors.tShirtSize}
+              helperText={formik.touched.tShirtSize && formik.errors.tShirtSize}
+              options={T_SHIRT_OPTIONS}
+              required
+            />
+            <CustomInput
+              label="T-shirt Quantity"
+              name="tShirtQuantity"
+              type="text"
+              inputMode="numeric"
+              value={formik.values.tShirtQuantity}
+              disabled={!String(formik.values.tShirtSize || "").trim()}
+              onChange={(event) => {
+                const digits = String(event.target.value || "").replace(
+                  /\D/g,
+                  "",
+                );
+                if (digits === "") {
+                  formik.setFieldValue("tShirtQuantity", "");
+                  return;
+                }
+                const next = Math.floor(Number(digits));
+                formik.setFieldValue(
+                  "tShirtQuantity",
+                  Number.isFinite(next) ? Math.max(1, next) : 1,
+                );
+              }}
+              onBlur={(event) => {
+                formik.handleBlur(event);
+                if (
+                  formik.values.tShirtQuantity === "" ||
+                  !Number.isFinite(Number(formik.values.tShirtQuantity))
+                ) {
+                  formik.setFieldValue("tShirtQuantity", 1);
+                }
+              }}
+              error={
+                formik.touched.tShirtQuantity && formik.errors.tShirtQuantity
+              }
+              helperText={
+                formik.touched.tShirtQuantity && formik.errors.tShirtQuantity
+              }
+              required
+            />
+          </div>
+        </form>
+      </FormModal>
+
+      <ConfirmModal
+        open={Boolean(deleteTarget)}
+        title="Delete sports convenor?"
+        description={getDeleteDescription(deleteTarget?.name)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={handleDelete}
+      />
+    </PageShell>
+  );
+};
+
+export default SportsConvenors;
