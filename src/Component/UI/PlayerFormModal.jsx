@@ -65,6 +65,20 @@ const emptyFileRef = () => ({ url: "", name: "", awsId: "" });
 
 const toCapitalName = (value) => String(value || "").toUpperCase();
 
+const valuesFromPlayer = (row) => ({
+  firstName: toCapitalName(row?.firstName),
+  lastName: toCapitalName(row?.lastName),
+  mobile: row?.mobile || "",
+  dateOfBirth: row?.dateOfBirth || "",
+  familyId: row?.familyId || "",
+  yskNo: row?.yskNo || "",
+  tShirtSize: row?.tShirtSize || "M",
+  tShirtQuantity: Math.max(1, Math.floor(Number(row?.tShirtQuantity) || 1)),
+  gender: row?.gender || "",
+  region: row?.region || "",
+  council: row?.council || "",
+});
+
 const sanitizeNamePart = (value) =>
   String(value || "")
     .trim()
@@ -305,27 +319,16 @@ export default function PlayerFormModal({
     setError("");
     setYskStatus("idle");
     if (editingRow) {
-      formik.resetForm({
-        values: {
-          firstName: toCapitalName(editingRow.firstName),
-          lastName: toCapitalName(editingRow.lastName),
-          mobile: editingRow.mobile || "",
-          dateOfBirth: editingRow.dateOfBirth || "",
-          familyId: editingRow.familyId || "",
-          yskNo: editingRow.yskNo || "",
-          tShirtSize: editingRow.tShirtSize || "M",
-          tShirtQuantity: Math.max(
-            1,
-            Math.floor(Number(editingRow.tShirtQuantity) || 1),
-          ),
-          gender: editingRow.gender || "",
-          region: editingRow.region || "",
-          council: editingRow.council || "",
-        },
-      });
+      const nextValues = valuesFromPlayer(editingRow);
+      formik.resetForm({ values: nextValues });
+      // Validate the hydrated values directly. resetForm updates state
+      // asynchronously, so validating current state would keep the empty-form
+      // "Required" errors and leave Update player disabled.
+      formik.validateForm(nextValues);
       hydrateUploadsFromRow(editingRow);
     } else {
       formik.resetForm({ values: emptyForm });
+      formik.validateForm(emptyForm);
       resetUploadState();
     }
     // Only re-hydrate when the modal opens or the player identity changes.
@@ -355,13 +358,6 @@ export default function PlayerFormModal({
       clearTimeout(timer);
     };
   }, [open, yskValue, editingId]);
-
-  const validatePlayerForm = formik.validateForm;
-  useEffect(() => {
-    if (open) {
-      validatePlayerForm();
-    }
-  }, [open, editingRow?.id, validatePlayerForm]);
 
   const canUploadImages = useMemo(
     () => areUploadFieldsReady(formik.values),
@@ -417,6 +413,9 @@ export default function PlayerFormModal({
           return data.url;
         });
       }
+      // Photo and Aadhaar live outside Formik, so revalidate current values
+      // after a successful upload. Otherwise stale errors keep Update disabled.
+      formik.validateForm(formik.values);
     } catch (err) {
       setFileRef(previous || emptyFileRef());
       setPreview((prev) => {
@@ -445,6 +444,40 @@ export default function PlayerFormModal({
       src,
       originalName: file.name || "image.jpg",
     });
+  };
+
+  const discardSessionUpload = async (awsId, baselineId) => {
+    if (!awsId || !sessionUploadsRef.current.has(awsId)) return;
+    sessionUploadsRef.current.delete(awsId);
+    if (awsId !== baselineId) {
+      await deleteImage(awsId).catch(() => null);
+    }
+  };
+
+  const handleRemovePhoto = async () => {
+    const current = photoRef.current;
+    setPhoto(emptyFileRef());
+    setPhotoPreview((prev) => {
+      revokePreview(prev);
+      return "";
+    });
+    setPhotoFileName("");
+    setError("");
+    await discardSessionUpload(current?.awsId, baselineRef.current.photo);
+    formik.validateForm(formik.values);
+  };
+
+  const handleRemoveAadhar = async () => {
+    const current = aadharRef.current;
+    setAadharCard(emptyFileRef());
+    setAadharPreview((prev) => {
+      revokePreview(prev);
+      return "";
+    });
+    setAadharFileName("");
+    setError("");
+    await discardSessionUpload(current?.awsId, baselineRef.current.aadhar);
+    formik.validateForm(formik.values);
   };
 
   const handlePhotoFile = (file) => {
@@ -791,6 +824,10 @@ export default function PlayerFormModal({
                         : " "
                 }
                 onFile={handlePhotoFile}
+                onRemove={handleRemovePhoto}
+                removeDisabled={
+                  formik.isSubmitting || uploadingPhoto || Boolean(cropState)
+                }
               />
               <ImageDropZone
                 label="Aadhaar card"
@@ -815,6 +852,10 @@ export default function PlayerFormModal({
                         : " "
                 }
                 onFile={handleAadharFile}
+                onRemove={handleRemoveAadhar}
+                removeDisabled={
+                  formik.isSubmitting || uploadingAadhar || Boolean(cropState)
+                }
               />
             </div>
           </div>
