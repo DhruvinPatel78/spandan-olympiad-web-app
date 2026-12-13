@@ -394,7 +394,9 @@ const Teams = () => {
             {row.coachNumber || "—"}
           </div>
           <div className="text-xs text-ink-muted">
-            {formatTShirtLabel(row.coachTShirtSize, row.coachTShirtQuantity)}
+            {row.coachName || row.coachNumber
+              ? formatTShirtLabel(row.coachTShirtSize, row.coachTShirtQuantity)
+              : "—"}
           </div>
         </div>
       ),
@@ -522,13 +524,22 @@ const Teams = () => {
         { label: "Coach number", value: viewRow.coachNumber || "—" },
         {
           label: "Coach T-shirt size",
-          value: viewRow.coachName ? viewRow.coachTShirtSize || "M" : "—",
+          value:
+            viewRow.coachName || viewRow.coachNumber
+              ? viewRow.coachTShirtSize || "M"
+              : "—",
         },
         {
           label: "Coach T-shirt Quantity",
-          value: viewRow.coachName
-            ? String(Math.max(1, Math.floor(Number(viewRow.coachTShirtQuantity) || 1)))
-            : "—",
+          value:
+            viewRow.coachName || viewRow.coachNumber
+              ? String(
+                  Math.max(
+                    1,
+                    Math.floor(Number(viewRow.coachTShirtQuantity) || 1),
+                  ),
+                )
+              : "—",
         },
       ]
     : [];
