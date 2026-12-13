@@ -465,8 +465,12 @@ const renderTeamPosterPDF = async (
     teamInfo.managerNumber ||
     teamInfo.contactPersonNumber ||
     getField("manager number", "—");
-  const coachName = teamInfo.coachName || getField("coach", "");
-  const coachNo = teamInfo.coachNumber || getField("coach number", "");
+  const present = (value) => {
+    const text = String(value || "").trim();
+    return text && text !== "—" ? text : "";
+  };
+  const coachName = present(teamInfo.coachName) || present(getField("coach", ""));
+  const coachNo = present(teamInfo.coachNumber) || present(getField("coach number", ""));
   const sponsor = teamInfo.sponsor || getField("sponsor", "");
 
   const players = Array.isArray(meta?.players) ? meta.players : [];
@@ -560,13 +564,21 @@ const renderTeamPosterPDF = async (
   const contactLine = `${String(contactName || "—")}${contactNo && contactNo !== "—" ? ` • ${String(contactNo)}` : ""}${managerShirt}`;
   doc.text(doc.splitTextToSize(contactLine, boxW - 26)[0] || "—", rightBoxX + 22.5, pillY + 4.4);
 
-  doc.setTextColor(...PDF_COLORS.primaryDark);
-  doc.text(coachName ? "COACH:" : sponsor && sponsor !== "—" ? "SPONSOR:" : "PLAYERS:", rightBoxX + 3.5, pillY + 9);
-  doc.setTextColor(...PDF_COLORS.ink);
   const coachShirt = teamInfo.coachTShirtSize
     ? ` • ${formatTShirtLabel(teamInfo.coachTShirtSize, teamInfo.coachTShirtQuantity)}`
     : "";
   const coachLine = `${String(coachName)}${coachNo && coachNo !== "—" ? ` • ${String(coachNo)}` : ""}${coachShirt}`;
+  doc.setTextColor(...PDF_COLORS.primaryDark);
+  doc.text(
+    coachName
+      ? "COACH:"
+      : sponsor && sponsor !== "—"
+        ? "SPONSOR:"
+        : "PLAYERS:",
+    rightBoxX + 3.5,
+    pillY + 9,
+  );
+  doc.setTextColor(...PDF_COLORS.ink);
   doc.text(
     doc.splitTextToSize(
       coachName
@@ -576,7 +588,7 @@ const renderTeamPosterPDF = async (
           : `${loadedPlayers.length} Registered`,
       boxW - 24,
     )[0] || "—",
-    rightBoxX + 20.5,
+    rightBoxX + (coachName ? 20.5 : 22.5),
     pillY + 9,
   );
 
@@ -1588,6 +1600,182 @@ const renderRowsTable = (
   });
 };
 
+const teamListText = (value) => {
+  const text = String(value ?? "").trim();
+  return text || "—";
+};
+
+const teamPersonCell = (name, number) =>
+  `${teamListText(name)}\n${teamListText(number)}`;
+
+const teamShirtCell = (size, quantity) => {
+  const label = teamListText(size);
+  if (label === "—") return "—";
+  const qty = teamListText(quantity);
+  return qty === "—" ? label : `${label}\nQty ${qty}`;
+};
+
+/**
+ * Sport team list for PDF. Landscape keeps each field readable, and the
+ * header uses colspan/rowspan so Manager and Coach details stay grouped.
+ */
+const renderTeamListTable = (
+  doc,
+  {
+    title,
+    pillText,
+    rows,
+    thumbMap,
+    logoDataUrl,
+    bannerDataUrl = null,
+    onPageDrawn,
+  },
+) => {
+  const margin = 8;
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const printableWidth = pageWidth - margin * 2;
+  const bannerTops = playerBannerTops(pageWidth);
+  const headFill = PDF_COLORS.primary;
+
+  const head = [
+    [
+      { content: "#", rowSpan: 2, styles: { halign: "center", valign: "middle" } },
+      { content: "Photo", rowSpan: 2, styles: { halign: "center", valign: "middle" } },
+      { content: "Team", rowSpan: 2, styles: { halign: "center", valign: "middle" } },
+      { content: "Region", rowSpan: 2, styles: { halign: "center", valign: "middle" } },
+      {
+        content: "Sponsor / Council / Captain / VC",
+        rowSpan: 2,
+        styles: { halign: "center", valign: "middle" },
+      },
+      { content: "Manager", colSpan: 2, styles: { halign: "center" } },
+      { content: "Coach", colSpan: 2, styles: { halign: "center" } },
+      {
+        content: "Sports Convenor",
+        rowSpan: 2,
+        styles: { halign: "center", valign: "middle" },
+      },
+      { content: "Players", rowSpan: 2, styles: { halign: "center", valign: "middle" } },
+      {
+        content: "Stay",
+        rowSpan: 2,
+        styles: { halign: "center", valign: "middle" },
+      },
+    ],
+    [
+      { content: "Name", styles: { halign: "center" } },
+      { content: "T-shirt", styles: { halign: "center" } },
+      { content: "Name", styles: { halign: "center" } },
+      { content: "T-shirt", styles: { halign: "center" } },
+    ],
+  ];
+
+  const body = rows.map((row) => {
+    const stay = [row.accommodation, row.accommodationNote]
+      .map((value) => teamListText(value))
+      .filter((value) => value !== "—");
+    return [
+      teamListText(row.srNo),
+      row.__photo ? "" : "—",
+      `${teamListText(row.teamName)}\n${teamListText(row.teamType)}`,
+      teamListText(row.region),
+      teamListText(row.teamMeta),
+      teamPersonCell(row.contactPersonName, row.contactPersonNumber),
+      teamShirtCell(row.managerTShirtSize, row.managerTShirtQuantity),
+      teamPersonCell(row.coachName, row.coachNumber),
+      teamShirtCell(row.coachTShirtSize, row.coachTShirtQuantity),
+      teamPersonCell(row.sportsConvenorName, row.sportsConvenorNumber),
+      teamListText(row.totalPlayers),
+      stay.length ? stay.join("\n") : "—",
+    ];
+  });
+
+  autoTable(doc, {
+    startY: bannerTops.full,
+    margin: {
+      left: margin,
+      right: margin,
+      top: bannerTops.full,
+      bottom: STADIUM_BOTTOM_MARGIN,
+    },
+    tableWidth: printableWidth,
+    head,
+    body,
+    showHead: "everyPage",
+    rowPageBreak: "avoid",
+    theme: "grid",
+    ...STADIUM_TABLE_STYLES,
+    styles: {
+      ...STADIUM_TABLE_STYLES.styles,
+      fontSize: 7.4,
+      cellPadding: 1.6,
+      minCellHeight: 16,
+      valign: "middle",
+      overflow: "linebreak",
+    },
+    headStyles: {
+      ...STADIUM_TABLE_STYLES.headStyles,
+      fillColor: headFill,
+      fontSize: 7.6,
+      cellPadding: 1.5,
+      halign: "center",
+      valign: "middle",
+    },
+    columnStyles: {
+      0: { cellWidth: 8, halign: "center" },
+      1: { cellWidth: 16, halign: "center" },
+      2: {
+        cellWidth: 38,
+        fontStyle: "bold",
+        textColor: PDF_COLORS.primaryDark,
+      },
+      3: { cellWidth: 14, halign: "center" },
+      4: { cellWidth: 48 },
+      5: { cellWidth: 32 },
+      6: { cellWidth: 16, halign: "center" },
+      7: { cellWidth: 30 },
+      8: { cellWidth: 16, halign: "center" },
+      9: { cellWidth: 32 },
+      10: { cellWidth: 14, halign: "center" },
+      11: { cellWidth: 17 },
+    },
+    didDrawCell: (data) => {
+      if (data.section !== "body" || data.column.index !== 1) return;
+      const row = rows[data.row.index];
+      const info = thumbMap.get(imageRefKey(row?.__photo));
+      if (!info?.dataUrl) return;
+      const pad = 1.2;
+      const innerPad = 0.4;
+      const boxW = Math.max(4, data.cell.width - pad * 2);
+      const boxH = Math.max(4, data.cell.height - pad * 2);
+      const boxX = data.cell.x + pad;
+      const boxY = data.cell.y + pad;
+      doc.setFillColor(...PDF_COLORS.white);
+      doc.setDrawColor(...PDF_COLORS.border);
+      doc.setLineWidth(0.2);
+      doc.roundedRect(boxX, boxY, boxW, boxH, 1, 1, "FD");
+      drawFittedImage(
+        doc,
+        info,
+        boxX + innerPad,
+        boxY + innerPad,
+        boxW - innerPad * 2,
+        boxH - innerPad * 2,
+      );
+    },
+    willDrawPage: () => {
+      drawStadiumBackground(doc, "team");
+      drawPlayerBannerHeader(doc, {
+        title,
+        pillText,
+        bannerDataUrl,
+        logoDataUrl,
+      });
+      onPageDrawn?.(doc.getNumberOfPages());
+    },
+  });
+};
+
 const formatReportDob = (value) => {
   const text = String(value || "").trim();
   if (!text) return "—";
@@ -1949,7 +2137,12 @@ export const exportTeamSectionsToPDF = async ({
   ]);
   throwIfAborted(signal);
 
-  const doc = newPortraitDoc();
+  const doc = new jsPDF({
+    orientation: "landscape",
+    unit: "mm",
+    format: "a4",
+    compress: true,
+  });
   const listPages = new Set();
   const totalTeams = sections.reduce((sum, s) => sum + (s.rows?.length || 0), 0);
   let teamsDone = 0;
@@ -1957,28 +2150,26 @@ export const exportTeamSectionsToPDF = async ({
   for (let sIdx = 0; sIdx < sections.length; sIdx += 1) {
     throwIfAborted(signal);
     const section = sections[sIdx];
-    if (sIdx > 0) doc.addPage();
+    if (sIdx > 0) doc.addPage("a4", "landscape");
 
     const pillText = `${section.sportName} • ${section.rows.length} ${
       section.rows.length === 1 ? "Team" : "Teams"
     }`;
 
-    renderRowsTable(doc, {
+    renderTeamListTable(doc, {
       title: `${section.sportName} Teams`,
       pillText,
-      columns,
       rows: section.rows,
       thumbMap,
       logoDataUrl,
       bannerDataUrl,
-      headerVariant: "banner",
       onPageDrawn: (pageNo) => listPages.add(pageNo),
     });
 
     for (let tIdx = 0; tIdx < section.records.length; tIdx += 1) {
       throwIfAborted(signal);
       const record = section.records[tIdx];
-      doc.addPage();
+      doc.addPage("a4", "portrait");
       await renderTeamPosterPDF(doc, {
         title: record.title,
         items: record.items,
