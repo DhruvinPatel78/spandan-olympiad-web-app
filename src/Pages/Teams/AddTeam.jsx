@@ -51,7 +51,7 @@ const emptyForm = {
   council: "",
   contactPersonName: "",
   contactPersonNumber: "",
-  managerTShirtSize: "M",
+  managerTShirtSize: "",
   managerTShirtQuantity: 1,
   coachName: "",
   coachNumber: "",
@@ -142,7 +142,6 @@ const AddTeam = () => {
   const [playersError, setPlayersError] = useState("");
   const [captainId, setCaptainId] = useState("");
   const [viceCaptainId, setViceCaptainId] = useState("");
-  const [viceCaptainEnabled, setViceCaptainEnabled] = useState(false);
   const [assignMode, setAssignMode] = useState(null);
   const [captainError, setCaptainError] = useState("");
 
@@ -209,12 +208,15 @@ const AddTeam = () => {
       contactPersonNumber: Yup.string()
         .matches(/^\d{10}$/, "Enter a valid 10-digit mobile number")
         .required("Required"),
-      managerTShirtSize: Yup.string().required("Required"),
+      managerTShirtSize: Yup.string(),
       managerTShirtQuantity: Yup.number()
+        .transform((value, original) =>
+          original === "" || original == null ? undefined : value,
+        )
         .typeError("Must be a number")
         .integer("Must be a whole number")
         .min(1, "Minimum is 1")
-        .required("Required"),
+        .nullable(),
       coachName: Yup.string(),
       coachNumber: Yup.string().test(
         "coach-number",
@@ -249,7 +251,6 @@ const AddTeam = () => {
       const captainCheck = validateCaptainSelection({
         captainId,
         viceCaptainId,
-        viceCaptainEnabled,
         players: selectedPlayers,
       });
       if (!captainCheck.valid) {
@@ -263,7 +264,7 @@ const AddTeam = () => {
       const captainPlayer = selectedPlayers.find(
         (player) => String(player.id) === String(captainId),
       );
-      const viceCaptainPlayer = viceCaptainEnabled
+      const viceCaptainPlayer = viceCaptainId
         ? selectedPlayers.find(
             (player) => String(player.id) === String(viceCaptainId),
           )
@@ -289,11 +290,13 @@ const AddTeam = () => {
         contactPersonNumber: values.contactPersonNumber.trim(),
         managerName: values.contactPersonName.trim(),
         managerNumber: values.contactPersonNumber.trim(),
-        managerTShirtSize: values.managerTShirtSize || "M",
-        managerTShirtQuantity: Math.max(
-          1,
-          Math.floor(Number(values.managerTShirtQuantity) || 1),
-        ),
+        managerTShirtSize: String(values.managerTShirtSize || "").trim(),
+        managerTShirtQuantity: String(values.managerTShirtSize || "").trim()
+          ? Math.max(
+              1,
+              Math.floor(Number(values.managerTShirtQuantity) || 1),
+            )
+          : 1,
         coachName: values.coachName.trim(),
         coachNumber: values.coachNumber.trim(),
         coachTShirtSize: values.coachTShirtSize || "M",
@@ -371,7 +374,7 @@ const AddTeam = () => {
             contactPersonName: row?.managerName || row?.contactPersonName || "",
             contactPersonNumber:
               row?.managerNumber || row?.contactPersonNumber || "",
-            managerTShirtSize: row?.managerTShirtSize || "M",
+            managerTShirtSize: row?.managerTShirtSize || "",
             managerTShirtQuantity: Math.max(
               1,
               Math.floor(Number(row?.managerTShirtQuantity) || 1),
@@ -391,7 +394,6 @@ const AddTeam = () => {
         setSelectedPlayers(players);
         setCaptainId(findPlayerIdByName(players, row?.captain));
         setViceCaptainId(findPlayerIdByName(players, row?.viceCaptain));
-        setViceCaptainEnabled(Boolean(String(row?.viceCaptain || "").trim()));
         setAssignMode(null);
         setCaptainError("");
         setPlayersError("");
@@ -485,10 +487,9 @@ const AddTeam = () => {
       validateCaptainSelection({
         captainId,
         viceCaptainId,
-        viceCaptainEnabled,
         players: selectedPlayers,
       }),
-    [captainId, viceCaptainId, viceCaptainEnabled, selectedPlayers],
+    [captainId, viceCaptainId, selectedPlayers],
   );
 
   useEffect(() => {
@@ -575,19 +576,9 @@ const AddTeam = () => {
 
   useEffect(() => {
     if (selectedPlayers.length > 1) return;
-    if (viceCaptainEnabled) setViceCaptainEnabled(false);
     if (viceCaptainId) setViceCaptainId("");
     if (assignMode === "viceCaptain") setAssignMode(null);
-  }, [selectedPlayers.length, viceCaptainEnabled, viceCaptainId, assignMode]);
-
-  const handleViceCaptainEnabledChange = (enabled) => {
-    if (enabled && selectedPlayers.length < 2) return;
-    setViceCaptainEnabled(enabled);
-    if (!enabled) {
-      setViceCaptainId("");
-      if (assignMode === "viceCaptain") setAssignMode(null);
-    }
-  };
+  }, [selectedPlayers.length, viceCaptainId, assignMode]);
 
   const handlePlayerAssign = (player) => {
     if (!assignMode) return;
@@ -599,6 +590,10 @@ const AddTeam = () => {
       return;
     }
     if (assignMode === "viceCaptain") {
+      if (selectedPlayers.length < 2) {
+        setCaptainError("Add at least 2 players to choose a vice captain.");
+        return;
+      }
       if (String(captainId) === id) {
         setCaptainError("Captain and vice captain must be different players.");
         return;
@@ -626,7 +621,7 @@ const AddTeam = () => {
 
   const getPlayerRole = (playerId) => {
     if (String(captainId) === String(playerId)) return "captain";
-    if (viceCaptainEnabled && String(viceCaptainId) === String(playerId)) {
+    if (String(viceCaptainId) === String(playerId)) {
       return "viceCaptain";
     }
     return null;
@@ -636,9 +631,9 @@ const AddTeam = () => {
     () =>
       sortTeamPlayersByRole(selectedPlayers, {
         captainId,
-        viceCaptainId: viceCaptainEnabled ? viceCaptainId : "",
+        viceCaptainId,
       }),
-    [selectedPlayers, captainId, viceCaptainEnabled, viceCaptainId],
+    [selectedPlayers, captainId, viceCaptainId],
   );
 
   const replaceAndUpload = async ({ file, previous }) => {
@@ -931,9 +926,6 @@ const AddTeam = () => {
               <TeamCaptainControls
                 assignMode={assignMode}
                 onAssignModeChange={setAssignMode}
-                viceCaptainEnabled={viceCaptainEnabled}
-                onViceCaptainEnabledChange={handleViceCaptainEnabledChange}
-                canEnableViceCaptain={selectedPlayers.length > 1}
                 captainName={captainName}
                 viceCaptainName={viceCaptainName}
                 onReset={resetCaptainSelection}
@@ -1050,7 +1042,6 @@ const AddTeam = () => {
                   formik.errors.managerTShirtSize
                 }
                 options={T_SHIRT_OPTIONS}
-                required
               />
               <CustomInput
                 label="T-shirt Quantity"
@@ -1091,7 +1082,6 @@ const AddTeam = () => {
                   formik.touched.managerTShirtQuantity &&
                   formik.errors.managerTShirtQuantity
                 }
-                required
               />
             </div>
 
