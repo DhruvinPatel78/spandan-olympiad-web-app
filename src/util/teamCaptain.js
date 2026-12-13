@@ -53,7 +53,6 @@ export const sortTeamPlayersByRole = (
 export const validateCaptainSelection = ({
   captainId,
   viceCaptainId,
-  viceCaptainEnabled,
   players,
 }) => {
   if (!captainId) {
@@ -70,15 +69,8 @@ export const validateCaptainSelection = ({
     };
   }
 
-  if (!viceCaptainEnabled) {
-    return { valid: true, message: "" };
-  }
-
   if (!viceCaptainId) {
-    return {
-      valid: false,
-      message: "Select a vice captain from the players.",
-    };
+    return { valid: true, message: "" };
   }
 
   if (!playerIds.has(String(viceCaptainId))) {
