@@ -36,7 +36,6 @@ import {
   checkInVisitors,
   deleteVisitors,
   getNextVisitorRegisterId,
-  listVisitorTravelModes,
   listVisitors,
   updateVisitor,
 } from "../../util/visitorApi";
@@ -81,6 +80,22 @@ const toRegionOptionValue = (regionName = "") => {
   });
   if (byNamePart) return byNamePart.code;
   return text;
+};
+
+const TRAVEL_MODE_OPTIONS = [
+  "By Air/Flights",
+  "By Private Bus",
+  "By Private Car",
+  "By Trains/Rail",
+].map((mode) => ({ value: mode, label: mode, name: mode }));
+
+const toTravelModeValue = (value) => {
+  const text = String(value || "").trim();
+  if (!text) return "";
+  const match = TRAVEL_MODE_OPTIONS.find(
+    (option) => option.value.toLowerCase() === text.toLowerCase(),
+  );
+  return match?.value || text;
 };
 
 const emptyVisitorFilters = {
@@ -195,7 +210,7 @@ const toFormValues = (row) => ({
   otherMembers: [],
   dateOfArrival: toDateInputValue(row?.dateOfArrival),
   timeOfArrival: toTimeInputValue(row?.timeOfArrival),
-  modeOfTravel: row?.modeOfTravel || "",
+  modeOfTravel: toTravelModeValue(row?.modeOfTravel),
   arrivalStation: row?.arrivalStation || "",
   dateOfDeparture: toDateInputValue(row?.dateOfDeparture),
   timeOfDeparture: toTimeInputValue(row?.timeOfDeparture),
@@ -224,7 +239,6 @@ const Visitors = ({ variant = "visitors" } = {}) => {
   const [q, setQ] = useState("");
   const [filters, setFilters] = useState(emptyVisitorFilters);
   const filtersRef = useRef(emptyVisitorFilters);
-  const [travelModeOptions, setTravelModeOptions] = useState([]);
   const [arrivalSort, setArrivalSort] = useState("asc");
   const arrivalSortRef = useRef("asc");
   const [error, setError] = useState("");
@@ -435,25 +449,6 @@ const Visitors = ({ variant = "visitors" } = {}) => {
     const previous = filtersRef.current;
     commitVisitorFilters(previous, { ...previous, [key]: value });
   };
-
-  useEffect(() => {
-    if (isMeeting) return undefined;
-    let cancelled = false;
-    listVisitorTravelModes()
-      .then((res) => {
-        if (cancelled) return;
-        const modes = Array.isArray(res?.data) ? res.data : [];
-        setTravelModeOptions(
-          modes.map((mode) => ({ value: mode, label: mode, name: mode })),
-        );
-      })
-      .catch(() => {
-        if (!cancelled) setTravelModeOptions([]);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [isMeeting]);
 
   const toggleArrivalSort = () => {
     const next = arrivalSortRef.current === "asc" ? "desc" : "asc";
@@ -1223,7 +1218,7 @@ const Visitors = ({ variant = "visitors" } = {}) => {
               label="Mode Of Travel"
               placeholder="All modes"
               value={filters.modeOfTravel}
-              options={travelModeOptions}
+              options={TRAVEL_MODE_OPTIONS}
               onChange={handleTravelModeFilter}
             />
             <CustomInput
@@ -1605,13 +1600,27 @@ const Visitors = ({ variant = "visitors" } = {}) => {
               onBlur={formik.handleBlur}
               disabled={formik.isSubmitting}
             />
-            <CustomInput
+            <CustomSelect
               label="Mode of travel"
               name="modeOfTravel"
               value={formik.values.modeOfTravel}
               onChange={formik.handleChange}
               onBlur={formik.handleBlur}
               disabled={formik.isSubmitting}
+              options={
+                formik.values.modeOfTravel &&
+                !TRAVEL_MODE_OPTIONS.some(
+                  (option) => option.value === formik.values.modeOfTravel,
+                )
+                  ? [
+                      ...TRAVEL_MODE_OPTIONS,
+                      {
+                        value: formik.values.modeOfTravel,
+                        label: formik.values.modeOfTravel,
+                      },
+                    ]
+                  : TRAVEL_MODE_OPTIONS
+              }
             />
             <CustomInput
               label="Arrival station"

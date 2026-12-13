@@ -215,16 +215,24 @@ const AddTeam = () => {
         .integer("Must be a whole number")
         .min(1, "Minimum is 1")
         .required("Required"),
-      coachName: Yup.string().required("Required"),
-      coachNumber: Yup.string()
-        .matches(/^\d{10}$/, "Enter a valid 10-digit mobile number")
-        .required("Required"),
-      coachTShirtSize: Yup.string().required("Required"),
+      coachName: Yup.string(),
+      coachNumber: Yup.string().test(
+        "coach-number",
+        "Enter a valid 10-digit mobile number",
+        (value) => {
+          const number = String(value || "").trim();
+          return !number || /^\d{10}$/.test(number);
+        },
+      ),
+      coachTShirtSize: Yup.string(),
       coachTShirtQuantity: Yup.number()
+        .transform((value, original) =>
+          original === "" || original == null ? undefined : value,
+        )
         .typeError("Must be a number")
         .integer("Must be a whole number")
         .min(1, "Minimum is 1")
-        .required("Required"),
+        .nullable(),
     }),
     onSubmit: async (values, { setSubmitting }) => {
       setError("");
@@ -1096,7 +1104,6 @@ const AddTeam = () => {
                 onBlur={formik.handleBlur}
                 error={formik.touched.coachName && formik.errors.coachName}
                 helperText={formik.touched.coachName && formik.errors.coachName}
-                required
               />
               <CustomInput
                 label="Coach number"
@@ -1117,7 +1124,6 @@ const AddTeam = () => {
                 helperText={
                   formik.touched.coachNumber && formik.errors.coachNumber
                 }
-                required
               />
             </div>
 
@@ -1143,7 +1149,6 @@ const AddTeam = () => {
                   formik.errors.coachTShirtSize
                 }
                 options={T_SHIRT_OPTIONS}
-                required
               />
               <CustomInput
                 label="T-shirt Quantity"
@@ -1184,7 +1189,6 @@ const AddTeam = () => {
                   formik.touched.coachTShirtQuantity &&
                   formik.errors.coachTShirtQuantity
                 }
-                required
               />
             </div>
 
