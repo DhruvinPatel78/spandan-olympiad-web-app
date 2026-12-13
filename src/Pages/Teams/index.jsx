@@ -41,6 +41,7 @@ import { useExportRegistration } from "../../util/export/exportContext";
 import {
   buildPlayerRecord,
   buildTeamRecord,
+  formatTShirtLabel,
 } from "../../util/export/exportRecords";
 import usePagination, { getListSeed } from "../../util/usePagination";
 import useRowSelection from "../../util/useRowSelection";
@@ -370,12 +371,30 @@ const Teams = () => {
     { key: "captain", label: "Captain" },
     {
       key: "contact",
-      label: "Contact person",
+      label: "Manager",
       render: (row) => (
         <div>
-          <div>{row.contactPersonName}</div>
+          <div>{row.managerName || row.contactPersonName}</div>
           <div className="text-xs text-ink-muted">
-            {row.contactPersonNumber}
+            {row.managerNumber || row.contactPersonNumber}
+          </div>
+          <div className="text-xs text-ink-muted">
+            {formatTShirtLabel(row.managerTShirtSize, row.managerTShirtQuantity)}
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: "coach",
+      label: "Coach",
+      render: (row) => (
+        <div>
+          <div>{row.coachName || "—"}</div>
+          <div className="text-xs text-ink-muted">
+            {row.coachNumber || "—"}
+          </div>
+          <div className="text-xs text-ink-muted">
+            {formatTShirtLabel(row.coachTShirtSize, row.coachTShirtQuantity)}
           </div>
         </div>
       ),
@@ -481,8 +500,36 @@ const Teams = () => {
         { label: "Council", value: getCouncilLabel(viewRow.council) },
         { label: "Captain", value: viewRow.captain },
         { label: "Vice captain", value: viewRow.viceCaptain },
-        { label: "Contact person", value: viewRow.contactPersonName },
-        { label: "Contact number", value: viewRow.contactPersonNumber },
+        {
+          label: "Manager",
+          value: viewRow.managerName || viewRow.contactPersonName,
+        },
+        {
+          label: "Manager number",
+          value: viewRow.managerNumber || viewRow.contactPersonNumber,
+        },
+        {
+          label: "Manager T-shirt size",
+          value: viewRow.managerTShirtSize || "—",
+        },
+        {
+          label: "Manager T-shirt Quantity",
+          value: viewRow.managerTShirtSize
+            ? String(Math.max(1, Math.floor(Number(viewRow.managerTShirtQuantity) || 1)))
+            : "—",
+        },
+        { label: "Coach", value: viewRow.coachName || "—" },
+        { label: "Coach number", value: viewRow.coachNumber || "—" },
+        {
+          label: "Coach T-shirt size",
+          value: viewRow.coachName ? viewRow.coachTShirtSize || "M" : "—",
+        },
+        {
+          label: "Coach T-shirt Quantity",
+          value: viewRow.coachName
+            ? String(Math.max(1, Math.floor(Number(viewRow.coachTShirtQuantity) || 1)))
+            : "—",
+        },
       ]
     : [];
 

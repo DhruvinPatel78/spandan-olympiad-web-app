@@ -51,7 +51,33 @@ const emptyForm = {
   council: "",
   contactPersonName: "",
   contactPersonNumber: "",
+  managerTShirtSize: "M",
+  managerTShirtQuantity: 1,
+  coachName: "",
+  coachNumber: "",
+  coachTShirtSize: "M",
+  coachTShirtQuantity: 1,
 };
+
+const T_SHIRT_OPTIONS = [
+  "XS",
+  "S",
+  "M",
+  "L",
+  "XL",
+  "XXL",
+  "3XL",
+  "4XL",
+  "5XL",
+  "6XL",
+  "34",
+  "36",
+  "38",
+  "40",
+  "42",
+  "44",
+  "46",
+].map((size) => ({ value: size, label: size }));
 
 const teamTypeOptions = [
   { value: "male", label: "Male" },
@@ -183,6 +209,22 @@ const AddTeam = () => {
       contactPersonNumber: Yup.string()
         .matches(/^\d{10}$/, "Enter a valid 10-digit mobile number")
         .required("Required"),
+      managerTShirtSize: Yup.string().required("Required"),
+      managerTShirtQuantity: Yup.number()
+        .typeError("Must be a number")
+        .integer("Must be a whole number")
+        .min(1, "Minimum is 1")
+        .required("Required"),
+      coachName: Yup.string().required("Required"),
+      coachNumber: Yup.string()
+        .matches(/^\d{10}$/, "Enter a valid 10-digit mobile number")
+        .required("Required"),
+      coachTShirtSize: Yup.string().required("Required"),
+      coachTShirtQuantity: Yup.number()
+        .typeError("Must be a number")
+        .integer("Must be a whole number")
+        .min(1, "Minimum is 1")
+        .required("Required"),
     }),
     onSubmit: async (values, { setSubmitting }) => {
       setError("");
@@ -237,6 +279,20 @@ const AddTeam = () => {
           : "",
         contactPersonName: values.contactPersonName.trim(),
         contactPersonNumber: values.contactPersonNumber.trim(),
+        managerName: values.contactPersonName.trim(),
+        managerNumber: values.contactPersonNumber.trim(),
+        managerTShirtSize: values.managerTShirtSize || "M",
+        managerTShirtQuantity: Math.max(
+          1,
+          Math.floor(Number(values.managerTShirtQuantity) || 1),
+        ),
+        coachName: values.coachName.trim(),
+        coachNumber: values.coachNumber.trim(),
+        coachTShirtSize: values.coachTShirtSize || "M",
+        coachTShirtQuantity: Math.max(
+          1,
+          Math.floor(Number(values.coachTShirtQuantity) || 1),
+        ),
         players: selectedPlayers.map((player) => player.id),
         photo,
       };
@@ -304,8 +360,21 @@ const AddTeam = () => {
             accommodationNote: row?.accommodationNote || "",
             region: row?.region || "",
             council: row?.council || "",
-            contactPersonName: row?.contactPersonName || "",
-            contactPersonNumber: row?.contactPersonNumber || "",
+            contactPersonName: row?.managerName || row?.contactPersonName || "",
+            contactPersonNumber:
+              row?.managerNumber || row?.contactPersonNumber || "",
+            managerTShirtSize: row?.managerTShirtSize || "M",
+            managerTShirtQuantity: Math.max(
+              1,
+              Math.floor(Number(row?.managerTShirtQuantity) || 1),
+            ),
+            coachName: row?.coachName || "",
+            coachNumber: row?.coachNumber || "",
+            coachTShirtSize: row?.coachTShirtSize || "M",
+            coachTShirtQuantity: Math.max(
+              1,
+              Math.floor(Number(row?.coachTShirtQuantity) || 1),
+            ),
           },
         });
         setPhoto(nextPhoto);
@@ -909,7 +978,7 @@ const AddTeam = () => {
 
             <div className="grid gap-3 sm:grid-cols-2">
               <CustomInput
-                label="Contact person name"
+                label="Manager name"
                 name="contactPersonName"
                 value={formik.values.contactPersonName}
                 onChange={formik.handleChange}
@@ -925,7 +994,7 @@ const AddTeam = () => {
                 required
               />
               <CustomInput
-                label="Contact person number"
+                label="Manager number"
                 name="contactPersonNumber"
                 type="tel"
                 inputMode="numeric"
@@ -946,6 +1015,174 @@ const AddTeam = () => {
                 helperText={
                   formik.touched.contactPersonNumber &&
                   formik.errors.contactPersonNumber
+                }
+                required
+              />
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <CustomSelect
+                label="T-shirt size"
+                name="managerTShirtSize"
+                value={formik.values.managerTShirtSize}
+                onChange={(event) => {
+                  const nextSize = event.target.value;
+                  formik.setFieldValue("managerTShirtSize", nextSize);
+                  if (!String(nextSize || "").trim()) {
+                    formik.setFieldValue("managerTShirtQuantity", 1);
+                  }
+                }}
+                onBlur={formik.handleBlur}
+                error={
+                  formik.touched.managerTShirtSize &&
+                  formik.errors.managerTShirtSize
+                }
+                helperText={
+                  formik.touched.managerTShirtSize &&
+                  formik.errors.managerTShirtSize
+                }
+                options={T_SHIRT_OPTIONS}
+                required
+              />
+              <CustomInput
+                label="T-shirt Quantity"
+                name="managerTShirtQuantity"
+                type="text"
+                inputMode="numeric"
+                value={formik.values.managerTShirtQuantity}
+                disabled={!String(formik.values.managerTShirtSize || "").trim()}
+                onChange={(event) => {
+                  const digits = String(event.target.value || "").replace(
+                    /\D/g,
+                    "",
+                  );
+                  if (digits === "") {
+                    formik.setFieldValue("managerTShirtQuantity", "");
+                    return;
+                  }
+                  const next = Math.floor(Number(digits));
+                  formik.setFieldValue(
+                    "managerTShirtQuantity",
+                    Number.isFinite(next) ? Math.max(1, next) : 1,
+                  );
+                }}
+                onBlur={(event) => {
+                  formik.handleBlur(event);
+                  if (
+                    formik.values.managerTShirtQuantity === "" ||
+                    !Number.isFinite(Number(formik.values.managerTShirtQuantity))
+                  ) {
+                    formik.setFieldValue("managerTShirtQuantity", 1);
+                  }
+                }}
+                error={
+                  formik.touched.managerTShirtQuantity &&
+                  formik.errors.managerTShirtQuantity
+                }
+                helperText={
+                  formik.touched.managerTShirtQuantity &&
+                  formik.errors.managerTShirtQuantity
+                }
+                required
+              />
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <CustomInput
+                label="Coach name"
+                name="coachName"
+                value={formik.values.coachName}
+                onChange={formik.handleChange}
+                onBlur={formik.handleBlur}
+                error={formik.touched.coachName && formik.errors.coachName}
+                helperText={formik.touched.coachName && formik.errors.coachName}
+                required
+              />
+              <CustomInput
+                label="Coach number"
+                name="coachNumber"
+                type="tel"
+                inputMode="numeric"
+                maxLength={10}
+                placeholder="10-digit mobile number"
+                value={formik.values.coachNumber}
+                onChange={(event) => {
+                  formik.setFieldValue(
+                    "coachNumber",
+                    String(event.target.value || "").replace(/\D/g, "").slice(0, 10),
+                  );
+                }}
+                onBlur={formik.handleBlur}
+                error={formik.touched.coachNumber && formik.errors.coachNumber}
+                helperText={
+                  formik.touched.coachNumber && formik.errors.coachNumber
+                }
+                required
+              />
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <CustomSelect
+                label="T-shirt size"
+                name="coachTShirtSize"
+                value={formik.values.coachTShirtSize}
+                onChange={(event) => {
+                  const nextSize = event.target.value;
+                  formik.setFieldValue("coachTShirtSize", nextSize);
+                  if (!String(nextSize || "").trim()) {
+                    formik.setFieldValue("coachTShirtQuantity", 1);
+                  }
+                }}
+                onBlur={formik.handleBlur}
+                error={
+                  formik.touched.coachTShirtSize &&
+                  formik.errors.coachTShirtSize
+                }
+                helperText={
+                  formik.touched.coachTShirtSize &&
+                  formik.errors.coachTShirtSize
+                }
+                options={T_SHIRT_OPTIONS}
+                required
+              />
+              <CustomInput
+                label="T-shirt Quantity"
+                name="coachTShirtQuantity"
+                type="text"
+                inputMode="numeric"
+                value={formik.values.coachTShirtQuantity}
+                disabled={!String(formik.values.coachTShirtSize || "").trim()}
+                onChange={(event) => {
+                  const digits = String(event.target.value || "").replace(
+                    /\D/g,
+                    "",
+                  );
+                  if (digits === "") {
+                    formik.setFieldValue("coachTShirtQuantity", "");
+                    return;
+                  }
+                  const next = Math.floor(Number(digits));
+                  formik.setFieldValue(
+                    "coachTShirtQuantity",
+                    Number.isFinite(next) ? Math.max(1, next) : 1,
+                  );
+                }}
+                onBlur={(event) => {
+                  formik.handleBlur(event);
+                  if (
+                    formik.values.coachTShirtQuantity === "" ||
+                    !Number.isFinite(Number(formik.values.coachTShirtQuantity))
+                  ) {
+                    formik.setFieldValue("coachTShirtQuantity", 1);
+                  }
+                }}
+                error={
+                  formik.touched.coachTShirtQuantity &&
+                  formik.errors.coachTShirtQuantity
+                }
+                helperText={
+                  formik.touched.coachTShirtQuantity &&
+                  formik.errors.coachTShirtQuantity
                 }
                 required
               />
