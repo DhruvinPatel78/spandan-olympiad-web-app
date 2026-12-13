@@ -49,6 +49,7 @@ const GENDER_OPTIONS = [
 
 const emptyForm = {
   firstName: "",
+  middleName: "",
   lastName: "",
   mobile: "",
   dateOfBirth: "",
@@ -67,6 +68,7 @@ const toCapitalName = (value) => String(value || "").toUpperCase();
 
 const valuesFromPlayer = (row) => ({
   firstName: toCapitalName(row?.firstName),
+  middleName: toCapitalName(row?.middleName),
   lastName: toCapitalName(row?.lastName),
   mobile: row?.mobile || "",
   dateOfBirth: row?.dateOfBirth || "",
@@ -90,6 +92,7 @@ const sanitizeNamePart = (value) =>
 const buildPlayerFileBase = (values) => {
   const parts = [
     sanitizeNamePart(values.firstName),
+    sanitizeNamePart(values.middleName),
     sanitizeNamePart(values.lastName),
     sanitizeNamePart(values.region),
     sanitizeNamePart(values.familyId),
@@ -226,6 +229,7 @@ export default function PlayerFormModal({
     validateOnMount: true,
     validationSchema: Yup.object({
       firstName: Yup.string().required("Required"),
+      middleName: Yup.string(),
       lastName: Yup.string().required("Required"),
       mobile: Yup.string()
         .matches(/^\d{10}$/, "Enter a valid 10-digit mobile number")
@@ -255,6 +259,7 @@ export default function PlayerFormModal({
       try {
         const payload = {
           firstName: toCapitalName(values.firstName).trim(),
+          middleName: toCapitalName(values.middleName).trim(),
           lastName: toCapitalName(values.lastName).trim(),
           mobile: values.mobile.trim(),
           dateOfBirth: values.dateOfBirth,
@@ -597,6 +602,23 @@ export default function PlayerFormModal({
                 error={formik.touched.firstName && formik.errors.firstName}
                 helperText={formik.touched.firstName && formik.errors.firstName}
                 required
+              />
+              <CustomInput
+                label="Middle name"
+                name="middleName"
+                placeholder="e.g. KUMAR"
+                value={formik.values.middleName}
+                onChange={(event) =>
+                  formik.setFieldValue(
+                    "middleName",
+                    toCapitalName(event.target.value),
+                  )
+                }
+                onBlur={formik.handleBlur}
+                error={formik.touched.middleName && formik.errors.middleName}
+                helperText={
+                  formik.touched.middleName && formik.errors.middleName
+                }
               />
               <CustomInput
                 label="Last name"
