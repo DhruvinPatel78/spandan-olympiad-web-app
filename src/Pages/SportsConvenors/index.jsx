@@ -55,6 +55,8 @@ const emptyForm = {
   region: "",
   name: "",
   contactNumber: "",
+  familyId: "",
+  yskNo: "",
   tShirtSize: "M",
   tShirtQuantity: 1,
 };
@@ -138,6 +140,11 @@ const SportsConvenors = () => {
         .trim()
         .required("Required")
         .matches(/^\d{10}$/, "Enter a valid 10-digit mobile number"),
+      familyId: Yup.string()
+        .trim()
+        .required("Required")
+        .matches(/^\d+$/, "Family ID must contain numbers only"),
+      yskNo: Yup.string().matches(/^\d*$/, "YSK number must contain numbers only"),
       tShirtSize: Yup.string().trim().required("Required"),
       tShirtQuantity: Yup.number()
         .transform((value, original) => (original === "" ? undefined : value))
@@ -152,6 +159,8 @@ const SportsConvenors = () => {
         region: values.region,
         name: values.name.trim(),
         contactNumber: values.contactNumber.trim(),
+        familyId: values.familyId.trim(),
+        yskNo: values.yskNo.trim(),
         tShirtSize: values.tShirtSize,
         tShirtQuantity: quantity,
       };
@@ -195,6 +204,8 @@ const SportsConvenors = () => {
         region: row.region || "",
         name: row.name || "",
         contactNumber: row.contactNumber || "",
+        familyId: row.familyId || "",
+        yskNo: row.yskNo || "",
         tShirtSize: row.tShirtSize || "M",
         tShirtQuantity:
           Number(row.tShirtQuantity) >= 1 ? Number(row.tShirtQuantity) : 1,
@@ -250,6 +261,16 @@ const SportsConvenors = () => {
       render: (row) => row.contactNumber || "—",
     },
     {
+      key: "familyId",
+      label: "Family ID",
+      render: (row) => row.familyId || "—",
+    },
+    {
+      key: "yskNo",
+      label: "YSK No",
+      render: (row) => row.yskNo || "—",
+    },
+    {
       key: "tShirtSize",
       label: "T-shirt size",
       render: (row) => row.tShirtSize || "—",
@@ -283,6 +304,8 @@ const SportsConvenors = () => {
         },
         { label: "Name", value: viewRow.name },
         { label: "Contact Number", value: viewRow.contactNumber },
+        { label: "Family ID", value: viewRow.familyId },
+        { label: "YSK No", value: viewRow.yskNo },
         { label: "T-shirt size", value: viewRow.tShirtSize },
         {
           label: "T-shirt quantity",
@@ -451,6 +474,41 @@ const SportsConvenors = () => {
             }
             required
           />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <CustomInput
+              label="Family ID"
+              name="familyId"
+              inputMode="numeric"
+              placeholder="e.g. 425050"
+              value={formik.values.familyId}
+              onChange={(event) => {
+                formik.setFieldValue(
+                  "familyId",
+                  String(event.target.value || "").replace(/\D/g, ""),
+                );
+              }}
+              onBlur={formik.handleBlur}
+              error={formik.touched.familyId && formik.errors.familyId}
+              helperText={formik.touched.familyId && formik.errors.familyId}
+              required
+            />
+            <CustomInput
+              label="YSK No"
+              name="yskNo"
+              inputMode="numeric"
+              placeholder="e.g. 123456"
+              value={formik.values.yskNo}
+              onChange={(event) => {
+                formik.setFieldValue(
+                  "yskNo",
+                  String(event.target.value || "").replace(/\D/g, ""),
+                );
+              }}
+              onBlur={formik.handleBlur}
+              error={formik.touched.yskNo && formik.errors.yskNo}
+              helperText={formik.touched.yskNo && formik.errors.yskNo}
+            />
+          </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <CustomSelect
               label="T-shirt size"

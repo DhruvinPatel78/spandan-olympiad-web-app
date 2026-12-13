@@ -36,6 +36,7 @@ import {
   checkInVisitors,
   deleteVisitors,
   getNextVisitorRegisterId,
+  listVisitorTravelModes,
   listVisitors,
   updateVisitor,
 } from "../../util/visitorApi";
@@ -84,10 +85,22 @@ const toRegionOptionValue = (regionName = "") => {
 
 const emptyVisitorFilters = {
   regions: [],
+  modeOfTravel: [],
+  dateOfArrival: "",
+  dateOfDeparture: "",
 };
 
 const visitorFiltersEmpty = (value = emptyVisitorFilters) =>
-  !value.regions.length;
+  !value.regions.length &&
+  !value.modeOfTravel?.length &&
+  !value.dateOfArrival &&
+  !value.dateOfDeparture;
+
+const visitorFilterCount = (value = emptyVisitorFilters) =>
+  (value.regions?.length || 0) +
+  (value.modeOfTravel?.length || 0) +
+  (value.dateOfArrival ? 1 : 0) +
+  (value.dateOfDeparture ? 1 : 0);
 
 /** Expand region codes into code + label aliases for free-text regionName matching. */
 const regionQueryValues = (codes = []) => {
@@ -211,6 +224,7 @@ const Visitors = ({ variant = "visitors" } = {}) => {
   const [q, setQ] = useState("");
   const [filters, setFilters] = useState(emptyVisitorFilters);
   const filtersRef = useRef(emptyVisitorFilters);
+  const [travelModeOptions, setTravelModeOptions] = useState([]);
   const [arrivalSort, setArrivalSort] = useState("asc");
   const arrivalSortRef = useRef("asc");
   const [error, setError] = useState("");
@@ -283,6 +297,16 @@ const Visitors = ({ variant = "visitors" } = {}) => {
         const params = {
           q: search || undefined,
           region: regionValues.length ? regionValues.join(",") : undefined,
+          modeOfTravel:
+            !isMeeting && applied.modeOfTravel?.length
+              ? applied.modeOfTravel.join(",")
+              : undefined,
+          dateOfArrival: !isMeeting
+            ? applied.dateOfArrival || undefined
+            : undefined,
+          dateOfDeparture: !isMeeting
+            ? applied.dateOfDeparture || undefined
+            : undefined,
           sortArrival: arrivalSortRef.current || "asc",
           meetingLocation,
         };
@@ -401,6 +425,35 @@ const Visitors = ({ variant = "visitors" } = {}) => {
     const previous = filtersRef.current;
     commitVisitorFilters(previous, { ...previous, regions });
   };
+
+  const handleTravelModeFilter = (modeOfTravel) => {
+    const previous = filtersRef.current;
+    commitVisitorFilters(previous, { ...previous, modeOfTravel });
+  };
+
+  const handleDateFilter = (key, value) => {
+    const previous = filtersRef.current;
+    commitVisitorFilters(previous, { ...previous, [key]: value });
+  };
+
+  useEffect(() => {
+    if (isMeeting) return undefined;
+    let cancelled = false;
+    listVisitorTravelModes()
+      .then((res) => {
+        if (cancelled) return;
+        const modes = Array.isArray(res?.data) ? res.data : [];
+        setTravelModeOptions(
+          modes.map((mode) => ({ value: mode, label: mode, name: mode })),
+        );
+      })
+      .catch(() => {
+        if (!cancelled) setTravelModeOptions([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isMeeting]);
 
   const toggleArrivalSort = () => {
     const next = arrivalSortRef.current === "asc" ? "desc" : "asc";
@@ -1119,7 +1172,9 @@ const Visitors = ({ variant = "visitors" } = {}) => {
 
       <SearchToolbar
         mobileFilterModal
-        activeFilterCount={filters.regions.length}
+        activeFilterCount={
+          isMeeting ? filters.regions?.length || 0 : visitorFilterCount(filters)
+        }
         exportable
         value={q}
         onChange={(e) => {
@@ -1138,8 +1193,19 @@ const Visitors = ({ variant = "visitors" } = {}) => {
         }}
         onReset={resetList}
       >
-        <div className="sm:col-span-2 xl:col-span-2">
-          <div className="w-[80%]">
+        {isMeeting ? (
+          <CustomAutocomplete
+            multiple
+            selectOnlyOnMobile
+            size="small"
+            label="Region"
+            placeholder="All regions"
+            value={filters.regions}
+            options={REGION_OPTIONS}
+            onChange={handleRegionFilter}
+          />
+        ) : (
+          <div className="grid grid-cols-1 items-start gap-x-3 gap-y-3 sm:col-span-2 sm:grid-cols-2 xl:col-span-4 xl:grid-cols-[minmax(15rem,1.45fr)_minmax(12rem,1.15fr)_minmax(10.75rem,0.9fr)_minmax(10.75rem,0.9fr)]">
             <CustomAutocomplete
               multiple
               selectOnlyOnMobile
@@ -1150,8 +1216,36 @@ const Visitors = ({ variant = "visitors" } = {}) => {
               options={REGION_OPTIONS}
               onChange={handleRegionFilter}
             />
+            <CustomAutocomplete
+              multiple
+              selectOnlyOnMobile
+              size="small"
+              label="Mode Of Travel"
+              placeholder="All modes"
+              value={filters.modeOfTravel}
+              options={travelModeOptions}
+              onChange={handleTravelModeFilter}
+            />
+            <CustomInput
+              label="Date Of Arrival"
+              name="dateOfArrival"
+              type="date"
+              value={filters.dateOfArrival}
+              onChange={(event) =>
+                handleDateFilter("dateOfArrival", event.target.value)
+              }
+            />
+            <CustomInput
+              label="Date Of Departure"
+              name="dateOfDeparture"
+              type="date"
+              value={filters.dateOfDeparture}
+              onChange={(event) =>
+                handleDateFilter("dateOfDeparture", event.target.value)
+              }
+            />
           </div>
-        </div>
+        )}
       </SearchToolbar>
 
       {error ? <p className="mb-3 text-sm text-red-600">{error}</p> : null}

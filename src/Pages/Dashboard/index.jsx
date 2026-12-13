@@ -163,7 +163,6 @@ const Dashboard = () => {
     if (staff) {
       cards.push({
         title: "Meeting",
-        value: formatCount(counts.visitors, loading),
         icon: ForumOutlinedIcon,
         onClick: () => navigate("/meeting"),
       });

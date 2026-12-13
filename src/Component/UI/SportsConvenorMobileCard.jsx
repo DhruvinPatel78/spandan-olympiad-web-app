@@ -54,6 +54,8 @@ export default function SportsConvenorMobileCard({
           <Field label="Contact number">
             {convenor?.contactNumber || "—"}
           </Field>
+          <Field label="Family ID">{convenor?.familyId || "—"}</Field>
+          <Field label="YSK No">{convenor?.yskNo || "—"}</Field>
           <Field label="T-shirt size">{convenor?.tShirtSize || "—"}</Field>
           <Field label="T-shirt quantity">
             {Number(convenor?.tShirtQuantity) >= 1
