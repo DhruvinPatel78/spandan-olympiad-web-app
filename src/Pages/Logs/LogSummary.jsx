@@ -8,6 +8,7 @@ export const ENTITY_PATHS = {
   accommodation: () => "/accommodations",
   event: (id) => (id ? `/events/${id}/edit` : "/events"),
   visitor: () => "/visitors",
+  sportsConvenor: () => "/sports-convenors",
 };
 
 export const formatLogTime = (value) => {

@@ -24,6 +24,7 @@ export { default as PlayerFormModal } from "./PlayerFormModal";
 export { default as TeamMobileCard } from "./TeamMobileCard";
 export { default as EventMobileCard } from "./EventMobileCard";
 export { default as AccommodationMobileCard } from "./AccommodationMobileCard";
+export { default as SportsConvenorMobileCard } from "./SportsConvenorMobileCard";
 export { default as VisitorMobileCard } from "./VisitorMobileCard";
 export { default as UserMobileCard } from "./UserMobileCard";
 export { default as TeamCaptainControls } from "./TeamCaptainControls";

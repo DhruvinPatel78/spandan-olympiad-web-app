@@ -9,6 +9,11 @@ const bustVisitorCaches = () =>
     "logs:list",
   );
 
+export const listVisitorTravelModes = async () => {
+  const response = await axios.get("/visitor/travel-modes");
+  return response.data;
+};
+
 export const listVisitors = async (params = {}) => {
   const { signal, ...query } = params;
   return cachedGet(
