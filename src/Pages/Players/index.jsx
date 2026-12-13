@@ -18,6 +18,7 @@ import {
     TableActions,
 } from "../../Component/UI";
 import { deletePlayers, listPlayers } from "../../util/playerApi";
+import { playerFullName } from "../../util/teamCaptain";
 import toPascalCase from "../../util/toPascalCase.js";
 import { useExportRegistration } from "../../util/export/exportContext";
 import {
@@ -264,7 +265,7 @@ const Players = () => {
                                 url: row.photo.url,
                                 awsId: row.photo.awsId || "",
                                 alt:
-                                    `${row.firstName || ""} ${row.lastName || ""}`.trim() ||
+                                    playerFullName(row) ||
                                     "Player photo",
                             })
                         }
@@ -274,7 +275,7 @@ const Players = () => {
                         <img
                             src={row.photo.url}
                             alt={
-                                `${row.firstName || ""} ${row.lastName || ""}`.trim() ||
+                                playerFullName(row) ||
                                 "Player"
                             }
                             className="h-20 w-20 rounded-md object-cover md:h-24 md:w-22"
@@ -296,7 +297,7 @@ const Players = () => {
                     onClick={() => openPlayerView(row)}
                     className="cursor-pointer text-left font-semibold text-primary hover:underline"
                 >
-                    {row.firstName} {row.lastName}
+                    {playerFullName(row) || "Player"}
                 </button>
             ),
         },
@@ -340,10 +341,10 @@ const Players = () => {
 
     const deleteName =
         deleteTarget &&
-        `${deleteTarget.firstName || ""} ${deleteTarget.lastName || ""}`.trim();
+        playerFullName(deleteTarget);
 
     const viewName = viewRow
-        ? `${viewRow.firstName || ""} ${viewRow.lastName || ""}`.trim()
+        ? playerFullName(viewRow)
         : "";
 
     // Same builder as the bulk Export, so the card and the exports never drift apart.

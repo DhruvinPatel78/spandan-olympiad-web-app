@@ -1790,7 +1790,13 @@ const reportValue = (value) => {
 };
 
 const reportName = (player) => {
-  const raw = `${player?.firstName || ""} ${player?.lastName || ""}`.trim() || player?.name || "";
+  const raw =
+    [player?.firstName, player?.middleName, player?.lastName]
+      .map((part) => String(part || "").trim())
+      .filter(Boolean)
+      .join(" ") ||
+    player?.name ||
+    "";
   const titled = raw
     .toLowerCase()
     .replace(/(^|[\s-])([a-z0-9])/g, (_, sep, char) => `${sep}${char.toUpperCase()}`);

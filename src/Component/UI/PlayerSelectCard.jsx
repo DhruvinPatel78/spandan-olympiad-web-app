@@ -12,6 +12,7 @@ import ModeEditIcon from "@mui/icons-material/ModeEdit";
 import PhotoPreviewModal from "./PhotoPreviewModal";
 import { getCouncilLabel, getRegionLabel } from "../../util/locationOptions";
 import { formatTShirtLabel } from "../../util/export/exportRecords";
+import { playerFullName } from "../../util/teamCaptain";
 import toPascalCase from "../../util/toPascalCase";
 
 const initialsFromName = (firstName = "", lastName = "") => {
@@ -43,8 +44,7 @@ export default function PlayerSelectCard({
   onAssign,
 }) {
   const [previewOpen, setPreviewOpen] = useState(false);
-  const fullName =
-    `${player?.firstName || ""} ${player?.lastName || ""}`.trim() || "Player";
+  const fullName = playerFullName(player) || "Player";
   const photoUrl = player?.photo?.url || "";
   const genderLabel = player?.gender
     ? toPascalCase(String(player.gender))

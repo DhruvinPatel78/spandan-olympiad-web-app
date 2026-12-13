@@ -1,11 +1,16 @@
+export const playerFullName = (player) =>
+  [player?.firstName, player?.middleName, player?.lastName]
+    .map((part) => String(part || "").trim())
+    .filter(Boolean)
+    .join(" ");
+
 export const playerDisplayName = (player) => {
   if (!player || typeof player !== "object") return String(player || "");
-  return (
-    `${player.firstName || ""} ${player.lastName || ""}`.trim() ||
-    player.yskNo ||
-    "Player"
-  );
+  return playerFullName(player) || player.yskNo || "Player";
 };
+
+const playerLegacyName = (player) =>
+  `${player?.firstName || ""} ${player?.lastName || ""}`.trim().toLowerCase();
 
 export const findPlayerIdByName = (players, name) => {
   const target = String(name || "")
@@ -13,7 +18,9 @@ export const findPlayerIdByName = (players, name) => {
     .toLowerCase();
   if (!target || !Array.isArray(players)) return "";
   const match = players.find(
-    (player) => playerDisplayName(player).toLowerCase() === target,
+    (player) =>
+      playerDisplayName(player).toLowerCase() === target ||
+      playerLegacyName(player) === target,
   );
   return match?.id ? String(match.id) : "";
 };
