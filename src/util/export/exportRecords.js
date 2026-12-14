@@ -118,6 +118,7 @@ export const buildPlayerRecord = (player) => {
       { label: "Gender", value: toPascalCase(player?.gender) || "—" },
       { label: "Region", value: getRegionCode(player?.region) },
       { label: "Council", value: getCouncilLabel(player?.council) },
+      { label: "Remarks", value: player?.remarks || "—", fullWidth: true },
       {
         label: "Teams",
         value: formatPlayerTeams(player?.teams),
@@ -941,13 +942,9 @@ export const ACCOMMODATION_TEAM_COLUMNS = [
   { header: "Region", key: "region", minWidth: 10, pdfWidth: 14 },
   { header: "Manager", key: "contactPersonName", minWidth: 18 },
   { header: "Manager number", key: "contactPersonNumber", minWidth: 15 },
-  { header: "Manager T-shirt size", key: "managerTShirtSize", minWidth: 16 },
-  { header: "Manager T-shirt Quantity", key: "managerTShirtQuantity", minWidth: 18 },
   { header: "Coach", key: "coachName", minWidth: 18 },
   { header: "Coach number", key: "coachNumber", minWidth: 15 },
-  { header: "Coach T-shirt size", key: "coachTShirtSize", minWidth: 16 },
-  { header: "Coach T-shirt Quantity", key: "coachTShirtQuantity", minWidth: 18 },
-  { header: "Players", key: "totalPlayers", minWidth: 9, pdfWidth: 14 },
+  { header: "Members", key: "totalPlayers", minWidth: 9, pdfWidth: 14 },
   { header: "Accommodation note", key: "accommodationNote", minWidth: 30 },
 ];
 
@@ -965,40 +962,29 @@ export const ACCOMMODATION_VISITOR_COLUMNS = [
   { header: "Accommodation note", key: "accommodationNote", minWidth: 24 },
 ];
 
-const buildAccommodationTeamRow = (team, index) => ({
-  srNo: index + 1,
-  teamName: cellText(team?.teamName),
-  sport: cellText(team?.sport?.sportName),
-  region: cellText(getRegionCode(team?.region)),
-  contactPersonName: cellText(team?.managerName || team?.contactPersonName),
-  contactPersonNumber: cellText(
-    team?.managerNumber || team?.contactPersonNumber,
-  ),
-  ...(() => {
-    const shirt = tShirtExcelCells(
-      team?.managerTShirtSize,
-      team?.managerTShirtQuantity,
-    );
-    return {
-      managerTShirtSize: shirt.tShirtSize,
-      managerTShirtQuantity: shirt.tShirtQuantity,
-    };
-  })(),
-  coachName: cellText(team?.coachName),
-  coachNumber: cellText(team?.coachNumber),
-  ...(() => {
-    const shirt = tShirtExcelCells(
-      team?.coachName ? team?.coachTShirtSize || "M" : "",
-      team?.coachTShirtQuantity,
-    );
-    return {
-      coachTShirtSize: shirt.tShirtSize,
-      coachTShirtQuantity: shirt.tShirtQuantity,
-    };
-  })(),
-  totalPlayers: String(Array.isArray(team?.players) ? team.players.length : 0),
-  accommodationNote: cellText(team?.accommodationNote),
-});
+const namedPerson = (value) => String(value || "").trim();
+
+const buildAccommodationTeamRow = (team, index) => {
+  const managerName = namedPerson(team?.managerName || team?.contactPersonName);
+  const coachName = namedPerson(team?.coachName);
+  const playerCount = Array.isArray(team?.players) ? team.players.length : 0;
+  return {
+    srNo: index + 1,
+    teamName: cellText(team?.teamName),
+    sport: cellText(team?.sport?.sportName),
+    region: cellText(getRegionCode(team?.region)),
+    contactPersonName: cellText(managerName),
+    contactPersonNumber: cellText(
+      team?.managerNumber || team?.contactPersonNumber,
+    ),
+    coachName: cellText(coachName),
+    coachNumber: cellText(team?.coachNumber),
+    totalPlayers: String(
+      playerCount + (managerName ? 1 : 0) + (coachName ? 1 : 0),
+    ),
+    accommodationNote: cellText(team?.accommodationNote),
+  };
+};
 
 const buildAccommodationVisitorRow = (visitor, index) => ({
   srNo: index + 1,
@@ -1144,7 +1130,7 @@ export const buildAccommodationSheets = (report) => {
         ? ACCOMMODATION_VISITOR_COLUMNS
         : ACCOMMODATION_TEAM_COLUMNS,
       rows: section.rows,
-      centerCols: isVisitors ? [0] : [0, 12],
+      centerCols: isVisitors ? [0] : [0, 8],
     });
   });
 
