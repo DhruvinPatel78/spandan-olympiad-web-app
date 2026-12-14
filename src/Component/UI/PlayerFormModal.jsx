@@ -55,6 +55,7 @@ const emptyForm = {
   dateOfBirth: "",
   familyId: "",
   yskNo: "",
+  remarks: "",
   tShirtSize: "M",
   tShirtQuantity: 1,
   gender: "",
@@ -74,6 +75,7 @@ const valuesFromPlayer = (row) => ({
   dateOfBirth: row?.dateOfBirth || "",
   familyId: row?.familyId || "",
   yskNo: row?.yskNo || "",
+  remarks: row?.remarks || "",
   tShirtSize: row?.tShirtSize || "M",
   tShirtQuantity: Math.max(1, Math.floor(Number(row?.tShirtQuantity) || 1)),
   gender: row?.gender || "",
@@ -238,7 +240,8 @@ export default function PlayerFormModal({
       familyId: Yup.string()
         .matches(/^\d+$/, "Family ID must contain numbers only")
         .required("Required"),
-      yskNo: Yup.string().matches(/^\d*$/, "YSK number must contain numbers only"),
+      yskNo: Yup.string(),
+      remarks: Yup.string(),
       tShirtSize: Yup.string().required("Required"),
       tShirtQuantity: Yup.number()
         .typeError("Must be a number")
@@ -265,6 +268,7 @@ export default function PlayerFormModal({
           dateOfBirth: values.dateOfBirth,
           familyId: values.familyId.trim(),
           yskNo: values.yskNo.trim(),
+          remarks: values.remarks.trim(),
           tShirtSize: values.tShirtSize,
           tShirtQuantity: Math.max(1, Math.floor(Number(values.tShirtQuantity) || 1)),
           gender: values.gender,
@@ -766,13 +770,9 @@ export default function PlayerFormModal({
               <CustomInput
                 label="YSK No"
                 name="yskNo"
-                inputMode="numeric"
-                placeholder="e.g. 123456"
+                placeholder="e.g. YSK-123"
                 value={formik.values.yskNo}
-                onChange={(e) => {
-                  const next = String(e.target.value || "").replace(/\D/g, "");
-                  formik.setFieldValue("yskNo", next);
-                }}
+                onChange={formik.handleChange}
                 onBlur={formik.handleBlur}
                 error={
                   (formik.touched.yskNo && formik.errors.yskNo) ||
@@ -818,6 +818,16 @@ export default function PlayerFormModal({
                 required
               />
             </div>
+            <CustomInput
+              label="Remarks"
+              name="remarks"
+              placeholder="Notes about this player"
+              value={formik.values.remarks}
+              onChange={formik.handleChange}
+              onBlur={formik.handleBlur}
+              multiline
+              rows={3}
+            />
           </div>
 
           <div className="flex flex-col gap-3">
