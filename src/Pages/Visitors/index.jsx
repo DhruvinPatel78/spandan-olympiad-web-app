@@ -102,6 +102,7 @@ const emptyVisitorFilters = {
   regions: [],
   memberTypes: [],
   modeOfTravel: [],
+  departureTravelMode: [],
   dateOfArrival: "",
   dateOfDeparture: "",
 };
@@ -110,6 +111,7 @@ const visitorFiltersEmpty = (value = emptyVisitorFilters) =>
   !value.regions.length &&
   !value.memberTypes?.length &&
   !value.modeOfTravel?.length &&
+  !value.departureTravelMode?.length &&
   !value.dateOfArrival &&
   !value.dateOfDeparture;
 
@@ -117,6 +119,7 @@ const visitorFilterCount = (value = emptyVisitorFilters) =>
   (value.regions?.length || 0) +
   (value.memberTypes?.length || 0) +
   (value.modeOfTravel?.length || 0) +
+  (value.departureTravelMode?.length || 0) +
   (value.dateOfArrival ? 1 : 0) +
   (value.dateOfDeparture ? 1 : 0);
 
@@ -218,7 +221,7 @@ const toFormValues = (row) => ({
   arrivalStation: row?.arrivalStation || "",
   dateOfDeparture: toDateInputValue(row?.dateOfDeparture),
   timeOfDeparture: toTimeInputValue(row?.timeOfDeparture),
-  departureTravelMode: row?.departureTravelMode || "",
+  departureTravelMode: toTravelModeValue(row?.departureTravelMode),
   departureStation: row?.departureStation || "",
   remarks: row?.remarks || "",
   hasAccommodation: Boolean(row?.hasAccommodation),
@@ -322,6 +325,10 @@ const Visitors = ({ variant = "visitors" } = {}) => {
           modeOfTravel:
             !isMeeting && applied.modeOfTravel?.length
               ? applied.modeOfTravel.join(",")
+              : undefined,
+          departureTravelMode:
+            !isMeeting && applied.departureTravelMode?.length
+              ? applied.departureTravelMode.join(",")
               : undefined,
           dateOfArrival: !isMeeting
             ? applied.dateOfArrival || undefined
@@ -456,6 +463,11 @@ const Visitors = ({ variant = "visitors" } = {}) => {
   const handleTravelModeFilter = (modeOfTravel) => {
     const previous = filtersRef.current;
     commitVisitorFilters(previous, { ...previous, modeOfTravel });
+  };
+
+  const handleDepartureTravelModeFilter = (departureTravelMode) => {
+    const previous = filtersRef.current;
+    commitVisitorFilters(previous, { ...previous, departureTravelMode });
   };
 
   const handleDateFilter = (key, value) => {
@@ -1060,7 +1072,7 @@ const Visitors = ({ variant = "visitors" } = {}) => {
         },
         { label: "Date of arrival", value: viewRow.dateOfArrival },
         { label: "Time of arrival", value: viewRow.timeOfArrival },
-        { label: "Mode of travel", value: viewRow.modeOfTravel },
+        { label: "Arrival Mode of Travel", value: viewRow.modeOfTravel },
         { label: "Arrival station", value: viewRow.arrivalStation },
         { label: "Date of departure", value: viewRow.dateOfDeparture },
         { label: "Time of departure", value: viewRow.timeOfDeparture },
@@ -1226,7 +1238,7 @@ const Visitors = ({ variant = "visitors" } = {}) => {
             />
           </>
         ) : (
-          <div className="grid grid-cols-1 items-start gap-x-3 gap-y-3 sm:col-span-2 sm:grid-cols-2 xl:col-span-4 xl:grid-cols-5">
+          <div className="grid grid-cols-1 items-start gap-x-3 gap-y-3 sm:col-span-2 sm:grid-cols-2 xl:col-span-4 xl:grid-cols-3">
             <CustomAutocomplete
               multiple
               selectOnlyOnMobile
@@ -1251,11 +1263,21 @@ const Visitors = ({ variant = "visitors" } = {}) => {
               multiple
               selectOnlyOnMobile
               size="small"
-              label="Mode Of Travel"
+              label="Arrival Mode of Travel"
               placeholder="All modes"
               value={filters.modeOfTravel}
               options={TRAVEL_MODE_OPTIONS}
               onChange={handleTravelModeFilter}
+            />
+            <CustomAutocomplete
+              multiple
+              selectOnlyOnMobile
+              size="small"
+              label="Departure Mode of Travel"
+              placeholder="All modes"
+              value={filters.departureTravelMode}
+              options={TRAVEL_MODE_OPTIONS}
+              onChange={handleDepartureTravelModeFilter}
             />
             <CustomInput
               label="Date Of Arrival"
@@ -1637,7 +1659,7 @@ const Visitors = ({ variant = "visitors" } = {}) => {
               disabled={formik.isSubmitting}
             />
             <CustomSelect
-              label="Mode of travel"
+              label="Arrival Mode of Travel"
               name="modeOfTravel"
               value={formik.values.modeOfTravel}
               onChange={formik.handleChange}
@@ -1684,13 +1706,27 @@ const Visitors = ({ variant = "visitors" } = {}) => {
               onBlur={formik.handleBlur}
               disabled={formik.isSubmitting}
             />
-            <CustomInput
+            <CustomSelect
               label="Departure travel mode"
               name="departureTravelMode"
               value={formik.values.departureTravelMode}
               onChange={formik.handleChange}
               onBlur={formik.handleBlur}
               disabled={formik.isSubmitting}
+              options={
+                formik.values.departureTravelMode &&
+                !TRAVEL_MODE_OPTIONS.some(
+                  (option) => option.value === formik.values.departureTravelMode,
+                )
+                  ? [
+                      ...TRAVEL_MODE_OPTIONS,
+                      {
+                        value: formik.values.departureTravelMode,
+                        label: formik.values.departureTravelMode,
+                      },
+                    ]
+                  : TRAVEL_MODE_OPTIONS
+              }
             />
             <CustomInput
               label="Departure station"
