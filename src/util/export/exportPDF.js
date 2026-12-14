@@ -2052,7 +2052,9 @@ export const exportSheetSectionsToPDF = async ({
   onProgress,
   signal,
 }) => {
-  const sections = (sheets || []).filter((sheet) => sheet?.rows?.length);
+  const sections = (sheets || []).filter(
+    (sheet) => sheet && (sheet.keepEmpty || sheet.rows?.length),
+  );
   if (!sections.length) throw new Error("There are no records to export.");
   throwIfAborted(signal);
 

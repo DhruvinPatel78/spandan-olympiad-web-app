@@ -218,7 +218,7 @@ const toFormValues = (row) => ({
   arrivalStation: row?.arrivalStation || "",
   dateOfDeparture: toDateInputValue(row?.dateOfDeparture),
   timeOfDeparture: toTimeInputValue(row?.timeOfDeparture),
-  departureTravelMode: row?.departureTravelMode || "",
+  departureTravelMode: toTravelModeValue(row?.departureTravelMode),
   departureStation: row?.departureStation || "",
   remarks: row?.remarks || "",
   hasAccommodation: Boolean(row?.hasAccommodation),
@@ -1684,13 +1684,27 @@ const Visitors = ({ variant = "visitors" } = {}) => {
               onBlur={formik.handleBlur}
               disabled={formik.isSubmitting}
             />
-            <CustomInput
+            <CustomSelect
               label="Departure travel mode"
               name="departureTravelMode"
               value={formik.values.departureTravelMode}
               onChange={formik.handleChange}
               onBlur={formik.handleBlur}
               disabled={formik.isSubmitting}
+              options={
+                formik.values.departureTravelMode &&
+                !TRAVEL_MODE_OPTIONS.some(
+                  (option) => option.value === formik.values.departureTravelMode,
+                )
+                  ? [
+                      ...TRAVEL_MODE_OPTIONS,
+                      {
+                        value: formik.values.departureTravelMode,
+                        label: formik.values.departureTravelMode,
+                      },
+                    ]
+                  : TRAVEL_MODE_OPTIONS
+              }
             />
             <CustomInput
               label="Departure station"

@@ -24,6 +24,7 @@ import {
   buildTeamSportSections,
   buildSportsConvenorRow,
   buildUserRow,
+  buildVisitorPdfSheets,
   buildVisitorRow,
   recordsToSheets,
 } from "./exportRecords";
@@ -324,6 +325,20 @@ export const runBulkExport = async ({
       fileBase,
       filtered,
       generatedBy,
+      signal,
+      onProgress: (done, total) => report("Building PDF", done, total),
+    });
+    return { fileName, count: rows.length };
+  }
+
+  if (isPdf && module === "visitors") {
+    const { exportSheetSectionsToPDF } = await import("./exportPDF");
+    const fileName = await exportSheetSectionsToPDF({
+      sheets: buildVisitorPdfSheets(rows),
+      subtitle: scopeLabel,
+      headerVariant: config.pdfHeader || "banner",
+      fileBase,
+      filtered,
       signal,
       onProgress: (done, total) => report("Building PDF", done, total),
     });
