@@ -1861,10 +1861,11 @@ const Visitors = ({ variant = "visitors" } = {}) => {
         <div className="flex flex-col gap-4">
           <p className="text-sm text-ink-muted">
             Upload an Excel file with visitor rows. Other members become
-            separate visitors with Register Ids like{" "}
-            <span className="font-semibold text-ink">12-1</span>,{" "}
-            <span className="font-semibold text-ink">12-2</span>. Duplicate
-            Register Ids are skipped.
+            separate visitors. Event Name sets the Register Id prefix when it
+            matches, in any letter case: ABKKP SAMAJ KAROBARI SABHA (S),
+            MAHILASANGH KAROBARI SABHA (M), Kushal Neo Yuva Khel Mahaotsav (Y).
+            Other rows use the member type you selected. Duplicate Register Ids
+            are skipped.
           </p>
           <CustomSelect
             label="Member Type"
