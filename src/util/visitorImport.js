@@ -19,6 +19,9 @@ const HEADER_MAP = {
   "departure station": "departureStation",
   accomodation: "accommodation",
   accommodation: "accommodation",
+  "event name": "eventName",
+  event: "eventName",
+  eventname: "eventName",
 };
 
 const normalizeHeader = (value) =>
@@ -139,6 +142,7 @@ const rowsFromMatrix = (matrix = []) => {
       timeOfDeparture: "",
       departureTravelMode: "",
       departureStation: "",
+      eventName: "",
       hasAccommodation: false,
       accommodation: false,
     };
