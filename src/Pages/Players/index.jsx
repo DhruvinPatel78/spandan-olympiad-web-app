@@ -18,6 +18,7 @@ import {
     TableActions,
 } from "../../Component/UI";
 import { deletePlayers, listPlayers } from "../../util/playerApi";
+import { formatDisplayDate } from "../../util/formatDate";
 import { playerFullName } from "../../util/teamCaptain";
 import toPascalCase from "../../util/toPascalCase.js";
 import { useExportRegistration } from "../../util/export/exportContext";
@@ -302,7 +303,11 @@ const Players = () => {
             ),
         },
         { key: "mobile", label: "Mobile" },
-        { key: "dateOfBirth", label: "DOB" },
+        {
+            key: "dateOfBirth",
+            label: "DOB",
+            render: (row) => formatDisplayDate(row.dateOfBirth) || "—",
+        },
         { key: "familyId", label: "Family ID" },
         { key: "yskNo", label: "YSK No" },
         {

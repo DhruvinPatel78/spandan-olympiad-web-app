@@ -14,6 +14,7 @@ import {
 } from "./exportHelpers";
 import { throwIfAborted } from "./exportService";
 import { getCouncilLabel, getRegionCode, getRegionLabel } from "../locationOptions";
+import { formatDisplayDate } from "../formatDate";
 import { formatTShirtLabel } from "./exportRecords";
 
 /* -------------------------------------------------------------------------- */
@@ -1776,13 +1777,7 @@ const renderTeamListTable = (
   });
 };
 
-const formatReportDob = (value) => {
-  const text = String(value || "").trim();
-  if (!text) return "—";
-  const iso = text.match(/^(\d{4})-(\d{2})-(\d{2})/);
-  if (iso) return `${iso[3]}/${iso[2]}/${iso[1]}`;
-  return text;
-};
+const formatReportDob = (value) => formatDisplayDate(value) || "—";
 
 const reportValue = (value) => {
   const text = String(value ?? "").trim();

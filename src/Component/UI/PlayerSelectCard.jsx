@@ -12,6 +12,7 @@ import ModeEditIcon from "@mui/icons-material/ModeEdit";
 import PhotoPreviewModal from "./PhotoPreviewModal";
 import { getCouncilLabel, getRegionLabel } from "../../util/locationOptions";
 import { formatTShirtLabel } from "../../util/export/exportRecords";
+import { formatDisplayDate } from "../../util/formatDate";
 import { playerFullName } from "../../util/teamCaptain";
 import toPascalCase from "../../util/toPascalCase";
 
@@ -220,7 +221,7 @@ export default function PlayerSelectCard({
 
           <div className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11px] text-ink-muted">
             <MetaItem icon={CakeOutlinedIcon}>
-              {player?.dateOfBirth || "—"}
+              {formatDisplayDate(player?.dateOfBirth) || "—"}
             </MetaItem>
             <Dot />
             <MetaItem icon={CheckroomOutlinedIcon}>
