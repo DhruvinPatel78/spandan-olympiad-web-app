@@ -770,7 +770,7 @@ export const VISITOR_EXPORT_COLUMNS = [
   { header: "Mobile", key: "mobileNo", minWidth: 12, pdfWidth: 14 },
   { header: "Designation", key: "membersDesignation", minWidth: 14 },
   { header: "Accommodation", key: "accommodation", minWidth: 18 },
-  { header: "Mode of travel", key: "modeOfTravel", minWidth: 16 },
+  { header: "Arrival Mode of Travel", key: "modeOfTravel", minWidth: 18 },
   { header: "Arrival date", key: "dateOfArrival", minWidth: 14 },
   { header: "Arrival time", key: "timeOfArrival", minWidth: 12 },
   { header: "Arrival station", key: "arrivalStation", minWidth: 16 },
