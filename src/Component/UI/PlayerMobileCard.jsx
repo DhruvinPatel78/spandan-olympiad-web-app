@@ -10,6 +10,7 @@ import ModeEditOutlineOutlinedIcon from "@mui/icons-material/ModeEditOutlineOutl
 import DeleteOutlineOutlinedIcon from "@mui/icons-material/DeleteOutlineOutlined";
 import { getCouncilLabel, getRegionLabel } from "../../util/locationOptions";
 import { formatTShirtLabel } from "../../util/export/exportRecords";
+import { formatDisplayDate } from "../../util/formatDate";
 import { playerFullName } from "../../util/teamCaptain";
 import toPascalCase from "../../util/toPascalCase";
 import SelectionCheckbox from "./SelectionCheckbox";
@@ -137,7 +138,7 @@ export default function PlayerMobileCard({
 
           <div className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[12px] text-ink-muted">
             <MetaItem icon={CakeOutlinedIcon}>
-              {player?.dateOfBirth || "—"}
+              {formatDisplayDate(player?.dateOfBirth) || "—"}
             </MetaItem>
             <Dot />
             <MetaItem icon={CheckroomOutlinedIcon}>
