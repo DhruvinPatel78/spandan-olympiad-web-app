@@ -1,3 +1,4 @@
+import { formatDisplayDate } from "../formatDate";
 import toPascalCase from "../toPascalCase";
 import {
   getCouncilLabel,
@@ -103,7 +104,7 @@ export const buildPlayerRecord = (player) => {
     items: [
       { label: "Middle name", value: player?.middleName || "—" },
       { label: "Mobile", value: player?.mobile },
-      { label: "Date of birth", value: player?.dateOfBirth },
+      { label: "Date of birth", value: formatDisplayDate(player?.dateOfBirth) },
       { label: "Family ID", value: player?.familyId },
       { label: "YSK No", value: player?.yskNo },
       {
@@ -290,7 +291,7 @@ export const buildTeamRecord = (team) => {
                 ? "VICE CAPTAIN"
                 : "PLAYER",
           roleShort: role === "captain" ? "C" : role === "viceCaptain" ? "VC" : "",
-          dateOfBirth: player.dateOfBirth || "",
+          dateOfBirth: formatDisplayDate(player.dateOfBirth),
           mobile: player.mobile || "",
           familyId: player.familyId || "",
           yskNo: player.yskNo || "",
@@ -311,7 +312,7 @@ export const buildTeamRecord = (team) => {
               photo: player.photo || null,
               name: fullName(player) || "—",
               role: roleLabel(roleOf(player.id)),
-              dateOfBirth: player.dateOfBirth || "—",
+              dateOfBirth: formatDisplayDate(player.dateOfBirth) || "—",
               familyId: player.familyId || "—",
               yskNo: player.yskNo || "—",
               mobile: player.mobile || "—",
@@ -355,7 +356,7 @@ const normalizeMatchTeam = (full, fallback) => {
                   ? "Vice Captain"
                   : "Player",
             roleShort,
-            dateOfBirth: p.dateOfBirth != null ? String(p.dateOfBirth) : "",
+            dateOfBirth: formatDisplayDate(p.dateOfBirth),
             mobile: p.mobile != null ? String(p.mobile) : "",
             familyId: p.familyId != null ? String(p.familyId) : "",
             yskNo: p.yskNo != null ? String(p.yskNo) : "",
