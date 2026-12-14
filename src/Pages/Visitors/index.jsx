@@ -100,6 +100,7 @@ const toTravelModeValue = (value) => {
 
 const emptyVisitorFilters = {
   regions: [],
+  memberTypes: [],
   modeOfTravel: [],
   dateOfArrival: "",
   dateOfDeparture: "",
@@ -107,12 +108,14 @@ const emptyVisitorFilters = {
 
 const visitorFiltersEmpty = (value = emptyVisitorFilters) =>
   !value.regions.length &&
+  !value.memberTypes?.length &&
   !value.modeOfTravel?.length &&
   !value.dateOfArrival &&
   !value.dateOfDeparture;
 
 const visitorFilterCount = (value = emptyVisitorFilters) =>
   (value.regions?.length || 0) +
+  (value.memberTypes?.length || 0) +
   (value.modeOfTravel?.length || 0) +
   (value.dateOfArrival ? 1 : 0) +
   (value.dateOfDeparture ? 1 : 0);
@@ -193,6 +196,7 @@ const emptyForm = {
   timeOfDeparture: "",
   departureTravelMode: "",
   departureStation: "",
+  remarks: "",
   hasAccommodation: false,
   accommodation: "",
   accommodationNote: "",
@@ -216,6 +220,7 @@ const toFormValues = (row) => ({
   timeOfDeparture: toTimeInputValue(row?.timeOfDeparture),
   departureTravelMode: row?.departureTravelMode || "",
   departureStation: row?.departureStation || "",
+  remarks: row?.remarks || "",
   hasAccommodation: Boolean(row?.hasAccommodation),
   accommodation: row?.hasAccommodation ? idOf(row?.accommodation) : "",
   accommodationNote: row?.hasAccommodation
@@ -239,8 +244,8 @@ const Visitors = ({ variant = "visitors" } = {}) => {
   const [q, setQ] = useState("");
   const [filters, setFilters] = useState(emptyVisitorFilters);
   const filtersRef = useRef(emptyVisitorFilters);
-  const [arrivalSort, setArrivalSort] = useState("asc");
-  const arrivalSortRef = useRef("asc");
+  const [arrivalSort, setArrivalSort] = useState("");
+  const arrivalSortRef = useRef("");
   const [error, setError] = useState("");
   const [appliedParams, setAppliedParams] = useState({});
   const [viewRow, setViewRow] = useState(null);
@@ -311,6 +316,9 @@ const Visitors = ({ variant = "visitors" } = {}) => {
         const params = {
           q: search || undefined,
           region: regionValues.length ? regionValues.join(",") : undefined,
+          memberType: applied.memberTypes?.length
+            ? applied.memberTypes.join(",")
+            : undefined,
           modeOfTravel:
             !isMeeting && applied.modeOfTravel?.length
               ? applied.modeOfTravel.join(",")
@@ -321,7 +329,7 @@ const Visitors = ({ variant = "visitors" } = {}) => {
           dateOfDeparture: !isMeeting
             ? applied.dateOfDeparture || undefined
             : undefined,
-          sortArrival: arrivalSortRef.current || "asc",
+          sortArrival: arrivalSortRef.current || undefined,
           meetingLocation,
         };
         const result = await loadPage(
@@ -438,6 +446,11 @@ const Visitors = ({ variant = "visitors" } = {}) => {
   const handleRegionFilter = (regions) => {
     const previous = filtersRef.current;
     commitVisitorFilters(previous, { ...previous, regions });
+  };
+
+  const handleMemberTypeFilter = (memberTypes) => {
+    const previous = filtersRef.current;
+    commitVisitorFilters(previous, { ...previous, memberTypes });
   };
 
   const handleTravelModeFilter = (modeOfTravel) => {
@@ -565,6 +578,7 @@ const Visitors = ({ variant = "visitors" } = {}) => {
         otherwise: (schema) => schema.trim(),
       }),
       accommodationNote: Yup.string(),
+      remarks: Yup.string(),
     }),
     onSubmit: async (values, { setSubmitting }) => {
       setFormError("");
@@ -590,6 +604,7 @@ const Visitors = ({ variant = "visitors" } = {}) => {
         timeOfDeparture: values.timeOfDeparture.trim(),
         departureTravelMode: values.departureTravelMode.trim(),
         departureStation: values.departureStation.trim(),
+        remarks: values.remarks.trim(),
         hasAccommodation: Boolean(values.hasAccommodation),
         accommodation: values.hasAccommodation
           ? values.accommodation || null
@@ -1051,6 +1066,7 @@ const Visitors = ({ variant = "visitors" } = {}) => {
         { label: "Time of departure", value: viewRow.timeOfDeparture },
         { label: "Departure travel mode", value: viewRow.departureTravelMode },
         { label: "Departure station", value: viewRow.departureStation },
+        { label: "Remarks", value: viewRow.remarks || "—" },
         {
           label: "Accommodation",
           value: viewRow.hasAccommodation
@@ -1167,9 +1183,7 @@ const Visitors = ({ variant = "visitors" } = {}) => {
 
       <SearchToolbar
         mobileFilterModal
-        activeFilterCount={
-          isMeeting ? filters.regions?.length || 0 : visitorFilterCount(filters)
-        }
+        activeFilterCount={visitorFilterCount(filters)}
         exportable
         value={q}
         onChange={(e) => {
@@ -1189,18 +1203,7 @@ const Visitors = ({ variant = "visitors" } = {}) => {
         onReset={resetList}
       >
         {isMeeting ? (
-          <CustomAutocomplete
-            multiple
-            selectOnlyOnMobile
-            size="small"
-            label="Region"
-            placeholder="All regions"
-            value={filters.regions}
-            options={REGION_OPTIONS}
-            onChange={handleRegionFilter}
-          />
-        ) : (
-          <div className="grid grid-cols-1 items-start gap-x-3 gap-y-3 sm:col-span-2 sm:grid-cols-2 xl:col-span-4 xl:grid-cols-[minmax(15rem,1.45fr)_minmax(12rem,1.15fr)_minmax(10.75rem,0.9fr)_minmax(10.75rem,0.9fr)]">
+          <>
             <CustomAutocomplete
               multiple
               selectOnlyOnMobile
@@ -1210,6 +1213,39 @@ const Visitors = ({ variant = "visitors" } = {}) => {
               value={filters.regions}
               options={REGION_OPTIONS}
               onChange={handleRegionFilter}
+            />
+            <CustomAutocomplete
+              multiple
+              selectOnlyOnMobile
+              size="small"
+              label="Member Type"
+              placeholder="All member types"
+              value={filters.memberTypes}
+              options={MEMBER_TYPE_OPTIONS}
+              onChange={handleMemberTypeFilter}
+            />
+          </>
+        ) : (
+          <div className="grid grid-cols-1 items-start gap-x-3 gap-y-3 sm:col-span-2 sm:grid-cols-2 xl:col-span-4 xl:grid-cols-5">
+            <CustomAutocomplete
+              multiple
+              selectOnlyOnMobile
+              size="small"
+              label="Region"
+              placeholder="All regions"
+              value={filters.regions}
+              options={REGION_OPTIONS}
+              onChange={handleRegionFilter}
+            />
+            <CustomAutocomplete
+              multiple
+              selectOnlyOnMobile
+              size="small"
+              label="Member Type"
+              placeholder="All member types"
+              value={filters.memberTypes || []}
+              options={MEMBER_TYPE_OPTIONS}
+              onChange={handleMemberTypeFilter}
             />
             <CustomAutocomplete
               multiple
@@ -1664,6 +1700,19 @@ const Visitors = ({ variant = "visitors" } = {}) => {
               onBlur={formik.handleBlur}
               disabled={formik.isSubmitting}
             />
+            <div className="sm:col-span-2">
+              <CustomInput
+                label="Remarks"
+                name="remarks"
+                placeholder="Notes about this visitor"
+                value={formik.values.remarks}
+                onChange={formik.handleChange}
+                onBlur={formik.handleBlur}
+                disabled={formik.isSubmitting}
+                multiline
+                rows={3}
+              />
+            </div>
           </div>
 
           <div className="flex flex-col gap-3 rounded-2xl border border-line bg-surface-muted/60 p-3">

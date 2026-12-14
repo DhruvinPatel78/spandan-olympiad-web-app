@@ -24,9 +24,9 @@ const SortableHeader = ({ label, sortDirection, onSort }) => (
     <span>{label}</span>
     {sortDirection === "desc" ? (
       <ArrowDownwardIcon sx={{ fontSize: 14 }} />
-    ) : (
+    ) : sortDirection === "asc" ? (
       <ArrowUpwardIcon sx={{ fontSize: 14 }} />
-    )}
+    ) : null}
   </button>
 );
 
