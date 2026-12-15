@@ -26,6 +26,7 @@ import {
   PageHeader,
   SearchToolbar,
   TableActions,
+  TravelFieldsGrid,
   VisitorAccommodationModal,
   VisitorMobileCard,
 } from "../../Component/UI";
@@ -51,6 +52,12 @@ import usePagination, { getListSeed } from "../../util/usePagination";
 import useRowSelection from "../../util/useRowSelection";
 import { useExportRegistration } from "../../util/export/exportContext";
 import { canManageAccommodation, isStaff as roleIsStaff } from "../../util/roles";
+import {
+  TRAVEL_MODE_OPTIONS,
+  emptyTravelFormValues,
+  travelFormValuesFromRow,
+  travelPayloadFromValues,
+} from "../../util/travelUtils";
 
 const ACTIVE_MEETING_STORAGE_KEY = "meeting:activeLocationId";
 
@@ -80,22 +87,6 @@ const toRegionOptionValue = (regionName = "") => {
   });
   if (byNamePart) return byNamePart.code;
   return text;
-};
-
-const TRAVEL_MODE_OPTIONS = [
-  "By Air/Flights",
-  "By Private Bus",
-  "By Private Car",
-  "By Trains/Rail",
-].map((mode) => ({ value: mode, label: mode, name: mode }));
-
-const toTravelModeValue = (value) => {
-  const text = String(value || "").trim();
-  if (!text) return "";
-  const match = TRAVEL_MODE_OPTIONS.find(
-    (option) => option.value.toLowerCase() === text.toLowerCase(),
-  );
-  return match?.value || text;
 };
 
 const emptyVisitorFilters = {
@@ -140,41 +131,6 @@ const regionQueryValues = (codes = []) => {
   return [...new Set(values)];
 };
 
-const toDateInputValue = (value) => {
-  const text = String(value || "").trim();
-  if (!text || /^\d{4}-\d{2}-\d{2}$/.test(text)) return text;
-  const match = text.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2}|\d{4})$/);
-  if (!match) return "";
-  const year = match[3].length === 2 ? `20${match[3]}` : match[3];
-  return `${year}-${match[2].padStart(2, "0")}-${match[1].padStart(2, "0")}`;
-};
-
-const fromDateInputValue = (value) => {
-  const text = String(value || "").trim();
-  const match = text.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  if (!match) return text;
-  return `${match[3]}-${match[2]}-${match[1].slice(-2)}`;
-};
-
-const toTimeInputValue = (value) => {
-  const text = String(value || "").trim();
-  if (!text) return "";
-  const match = text.match(/^(\d{1,2}):(\d{2})(?::\d{2})?(?:\s*(am|pm))?$/i);
-  if (!match) return "";
-  let hours = Number(match[1]);
-  const minutes = Number(match[2]);
-  const meridiem = match[3]?.toLowerCase();
-  if (minutes > 59) return "";
-  if (meridiem) {
-    if (hours < 1 || hours > 12) return "";
-    if (meridiem === "am" && hours === 12) hours = 0;
-    else if (meridiem === "pm" && hours !== 12) hours += 12;
-  } else if (hours > 23) {
-    return "";
-  }
-  return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
-};
-
 const MEMBER_TYPE_OPTIONS = [
   { value: "SAMAJ", label: "SAMAJ" },
   { value: "MAHILASANGH", label: "MAHILASANGH" },
@@ -191,14 +147,7 @@ const emptyForm = {
   mobileNo: "",
   membersDesignation: "",
   otherMembers: [],
-  dateOfArrival: "",
-  timeOfArrival: "",
-  modeOfTravel: "",
-  arrivalStation: "",
-  dateOfDeparture: "",
-  timeOfDeparture: "",
-  departureTravelMode: "",
-  departureStation: "",
+  ...emptyTravelFormValues,
   remarks: "",
   hasAccommodation: false,
   accommodation: "",
@@ -215,14 +164,7 @@ const toFormValues = (row) => ({
   mobileNo: row?.mobileNo || "",
   membersDesignation: row?.membersDesignation || "",
   otherMembers: [],
-  dateOfArrival: toDateInputValue(row?.dateOfArrival),
-  timeOfArrival: toTimeInputValue(row?.timeOfArrival),
-  modeOfTravel: toTravelModeValue(row?.modeOfTravel),
-  arrivalStation: row?.arrivalStation || "",
-  dateOfDeparture: toDateInputValue(row?.dateOfDeparture),
-  timeOfDeparture: toTimeInputValue(row?.timeOfDeparture),
-  departureTravelMode: toTravelModeValue(row?.departureTravelMode),
-  departureStation: row?.departureStation || "",
+  ...travelFormValuesFromRow(row),
   remarks: row?.remarks || "",
   hasAccommodation: Boolean(row?.hasAccommodation),
   accommodation: row?.hasAccommodation ? idOf(row?.accommodation) : "",
@@ -608,14 +550,7 @@ const Visitors = ({ variant = "visitors" } = {}) => {
                 .map((name) => String(name || "").trim())
                 .filter(Boolean)
             : undefined,
-        dateOfArrival: fromDateInputValue(values.dateOfArrival),
-        timeOfArrival: values.timeOfArrival.trim(),
-        modeOfTravel: values.modeOfTravel.trim(),
-        arrivalStation: values.arrivalStation.trim(),
-        dateOfDeparture: fromDateInputValue(values.dateOfDeparture),
-        timeOfDeparture: values.timeOfDeparture.trim(),
-        departureTravelMode: values.departureTravelMode.trim(),
-        departureStation: values.departureStation.trim(),
+        ...travelPayloadFromValues(values),
         remarks: values.remarks.trim(),
         hasAccommodation: Boolean(values.hasAccommodation),
         accommodation: values.hasAccommodation
@@ -1639,103 +1574,7 @@ const Visitors = ({ variant = "visitors" } = {}) => {
               ) : null}
             </div>
           ) : null}
-          <div className="grid gap-3 sm:grid-cols-2">
-            <CustomInput
-              label="Date of arrival"
-              name="dateOfArrival"
-              type="date"
-              value={formik.values.dateOfArrival}
-              onChange={formik.handleChange}
-              onBlur={formik.handleBlur}
-              disabled={formik.isSubmitting}
-            />
-            <CustomInput
-              label="Time of arrival"
-              name="timeOfArrival"
-              type="time"
-              value={formik.values.timeOfArrival}
-              onChange={formik.handleChange}
-              onBlur={formik.handleBlur}
-              disabled={formik.isSubmitting}
-            />
-            <CustomSelect
-              label="Arrival Mode of Travel"
-              name="modeOfTravel"
-              value={formik.values.modeOfTravel}
-              onChange={formik.handleChange}
-              onBlur={formik.handleBlur}
-              disabled={formik.isSubmitting}
-              options={
-                formik.values.modeOfTravel &&
-                !TRAVEL_MODE_OPTIONS.some(
-                  (option) => option.value === formik.values.modeOfTravel,
-                )
-                  ? [
-                      ...TRAVEL_MODE_OPTIONS,
-                      {
-                        value: formik.values.modeOfTravel,
-                        label: formik.values.modeOfTravel,
-                      },
-                    ]
-                  : TRAVEL_MODE_OPTIONS
-              }
-            />
-            <CustomInput
-              label="Arrival station"
-              name="arrivalStation"
-              value={formik.values.arrivalStation}
-              onChange={formik.handleChange}
-              onBlur={formik.handleBlur}
-              disabled={formik.isSubmitting}
-            />
-            <CustomInput
-              label="Date of departure"
-              name="dateOfDeparture"
-              type="date"
-              value={formik.values.dateOfDeparture}
-              onChange={formik.handleChange}
-              onBlur={formik.handleBlur}
-              disabled={formik.isSubmitting}
-            />
-            <CustomInput
-              label="Time of departure"
-              name="timeOfDeparture"
-              type="time"
-              value={formik.values.timeOfDeparture}
-              onChange={formik.handleChange}
-              onBlur={formik.handleBlur}
-              disabled={formik.isSubmitting}
-            />
-            <CustomSelect
-              label="Departure travel mode"
-              name="departureTravelMode"
-              value={formik.values.departureTravelMode}
-              onChange={formik.handleChange}
-              onBlur={formik.handleBlur}
-              disabled={formik.isSubmitting}
-              options={
-                formik.values.departureTravelMode &&
-                !TRAVEL_MODE_OPTIONS.some(
-                  (option) => option.value === formik.values.departureTravelMode,
-                )
-                  ? [
-                      ...TRAVEL_MODE_OPTIONS,
-                      {
-                        value: formik.values.departureTravelMode,
-                        label: formik.values.departureTravelMode,
-                      },
-                    ]
-                  : TRAVEL_MODE_OPTIONS
-              }
-            />
-            <CustomInput
-              label="Departure station"
-              name="departureStation"
-              value={formik.values.departureStation}
-              onChange={formik.handleChange}
-              onBlur={formik.handleBlur}
-              disabled={formik.isSubmitting}
-            />
+          <TravelFieldsGrid formik={formik} disabled={formik.isSubmitting}>
             <div className="sm:col-span-2">
               <CustomInput
                 label="Remarks"
@@ -1749,7 +1588,7 @@ const Visitors = ({ variant = "visitors" } = {}) => {
                 rows={3}
               />
             </div>
-          </div>
+          </TravelFieldsGrid>
 
           <div className="flex flex-col gap-3 rounded-2xl border border-line bg-surface-muted/60 p-3">
             <label className="inline-flex items-center gap-2 text-sm text-ink">
