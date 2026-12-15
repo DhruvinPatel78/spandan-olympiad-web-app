@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { useSelector } from "react-redux";
 import { PageShell } from "../../Component/layout";
@@ -13,7 +13,15 @@ import {
   TableActions,
 } from "../../Component/UI";
 import { clearActivityLogs, getActivityLogs } from "../../util/logsApi";
-import usePagination, { getListSeed } from "../../util/usePagination";
+import usePagination, {
+  DEFAULT_PAGE_SIZE,
+  getListSeed,
+} from "../../util/usePagination";
+import {
+  clearListFilterState,
+  getListFilterState,
+  patchListFilterState,
+} from "../../util/listFilterStore";
 import { formatLogTime, LogSummary, recordName } from "./LogSummary";
 
 const ACTION_OPTIONS = [
@@ -38,28 +46,48 @@ const Logs = () => {
   const { user } = useSelector((state) => state.auth);
   const isAdmin = String(user?.role || "").toLowerCase() === "admin";
 
-  const listSeed = getListSeed(getActivityLogs);
+  const [savedState, setSavedState] = useState(() =>
+    getListFilterState("logs"),
+  );
+  const initialPage = savedState?.page || 1;
+  const initialLimit = savedState?.limit || DEFAULT_PAGE_SIZE;
+  const initialFiltersRef = useRef({
+    q: savedState?.q ?? "",
+    action: savedState?.action ?? "",
+    entityType: savedState?.entityType ?? "",
+  });
+
+  const listSeed = getListSeed(
+    getActivityLogs,
+    savedState?.appliedParams || {},
+    initialPage,
+    initialLimit,
+  );
   const [rows, setRows] = useState(listSeed.rows);
   const [total, setTotal] = useState(listSeed.total);
   const [loading, setLoading] = useState(!listSeed.hit);
   const [error, setError] = useState("");
-  const [q, setQ] = useState("");
-  const [action, setAction] = useState("");
-  const [entityType, setEntityType] = useState("");
+  const [q, setQ] = useState(savedState?.q ?? "");
+  const [action, setAction] = useState(savedState?.action ?? "");
+  const [entityType, setEntityType] = useState(savedState?.entityType ?? "");
   const [clearOpen, setClearOpen] = useState(false);
-  const { page, limit, limitRef, loadPage } = usePagination();
+  const { page, limit, limitRef, loadPage } = usePagination({
+    initialPage,
+    initialLimit,
+  });
 
   const loadLogs = useCallback(
     async (search = q, nextPage = 1, nextLimit = limitRef.current) => {
       setError("");
       try {
+        const params = {
+          search: String(search || "").trim() || undefined,
+          action: action || undefined,
+          entityType: entityType || undefined,
+        };
         const result = await loadPage(
           getActivityLogs,
-          {
-            search: String(search || "").trim() || undefined,
-            action: action || undefined,
-            entityType: entityType || undefined,
-          },
+          params,
           nextPage,
           nextLimit,
           { setLoading },
@@ -67,6 +95,11 @@ const Logs = () => {
         if (result.aborted) return;
         setRows(result.rows);
         setTotal(result.total);
+        patchListFilterState("logs", {
+          appliedParams: params,
+          page: result.page,
+          limit: result.limit,
+        });
       } catch (err) {
         setError(err.response?.data?.message || "Could not load logs.");
         setRows([]);
@@ -77,12 +110,22 @@ const Logs = () => {
   );
 
   useEffect(() => {
+    patchListFilterState("logs", { q, action, entityType });
+  }, [q, action, entityType]);
+
+  useEffect(() => {
     if (!isAdmin) return undefined;
+    const changed =
+      initialFiltersRef.current.q !== q ||
+      initialFiltersRef.current.action !== action ||
+      initialFiltersRef.current.entityType !== entityType;
+    initialFiltersRef.current = { q, action, entityType };
+    const targetPage = changed ? 1 : initialPage;
     const timer = setTimeout(() => {
-      loadLogs(q, 1);
+      loadLogs(q, targetPage);
     }, 300);
     return () => clearTimeout(timer);
-  }, [isAdmin, action, entityType, loadLogs, q]);
+  }, [isAdmin, action, entityType, initialPage, loadLogs, q]);
 
   const handleClear = async () => {
     setError("");
@@ -170,6 +213,8 @@ const Logs = () => {
           setQ("");
           setAction("");
           setEntityType("");
+          setSavedState(null);
+          clearListFilterState("logs");
           loadLogs("", 1);
         }}
         placeholder="Search actor, record, or summary"

@@ -33,7 +33,15 @@ import {
   sportLabel,
   teamLabel,
 } from "../../util/export/exportRecords";
-import usePagination, { getListSeed } from "../../util/usePagination";
+import usePagination, {
+  DEFAULT_PAGE_SIZE,
+  getListSeed,
+} from "../../util/usePagination";
+import {
+  clearListFilterState,
+  getListFilterState,
+  patchListFilterState,
+} from "../../util/listFilterStore";
 import useRowSelection from "../../util/useRowSelection";
 import { getAllSports } from "../../util/sportApi";
 import toPascalCase from "../../util/toPascalCase";
@@ -112,7 +120,18 @@ const Events = () => {
   const role = String(currentUser?.role || "").toLowerCase();
   const isAdmin = role === "admin";
   const canCheckIn = role === "admin" || role === "manager";
-  const listSeed = getListSeed(listEvents);
+  const [savedState] = useState(() => getListFilterState("events"));
+  const initialFilters = savedState?.filters || emptyEventFilters;
+  const initialAppliedParams = savedState?.appliedParams || {};
+  const initialPage = savedState?.page || 1;
+  const initialLimit = savedState?.limit || DEFAULT_PAGE_SIZE;
+
+  const listSeed = getListSeed(
+    listEvents,
+    initialAppliedParams,
+    initialPage,
+    initialLimit,
+  );
   const [rows, setRows] = useState(listSeed.rows);
   const [total, setTotal] = useState(listSeed.total);
   const [loading, setLoading] = useState(!listSeed.hit);
@@ -124,13 +143,16 @@ const Events = () => {
   const [endTarget, setEndTarget] = useState(null);
   const [winnerTarget, setWinnerTarget] = useState(null);
   const [sportsOpen, setSportsOpen] = useState(false);
-  const [q, setQ] = useState("");
-  const [filters, setFilters] = useState(emptyEventFilters);
-  const [appliedParams, setAppliedParams] = useState({});
+  const [q, setQ] = useState(savedState?.q ?? "");
+  const [filters, setFilters] = useState(initialFilters);
+  const [appliedParams, setAppliedParams] = useState(initialAppliedParams);
   const [sports, setSports] = useState([]);
   const [error, setError] = useState("");
-  const filtersRef = useRef(emptyEventFilters);
-  const { page, limit, pageRef, limitRef, loadPage } = usePagination();
+  const filtersRef = useRef(initialFilters);
+  const { page, limit, pageRef, limitRef, loadPage } = usePagination({
+    initialPage,
+    initialLimit,
+  });
   const { selectedIds, setSelectedIds } = useRowSelection(rows);
 
   useExportRegistration({
@@ -144,6 +166,7 @@ const Events = () => {
     setQ("");
     filtersRef.current = emptyEventFilters;
     setFilters(emptyEventFilters);
+    clearListFilterState("events");
     loadEvents("", emptyEventFilters, 1);
   };
 
@@ -215,6 +238,13 @@ const Events = () => {
         setAppliedParams(params);
         setRows(result.rows);
         setTotal(result.total);
+        patchListFilterState("events", {
+          appliedQ: search,
+          appliedFilters: applied,
+          appliedParams: params,
+          page: result.page,
+          limit: result.limit,
+        });
       } catch (err) {
         setError(err.response?.data?.message || "Could not load events.");
         setRows([]);
@@ -225,8 +255,17 @@ const Events = () => {
   );
 
   useEffect(() => {
-    loadEvents();
-  }, [loadEvents]);
+    patchListFilterState("events", { q, filters });
+  }, [q, filters]);
+
+  useEffect(() => {
+    loadEvents(
+      savedState?.appliedQ ?? "",
+      savedState?.appliedFilters || emptyEventFilters,
+      savedState?.page || 1,
+      savedState?.limit || DEFAULT_PAGE_SIZE,
+    );
+  }, [loadEvents, savedState]);
 
   useEffect(() => {
     let cancelled = false;

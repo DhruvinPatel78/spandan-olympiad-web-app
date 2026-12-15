@@ -40,11 +40,20 @@ export const getListSeed = (
  * Cancels the previous in-flight list request when a newer one starts.
  * Skips the loading spinner when `listFn.cacheScope` already has a hit.
  */
-export default function usePagination(initialLimit = DEFAULT_PAGE_SIZE) {
-  const [page, setPageState] = useState(1);
-  const [limit, setLimitState] = useState(initialLimit);
-  const pageRef = useRef(1);
-  const limitRef = useRef(initialLimit);
+export default function usePagination(initial = DEFAULT_PAGE_SIZE) {
+  const isOptions = initial && typeof initial === "object";
+  const initialPage = Math.max(
+    1,
+    Number(isOptions ? initial.initialPage : 1) || 1,
+  );
+  const resolvedInitialLimit = Math.max(
+    1,
+    Number(isOptions ? initial.initialLimit : initial) || DEFAULT_PAGE_SIZE,
+  );
+  const [page, setPageState] = useState(initialPage);
+  const [limit, setLimitState] = useState(resolvedInitialLimit);
+  const pageRef = useRef(initialPage);
+  const limitRef = useRef(resolvedInitialLimit);
   const abortRef = useRef(null);
   const loadSeqRef = useRef(0);
 
@@ -62,7 +71,7 @@ export default function usePagination(initialLimit = DEFAULT_PAGE_SIZE) {
       const seq = ++loadSeqRef.current;
 
       const targetPage = Math.max(1, Number(nextPage) || 1);
-      const targetLimit = Math.max(1, Number(nextLimit) || initialLimit);
+      const targetLimit = Math.max(1, Number(nextLimit) || resolvedInitialLimit);
       const cacheQuery = {
         ...params,
         page: targetPage,
@@ -124,7 +133,7 @@ export default function usePagination(initialLimit = DEFAULT_PAGE_SIZE) {
         }
       }
     },
-    [initialLimit],
+    [resolvedInitialLimit],
   );
 
   return { page, limit, pageRef, limitRef, loadPage };
