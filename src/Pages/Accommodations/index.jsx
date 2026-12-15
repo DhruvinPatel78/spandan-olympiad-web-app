@@ -706,7 +706,7 @@ const Accommodations = () => {
 
   const viewItems = viewRow
     ? [
-        { label: "Address", value: viewRow.address, fullWidth: true },
+        { label: "Address", value: viewRow.address },
         { label: "Contact person", value: viewRow.contactPersonName },
         { label: "Contact number", value: viewRow.contactPersonNumber },
       ]
@@ -1225,7 +1225,6 @@ const Accommodations = () => {
           };
         }}
         tabs={[
-          { id: "info", label: "Info" },
           {
             id: "teams",
             label: `Teams linked (${Number(viewRow?.teamCount) || linkedTeams.length})`,
@@ -1237,8 +1236,7 @@ const Accommodations = () => {
             content: linkedVisitorsContent,
           },
         ]}
-        maxWidth="min(1280px, 96vw)"
-        fullScreenOnMobile
+        fullScreen
       />
 
       <DetailModal
