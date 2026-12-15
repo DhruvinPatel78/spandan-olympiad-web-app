@@ -1407,7 +1407,11 @@ const drawRecordPages = async (doc, record, { headerPhoto, logoDataUrl, bannerDa
  * Generates a stadium-poster styled single-record PDF for Team, Event, Player, or Generic record.
  */
 export const exportRecordToPDF = async (record) => {
-  const { title = "Record Details" } = record;
+  const {
+    title = "Record Details",
+    recordType = "default",
+    extraTables = [],
+  } = record;
   const [logoDataUrl, bannerDataUrl, assets] = await Promise.all([
     loadLogoDataUrl(),
     loadHeaderBannerDataUrl(),
@@ -1416,6 +1420,29 @@ export const exportRecordToPDF = async (record) => {
 
   const doc = newPortraitDoc();
   await drawRecordPages(doc, record, { ...assets, logoDataUrl, bannerDataUrl });
+
+  // Generic detail PDFs can append linked tables (e.g. accommodation teams/visitors).
+  if (recordType === "default" && Array.isArray(extraTables)) {
+    let added = false;
+    for (const table of extraTables) {
+      const rows = table?.rows || [];
+      const columns = table?.columns || [];
+      if (!rows.length || !columns.length) continue;
+      doc.addPage();
+      renderRowsTable(doc, {
+        title: table.title || table.sheetName || "Details",
+        pillText: table.subtitle || "",
+        columns,
+        rows,
+        thumbMap: new Map(),
+        logoDataUrl,
+        bannerDataUrl,
+        headerVariant: "banner",
+      });
+      added = true;
+    }
+    if (added) drawStadiumFooters(doc);
+  }
 
   const fileName = buildFileName(title || "Details", "pdf", false);
   doc.save(fileName);

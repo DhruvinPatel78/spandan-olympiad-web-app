@@ -44,6 +44,9 @@ import {
 import toPascalCase from "../../util/toPascalCase";
 import { useExportRegistration } from "../../util/export/exportContext";
 import {
+  ACCOMMODATION_TEAM_COLUMNS,
+  ACCOMMODATION_VISITOR_COLUMNS,
+  buildAccommodationReport,
   buildPlayerRecord,
   buildTeamRecord,
   formatTShirtLabel,
@@ -1175,6 +1178,57 @@ const Accommodations = () => {
         onClose={closeView}
         title={viewRow?.name || "Accommodation details"}
         items={viewItems}
+        exportItems={
+          viewRow
+            ? [
+                ...viewItems,
+                {
+                  label: "Teams linked",
+                  value: Number(viewRow.teamCount) || linkedTeams.length || 0,
+                },
+                {
+                  label: "Visitors linked",
+                  value:
+                    Number(viewRow.visitorCount) || linkedVisitors.length || 0,
+                },
+              ]
+            : []
+        }
+        prepareExport={async () => {
+          if (!viewRow?.id) return { extraTables: [] };
+          const [teamsRes, visitorsRes] = await Promise.all([
+            listTeams({ accommodation: viewRow.id, limit: 100 }),
+            listVisitors({ accommodation: viewRow.id, limit: 100 }),
+          ]);
+          const report = buildAccommodationReport(
+            [viewRow],
+            Array.isArray(teamsRes?.data) ? teamsRes.data : [],
+            Array.isArray(visitorsRes?.data) ? visitorsRes.data : [],
+          );
+          return {
+            extraTables: report.sections.map((section) => {
+              const isVisitors = section.kind === "visitors";
+              const count = section.rows.length;
+              const noun = isVisitors
+                ? count === 1
+                  ? "Visitor"
+                  : "Visitors"
+                : count === 1
+                  ? "Team"
+                  : "Teams";
+              return {
+                sheetName: isVisitors ? "Visitors" : "Teams",
+                title: isVisitors ? "Visitors linked" : "Teams linked",
+                subtitle: `${count} ${noun}`,
+                columns: isVisitors
+                  ? ACCOMMODATION_VISITOR_COLUMNS
+                  : ACCOMMODATION_TEAM_COLUMNS,
+                rows: section.rows,
+                centerCols: isVisitors ? [0] : [0, 8],
+              };
+            }),
+          };
+        }}
         tabs={[
           { id: "info", label: "Info" },
           {
