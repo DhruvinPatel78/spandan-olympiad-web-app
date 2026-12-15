@@ -26,6 +26,8 @@ import { getAllAccommodations } from "../../util/accommodationApi";
 import { getAllSports } from "../../util/sportApi";
 import { listPlayers } from "../../util/playerApi";
 import { addTeam, getTeam, updateTeam } from "../../util/teamApi";
+
+const toCapitalName = (value) => String(value || "").toUpperCase();
 import {
   findPlayerIdByName,
   playerDisplayName,
@@ -286,9 +288,9 @@ const AddTeam = () => {
         viceCaptain: viceCaptainPlayer
           ? playerDisplayName(viceCaptainPlayer)
           : "",
-        contactPersonName: values.contactPersonName.trim(),
+        contactPersonName: toCapitalName(values.contactPersonName).trim(),
         contactPersonNumber: values.contactPersonNumber.trim(),
-        managerName: values.contactPersonName.trim(),
+        managerName: toCapitalName(values.contactPersonName).trim(),
         managerNumber: values.contactPersonNumber.trim(),
         managerTShirtSize: String(values.managerTShirtSize || "").trim(),
         managerTShirtQuantity: String(values.managerTShirtSize || "").trim()
@@ -297,7 +299,7 @@ const AddTeam = () => {
               Math.floor(Number(values.managerTShirtQuantity) || 1),
             )
           : 1,
-        coachName: values.coachName.trim(),
+        coachName: toCapitalName(values.coachName).trim(),
         coachNumber: values.coachNumber.trim(),
         coachTShirtSize: values.coachTShirtSize || "M",
         coachTShirtQuantity: Math.max(
@@ -371,7 +373,9 @@ const AddTeam = () => {
             accommodationNote: row?.accommodationNote || "",
             region: row?.region || "",
             council: row?.council || "",
-            contactPersonName: row?.managerName || row?.contactPersonName || "",
+            contactPersonName: toCapitalName(
+              row?.managerName || row?.contactPersonName || "",
+            ),
             contactPersonNumber:
               row?.managerNumber || row?.contactPersonNumber || "",
             managerTShirtSize: row?.managerTShirtSize || "",
@@ -379,7 +383,7 @@ const AddTeam = () => {
               1,
               Math.floor(Number(row?.managerTShirtQuantity) || 1),
             ),
-            coachName: row?.coachName || "",
+            coachName: toCapitalName(row?.coachName || ""),
             coachNumber: row?.coachNumber || "",
             coachTShirtSize: row?.coachTShirtSize || "M",
             coachTShirtQuantity: Math.max(
@@ -981,7 +985,12 @@ const AddTeam = () => {
                 label="Manager name"
                 name="contactPersonName"
                 value={formik.values.contactPersonName}
-                onChange={formik.handleChange}
+                onChange={(event) => {
+                  formik.setFieldValue(
+                    "contactPersonName",
+                    toCapitalName(event.target.value),
+                  );
+                }}
                 onBlur={formik.handleBlur}
                 error={
                   formik.touched.contactPersonName &&
@@ -1090,7 +1099,12 @@ const AddTeam = () => {
                 label="Coach name"
                 name="coachName"
                 value={formik.values.coachName}
-                onChange={formik.handleChange}
+                onChange={(event) => {
+                  formik.setFieldValue(
+                    "coachName",
+                    toCapitalName(event.target.value),
+                  );
+                }}
                 onBlur={formik.handleBlur}
                 error={formik.touched.coachName && formik.errors.coachName}
                 helperText={formik.touched.coachName && formik.errors.coachName}
