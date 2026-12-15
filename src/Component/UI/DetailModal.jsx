@@ -58,7 +58,6 @@ export default function DetailModal({
   const [exporting, setExporting] = useState("");
   const [exportError, setExportError] = useState("");
   const hasTabs = Array.isArray(tabs) && tabs.length > 0;
-  const isPinned = stickyHeader || scrollBottomOnly;
   const scrollBottomOnlyDesktop = scrollBottomOnly && !stickyHeader;
   const [activeTab, setActiveTab] = useState(tabs?.[0]?.id || "");
 
@@ -150,16 +149,10 @@ export default function DetailModal({
   );
 
   const exportSection =
-    exportable && (exportItems || items).length > 0 ? (
+    !loading && exportable && (exportItems || items).length > 0 ? (
       <div
-        className={`border-t border-line ${
-          isPinned
-            ? `${compact ? "shrink-0 pt-3" : "shrink-0 pt-4"}${
-                scrollBottomOnlyDesktop ? " md:mt-3" : ""
-              }`
-            : compact
-              ? "mt-3 pt-3"
-              : "mt-5 pt-4"
+        className={`shrink-0 border-t border-line ${compact ? "pt-3" : "pt-4"}${
+          scrollBottomOnlyDesktop ? " md:mt-3" : ""
         }`}
       >
         {exportError ? (
@@ -193,15 +186,13 @@ export default function DetailModal({
   ) : (
     <>
       <div
-        className={`grid border-t border-line ${
+        className={`grid ${
           compact
-            ? "mt-3 grid-cols-2 gap-x-5 gap-y-2.5 pt-3 sm:grid-cols-3"
-            : "mt-4 grid-cols-1 gap-x-8 gap-y-4 pt-4 sm:grid-cols-2"
-        } ${
-          hasTabs
-            ? "mt-0 border-t-0 pt-1"
-            : ""
-        } ${scrollBottomOnlyDesktop ? "md:shrink-0" : ""}`}
+            ? "grid-cols-2 gap-x-5 gap-y-2.5 sm:grid-cols-3"
+            : "grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2"
+        } ${hasTabs ? "pt-1" : compact ? "pt-3" : "pt-4"} ${
+          scrollBottomOnlyDesktop ? "md:shrink-0" : ""
+        }`}
       >
         {items.map((item) => (
           <DetailItem
@@ -228,8 +219,6 @@ export default function DetailModal({
           {bottomContent}
         </div>
       ) : null}
-
-      {!isPinned ? exportSection : null}
     </>
   );
 
@@ -248,9 +237,9 @@ export default function DetailModal({
       onClose={onClose}
       maxWidth={maxWidth}
       fullScreenOnMobile={fullScreenOnMobile}
-      className={`min-h-0 flex-1 overscroll-contain ${
+      className={`min-h-0 flex-1 overflow-hidden overscroll-contain ${
         compact ? "p-4 pt-5 sm:p-5" : "p-4 pt-6 sm:p-6 sm:pt-7"
-      } ${isPinned ? "overflow-hidden" : "overflow-y-auto"}`}
+      }`}
     >
       <button
         type="button"
@@ -262,32 +251,22 @@ export default function DetailModal({
       </button>
 
       {compact && topContent ? (
-        <div
-          className={`flex items-center gap-4 pr-8 ${
-            isPinned ? "shrink-0" : ""
-          }`}
-        >
+        <div className="flex shrink-0 items-center gap-4 pr-8">
           <div className="shrink-0">{topContent}</div>
           {titleBlock}
         </div>
       ) : (
         <>
           {topContent ? (
-            <div className={`mb-4 pr-8 ${isPinned ? "shrink-0" : ""}`}>
-              {topContent}
-            </div>
+            <div className="mb-4 shrink-0 pr-8">{topContent}</div>
           ) : null}
-          <div className={isPinned ? "shrink-0" : ""}>
-            {titleBlock}
-          </div>
+          <div className="shrink-0">{titleBlock}</div>
         </>
       )}
 
       {hasTabs ? (
         <div
-          className={`mt-4 flex gap-1 border-b border-line ${
-            isPinned ? "shrink-0" : ""
-          }`}
+          className="mt-4 flex shrink-0 gap-1 border-b border-line"
           role="tablist"
           aria-label="Detail sections"
         >
@@ -313,9 +292,12 @@ export default function DetailModal({
         </div>
       ) : null}
 
-      {isPinned ? (
-        <>
-          <div className={`mt-0 min-h-0 flex-1 overflow-y-auto overscroll-contain ${
+          <div
+            className={`min-h-0 flex-1 overflow-y-auto overscroll-contain ${
+              hasTabs
+                ? "mt-0"
+                : `${compact ? "mt-3" : "mt-4"} border-t border-line`
+            } ${
               scrollBottomOnlyDesktop
                 ? "md:flex md:flex-col md:overflow-hidden"
                 : ""
@@ -330,10 +312,6 @@ export default function DetailModal({
             )}
           </div>
           {exportSection}
-        </>
-      ) : (
-        detailsBody
-      )}
     </AppModal>
   );
 }
