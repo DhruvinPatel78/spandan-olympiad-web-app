@@ -122,7 +122,9 @@ const EXPORT_MODULES = {
         ? String(params.meetingLocation)
         : "";
       const locations = selectedId
-        ? allLocations.filter((loc) => String(loc.id) === selectedId)
+        ? allLocations.filter(
+            (loc) => String(loc?.id || loc?._id || "") === selectedId,
+          )
         : allLocations;
       return buildMeetingSheets(rows, locations);
     },

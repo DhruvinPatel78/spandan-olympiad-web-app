@@ -100,12 +100,12 @@ const longestLineLength = (value) =>
     .split("\n")
     .reduce((max, line) => Math.max(max, line.length), 0);
 
-const computeColWidths = (headers, rows, columns = []) =>
+const computeColWidths = (headers, rows, columns = [], extraHeaderPad = 0) =>
   headers.map((header, colIdx) => {
     if (columns[colIdx]?.type === "image") {
       return IMAGE_CELL_WIDTH_CHARS;
     }
-    let maxLen = longestLineLength(header);
+    let maxLen = longestLineLength(header) + extraHeaderPad;
     rows.forEach((row) => {
       const len = longestLineLength(row[colIdx]);
       if (len > maxLen) maxLen = len;
@@ -167,10 +167,12 @@ const buildDataSheet = ({
   thumbMap = new Map(),
   imageIdCache = new Map(),
   hideEventTitle = false,
+  enableAutoFilter = true,
 }) => {
   const colCount = columns.length;
   const headers = columns.map((c) => c.header);
   const hasImageColumn = columns.some((c) => c.type === "image");
+  const applyAutoFilter = enableAutoFilter && colCount > 0;
 
   const hasDataRows = rows.some((row) => !row?.__sectionTitle);
   const dataMatrix = hasDataRows
@@ -272,10 +274,22 @@ const buildDataSheet = ({
   });
 
   const widthMatrix = dataMatrix.filter((_, idx) => !rows[idx]?.__sectionTitle);
-  const colWidths = computeColWidths(headers, widthMatrix, columns);
+  const colWidths = computeColWidths(
+    headers,
+    widthMatrix,
+    columns,
+    applyAutoFilter ? 3 : 0,
+  );
   colWidths.forEach((width, idx) => {
     ws.getColumn(idx + 1).width = width;
   });
+
+  if (applyAutoFilter) {
+    ws.autoFilter = {
+      from: { row: headRow.number, column: 1 },
+      to: { row: ws.rowCount, column: colCount },
+    };
+  }
 
   return ws;
 };
@@ -468,6 +482,7 @@ export const exportSheetsToExcel = async ({
       thumbMap,
       imageIdCache,
       hideEventTitle,
+      enableAutoFilter: true,
     });
   });
 
