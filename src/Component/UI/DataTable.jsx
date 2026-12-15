@@ -33,14 +33,22 @@ const SortableHeader = ({ label, sortDirection, onSort }) => (
 const cellValue = (col, row) =>
   typeof col.render === "function" ? col.render(row) : (row[col.key] ?? "—");
 
+const isActionColumn = (col) =>
+  Boolean(col) &&
+  (col.cardRole === "action" ||
+    col.key === "action" ||
+    String(col.label || "").toLowerCase() === "action");
+
+const stickyActionSx = {
+  position: "sticky",
+  right: 0,
+  zIndex: 2,
+  backgroundColor: "var(--color-surface)",
+  boxShadow: "-6px 0 8px -6px rgba(15, 23, 42, 0.18)",
+};
+
 const partitionColumns = (columns = []) => {
-  const actionCol =
-    columns.find(
-      (col) =>
-        col.cardRole === "action" ||
-        col.key === "action" ||
-        String(col.label || "").toLowerCase() === "action",
-    ) || null;
+  const actionCol = columns.find((col) => isActionColumn(col)) || null;
 
   const mediaCol =
     columns.find(
@@ -272,7 +280,7 @@ const DesktopTable = ({
   );
 
   return (
-    <Card padded={false} className="hidden overflow-auto md:block">
+    <Card padded={false} className="hidden overflow-x-auto md:block">
       <Table size="small">
         <TableHead>
           <TableRow>
@@ -289,7 +297,11 @@ const DesktopTable = ({
               </TableCell>
             ) : null}
             {columns.map((col) => (
-              <TableCell key={col.key || col.label} align={col.align}>
+              <TableCell
+                key={col.key || col.label}
+                align={col.align}
+                sx={isActionColumn(col) ? stickyActionSx : undefined}
+              >
                 {col.sortable ? (
                   <SortableHeader
                     label={col.label}
@@ -346,7 +358,11 @@ const DesktopTable = ({
                     </TableCell>
                   ) : null}
                   {columns.map((col) => (
-                    <TableCell key={col.key || col.label} align={col.align}>
+                    <TableCell
+                      key={col.key || col.label}
+                      align={col.align}
+                      sx={isActionColumn(col) ? stickyActionSx : undefined}
+                    >
                       {cellValue(col, row)}
                     </TableCell>
                   ))}
