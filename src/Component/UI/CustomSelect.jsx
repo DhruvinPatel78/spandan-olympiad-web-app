@@ -28,6 +28,13 @@ const CustomSelect = ({
       inputLabel: { shrink: true },
       select: {
         displayEmpty: true,
+        MenuProps: {
+          slotProps: {
+            paper: {
+              sx: { maxHeight: "min(280px, 45vh)" },
+            },
+          },
+        },
         renderValue: (selected) => {
           if (!selected) {
             return <span className="text-ink-muted">{placeholder}</span>;
