@@ -1,5 +1,5 @@
-import { lazy, Suspense, useEffect } from "react";
-import { Navigate, Route, Routes } from "react-router-dom";
+import { lazy, Suspense, useEffect, useLayoutEffect } from "react";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { CssBaseline, ThemeProvider } from "@mui/material";
 import theme from "./theme";
@@ -12,6 +12,7 @@ import ForgotPassword from "./Pages/ForgotPassword";
 import InstallPrompt from "./Component/UI/InstallPrompt";
 import PageLoader from "./Component/UI/PageLoader";
 import PwaAutoLogout from "./util/PwaAutoLogout";
+import { pruneListFilterStates } from "./util/listFilterStore";
 
 const Dashboard = lazy(() => import("./Pages/Dashboard"));
 const Profile = lazy(() => import("./Pages/Profile"));
@@ -33,6 +34,15 @@ const RootRedirect = () => {
   return <Navigate to={loggedIn ? "/dashboard" : "/login"} replace />;
 };
 
+// Clear persisted list filters once the user leaves that module's routes (list + add/edit/detail).
+const RouteFilterGuard = () => {
+  const { pathname } = useLocation();
+  useLayoutEffect(() => {
+    pruneListFilterStates(pathname);
+  }, [pathname]);
+  return null;
+};
+
 function App() {
   const dispatch = useDispatch();
   const token = useSelector((state) => state.auth.token);
@@ -50,6 +60,7 @@ function App() {
       <ExportProvider>
       <InstallPrompt />
       <PwaAutoLogout />
+      <RouteFilterGuard />
       <Suspense fallback={<PageLoader />}>
       <Routes>
         <Route path="/" element={<RootRedirect />} />

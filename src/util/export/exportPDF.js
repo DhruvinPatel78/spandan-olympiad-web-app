@@ -1689,6 +1689,16 @@ const renderTeamListTable = (
         rowSpan: 2,
         styles: { halign: "center", valign: "middle" },
       },
+      {
+        content: "Arrival",
+        rowSpan: 2,
+        styles: { halign: "center", valign: "middle" },
+      },
+      {
+        content: "Departure",
+        rowSpan: 2,
+        styles: { halign: "center", valign: "middle" },
+      },
     ],
     [
       { content: "Name", styles: { halign: "center" } },
@@ -1715,6 +1725,8 @@ const renderTeamListTable = (
       teamPersonCell(row.sportsConvenorName, row.sportsConvenorNumber),
       teamListText(row.totalPlayers),
       stay.length ? stay.join("\n") : "—",
+      teamListText(row.arrival),
+      teamListText(row.departure),
     ];
   });
 
@@ -1735,8 +1747,8 @@ const renderTeamListTable = (
     ...STADIUM_TABLE_STYLES,
     styles: {
       ...STADIUM_TABLE_STYLES.styles,
-      fontSize: 7.4,
-      cellPadding: 1.6,
+      fontSize: 6.8,
+      cellPadding: 1.3,
       minCellHeight: 16,
       valign: "middle",
       overflow: "linebreak",
@@ -1744,28 +1756,30 @@ const renderTeamListTable = (
     headStyles: {
       ...STADIUM_TABLE_STYLES.headStyles,
       fillColor: headFill,
-      fontSize: 7.6,
-      cellPadding: 1.5,
+      fontSize: 7.0,
+      cellPadding: 1.3,
       halign: "center",
       valign: "middle",
     },
     columnStyles: {
-      0: { cellWidth: 8, halign: "center" },
-      1: { cellWidth: 16, halign: "center" },
+      0: { cellWidth: 7, halign: "center" },
+      1: { cellWidth: 14, halign: "center" },
       2: {
-        cellWidth: 38,
+        cellWidth: 31,
         fontStyle: "bold",
         textColor: PDF_COLORS.primaryDark,
       },
-      3: { cellWidth: 14, halign: "center" },
-      4: { cellWidth: 48 },
-      5: { cellWidth: 32 },
-      6: { cellWidth: 16, halign: "center" },
-      7: { cellWidth: 30 },
-      8: { cellWidth: 16, halign: "center" },
-      9: { cellWidth: 32 },
-      10: { cellWidth: 14, halign: "center" },
-      11: { cellWidth: 17 },
+      3: { cellWidth: 12, halign: "center" },
+      4: { cellWidth: 41 },
+      5: { cellWidth: 27 },
+      6: { cellWidth: 13, halign: "center" },
+      7: { cellWidth: 25 },
+      8: { cellWidth: 13, halign: "center" },
+      9: { cellWidth: 25 },
+      10: { cellWidth: 11, halign: "center" },
+      11: { cellWidth: 16 },
+      12: { cellWidth: 23 },
+      13: { cellWidth: 23 },
     },
     didDrawCell: (data) => {
       if (data.section !== "body" || data.column.index !== 1) return;
