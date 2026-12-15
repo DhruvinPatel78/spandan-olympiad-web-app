@@ -14,8 +14,13 @@ import {
   FormModal,
   getDeleteDescription,
   PageHeader,
+  PhotoPreviewModal,
+  PlayerSelectCard,
+  PlayerTeamCard,
   SearchToolbar,
   TableActions,
+  TeamAccommodationModal,
+  VisitorAccommodationModal,
 } from "../../Component/UI";
 import {
   addAccommodation,
@@ -23,8 +28,26 @@ import {
   listAccommodations,
   updateAccommodation,
 } from "../../util/accommodationApi";
+import { getTeam, listTeams } from "../../util/teamApi";
+import { listVisitors } from "../../util/visitorApi";
+import { listPlayers } from "../../util/playerApi";
 import { invalidateCache } from "../../util/apiCache";
+import {
+  getCouncilLabel,
+  getRegionCode,
+  getRegionLabel,
+} from "../../util/locationOptions";
+import {
+  findPlayerIdByName,
+  sortTeamPlayersByRole,
+} from "../../util/teamCaptain";
+import toPascalCase from "../../util/toPascalCase";
 import { useExportRegistration } from "../../util/export/exportContext";
+import {
+  buildPlayerRecord,
+  buildTeamRecord,
+  formatTShirtLabel,
+} from "../../util/export/exportRecords";
 import usePagination, { getListSeed } from "../../util/usePagination";
 import useRowSelection from "../../util/useRowSelection";
 
@@ -34,6 +57,15 @@ const emptyForm = {
   contactPersonName: "",
   contactPersonNumber: "",
 };
+
+const idOf = (value) =>
+  value && typeof value === "object"
+    ? String(value.id || value._id || "")
+    : String(value || "");
+
+const isLinkedToAccommodation = (row, accommodationId) =>
+  Boolean(row?.hasAccommodation) &&
+  idOf(row?.accommodation) === String(accommodationId || "");
 
 const Accommodations = () => {
   const { user: currentUser } = useSelector((state) => state.auth);
@@ -61,9 +93,207 @@ const Accommodations = () => {
   });
   const [formError, setFormError] = useState("");
   const [viewRow, setViewRow] = useState(null);
+  const [linkedTeams, setLinkedTeams] = useState([]);
+  const [linkedVisitors, setLinkedVisitors] = useState([]);
+  const [linkedTeamsLoading, setLinkedTeamsLoading] = useState(false);
+  const [linkedVisitorsLoading, setLinkedVisitorsLoading] = useState(false);
+  const [linkedTeamQ, setLinkedTeamQ] = useState("");
+  const [linkedVisitorQ, setLinkedVisitorQ] = useState("");
+  const [linkedTeamView, setLinkedTeamView] = useState(null);
+  const [linkedTeamViewLoading, setLinkedTeamViewLoading] = useState(false);
+  const [linkedViewPlayer, setLinkedViewPlayer] = useState(null);
+  const [linkedVisitorView, setLinkedVisitorView] = useState(null);
+  const [accommodationTeam, setAccommodationTeam] = useState(null);
+  const [accommodationVisitor, setAccommodationVisitor] = useState(null);
+  const [previewImage, setPreviewImage] = useState(null);
+
+  const openLinkedTeamView = async (row) => {
+    if (!row?.id) return;
+    setLinkedViewPlayer(null);
+    setLinkedTeamView(row);
+    setLinkedTeamViewLoading(true);
+    try {
+      const full = await getTeam(row.id);
+      setLinkedTeamView((prev) =>
+        prev && String(prev.id) === String(row.id) ? full : prev,
+      );
+    } catch {
+      // Keep the list row summary if detail fetch fails.
+    } finally {
+      setLinkedTeamViewLoading(false);
+    }
+  };
+
+  const openLinkedPlayerView = async (player) => {
+    if (!player?.id) return;
+    setLinkedViewPlayer(player);
+    try {
+      const res = await listPlayers({
+        ids: player.id,
+        includeTeams: 1,
+        includeAadhaar: 1,
+        limit: 1,
+      });
+      const full = res?.data?.[0];
+      if (full) {
+        setLinkedViewPlayer((prev) =>
+          prev && String(prev.id) === String(player.id) ? full : prev,
+        );
+      }
+    } catch {
+      // Keep the team-roster summary if the detail fetch fails.
+    }
+  };
+
+  const closeLinkedTeamView = () => {
+    setLinkedTeamView(null);
+    setLinkedViewPlayer(null);
+    setLinkedTeamViewLoading(false);
+  };
   const [editingRow, setEditingRow] = useState(null);
   const [formOpen, setFormOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
+
+  const syncLinkCounts = useCallback(
+    (accommodationId, teamCount, visitorCount) => {
+      setViewRow((prev) =>
+        prev && String(prev.id) === String(accommodationId)
+          ? { ...prev, teamCount, visitorCount }
+          : prev,
+      );
+      setRows((prev) =>
+        prev.map((row) =>
+          String(row.id) === String(accommodationId)
+            ? { ...row, teamCount, visitorCount }
+            : row,
+        ),
+      );
+    },
+    [],
+  );
+
+  const loadLinkedTeams = useCallback(async (accommodationId, search = "") => {
+    if (!accommodationId) {
+      setLinkedTeams([]);
+      return;
+    }
+    setLinkedTeamsLoading(true);
+    try {
+      const res = await listTeams({
+        accommodation: accommodationId,
+        q: search || undefined,
+        limit: 100,
+      });
+      setLinkedTeams(Array.isArray(res?.data) ? res.data : []);
+    } catch (err) {
+      setLinkedTeams([]);
+      setError(err.response?.data?.message || "Could not load linked teams.");
+    } finally {
+      setLinkedTeamsLoading(false);
+    }
+  }, []);
+
+  const loadLinkedVisitors = useCallback(async (accommodationId, search = "") => {
+    if (!accommodationId) {
+      setLinkedVisitors([]);
+      return;
+    }
+    setLinkedVisitorsLoading(true);
+    try {
+      const res = await listVisitors({
+        accommodation: accommodationId,
+        q: search || undefined,
+        limit: 100,
+      });
+      setLinkedVisitors(Array.isArray(res?.data) ? res.data : []);
+    } catch (err) {
+      setLinkedVisitors([]);
+      setError(
+        err.response?.data?.message || "Could not load linked visitors.",
+      );
+    } finally {
+      setLinkedVisitorsLoading(false);
+    }
+  }, []);
+
+  const loadLinkedRecords = useCallback(
+    async (accommodationId) => {
+      if (!accommodationId) {
+        setLinkedTeams([]);
+        setLinkedVisitors([]);
+        return;
+      }
+      setLinkedTeamsLoading(true);
+      setLinkedVisitorsLoading(true);
+      try {
+        const [teamsRes, visitorsRes] = await Promise.all([
+          listTeams({ accommodation: accommodationId, limit: 100 }),
+          listVisitors({ accommodation: accommodationId, limit: 100 }),
+        ]);
+        const teams = Array.isArray(teamsRes?.data) ? teamsRes.data : [];
+        const visitors = Array.isArray(visitorsRes?.data)
+          ? visitorsRes.data
+          : [];
+        setLinkedTeams(teams);
+        setLinkedVisitors(visitors);
+        syncLinkCounts(
+          accommodationId,
+          Number(teamsRes?.total) || teams.length,
+          Number(visitorsRes?.total) || visitors.length,
+        );
+      } catch (err) {
+        setLinkedTeams([]);
+        setLinkedVisitors([]);
+        setError(
+          err.response?.data?.message ||
+            "Could not load linked teams and visitors.",
+        );
+      } finally {
+        setLinkedTeamsLoading(false);
+        setLinkedVisitorsLoading(false);
+      }
+    },
+    [syncLinkCounts],
+  );
+
+  const resetLinkedTeamSearch = () => {
+    setLinkedTeamQ("");
+    if (viewRow?.id) loadLinkedTeams(viewRow.id, "");
+  };
+
+  const resetLinkedVisitorSearch = () => {
+    setLinkedVisitorQ("");
+    if (viewRow?.id) loadLinkedVisitors(viewRow.id, "");
+  };
+
+  const openView = (row) => {
+    setViewRow(row);
+    setLinkedTeams([]);
+    setLinkedVisitors([]);
+    setLinkedTeamQ("");
+    setLinkedVisitorQ("");
+    setLinkedTeamView(null);
+    setLinkedViewPlayer(null);
+    setLinkedTeamViewLoading(false);
+    setLinkedVisitorView(null);
+    setAccommodationTeam(null);
+    setAccommodationVisitor(null);
+    loadLinkedRecords(row?.id);
+  };
+
+  const closeView = () => {
+    setViewRow(null);
+    setLinkedTeams([]);
+    setLinkedVisitors([]);
+    setLinkedTeamsLoading(false);
+    setLinkedVisitorsLoading(false);
+    setLinkedTeamQ("");
+    setLinkedVisitorQ("");
+    closeLinkedTeamView();
+    setLinkedVisitorView(null);
+    setAccommodationTeam(null);
+    setAccommodationVisitor(null);
+  };
 
   const loadAccommodations = useCallback(
     async (
@@ -196,7 +426,7 @@ const Accommodations = () => {
       render: (row) => (
         <button
           type="button"
-          onClick={() => setViewRow(row)}
+          onClick={() => openView(row)}
           className="cursor-pointer text-left font-semibold text-primary hover:underline"
         >
           {row.name}
@@ -243,9 +473,229 @@ const Accommodations = () => {
       align: "right",
       render: (row) => (
         <TableActions
-          onView={() => setViewRow(row)}
+          onView={() => openView(row)}
           onEdit={isAdmin ? () => openEdit(row) : undefined}
           onDelete={isAdmin ? () => setDeleteTarget(row) : undefined}
+        />
+      ),
+    },
+  ];
+
+  const linkedTeamColumns = [
+    {
+      key: "photo",
+      label: "Photo",
+      cardMedia: true,
+      render: (row) =>
+        row.photo?.url ? (
+          <button
+            type="button"
+            onClick={() =>
+              setPreviewImage({
+                url: row.photo.url,
+                awsId: row.photo.awsId || "",
+                alt: row.teamName || "Team photo",
+              })
+            }
+            className="block cursor-zoom-in rounded-md border border-line p-0"
+            aria-label="View team photo full screen"
+          >
+            <img
+              src={row.photo.url}
+              alt={row.teamName || "Team"}
+              className="h-16 w-16 rounded-md object-cover"
+            />
+          </button>
+        ) : (
+          <span className="inline-flex h-16 w-16 items-center justify-center rounded-md border border-line bg-surface-muted text-xs text-ink-muted">
+            —
+          </span>
+        ),
+    },
+    {
+      key: "teamName",
+      label: "Team name",
+      cardTitle: true,
+      render: (row) => (
+        <button
+          type="button"
+          onClick={() => openLinkedTeamView(row)}
+          className="cursor-pointer text-left font-semibold text-primary hover:underline"
+        >
+          {row.teamName}
+        </button>
+      ),
+    },
+    {
+      key: "teamType",
+      label: "Type",
+      render: (row) => toPascalCase(row.teamType) || "—",
+    },
+    {
+      key: "sport",
+      label: "Sport",
+      render: (row) => row.sport?.sportName || "—",
+    },
+    {
+      key: "region",
+      label: "Region",
+      render: (row) => getRegionCode(row.region) || "—",
+    },
+    { key: "captain", label: "Captain" },
+    {
+      key: "contact",
+      label: "Manager",
+      render: (row) => (
+        <div>
+          <div>{row.managerName || row.contactPersonName}</div>
+          <div className="text-xs text-ink-muted">
+            {row.managerNumber || row.contactPersonNumber}
+          </div>
+          <div className="text-xs text-ink-muted">
+            {formatTShirtLabel(row.managerTShirtSize, row.managerTShirtQuantity)}
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: "coach",
+      label: "Coach",
+      render: (row) => (
+        <div>
+          <div>{row.coachName || "—"}</div>
+          <div className="text-xs text-ink-muted">{row.coachNumber || "—"}</div>
+          <div className="text-xs text-ink-muted">
+            {row.coachName || row.coachNumber
+              ? formatTShirtLabel(row.coachTShirtSize, row.coachTShirtQuantity)
+              : "—"}
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: "players",
+      label: "Players",
+      render: (row) => row.players?.length || 0,
+    },
+    {
+      key: "action",
+      label: "Action",
+      align: "right",
+      render: (row) => (
+        <TableActions
+          onView={() => openLinkedTeamView(row)}
+          onAccommodation={() => setAccommodationTeam(row)}
+        />
+      ),
+    },
+  ];
+
+  const linkedVisitorColumns = [
+    {
+      key: "registerId",
+      label: "Register Id",
+      cardTitle: true,
+      render: (row) => row.registerId || "—",
+    },
+    {
+      key: "memberName",
+      label: "Member name",
+      render: (row) => row.memberName || "—",
+    },
+    {
+      key: "memberType",
+      label: "Member Type",
+      render: (row) => row.memberType || "—",
+    },
+    {
+      key: "familyId",
+      label: "Family Id",
+      render: (row) => row.familyId || "—",
+    },
+    {
+      key: "regionName",
+      label: "Region",
+      render: (row) => getRegionLabel(row.regionName) || "—",
+    },
+    {
+      key: "city",
+      label: "City",
+      render: (row) => row.city || "—",
+    },
+    {
+      key: "mobileNo",
+      label: "Mobile",
+      render: (row) => row.mobileNo || "—",
+    },
+    {
+      key: "membersDesignation",
+      label: "Designation",
+      render: (row) => row.membersDesignation || "—",
+    },
+    {
+      key: "dateOfArrival",
+      label: "Arrival",
+      render: (row) => {
+        const when = [row.dateOfArrival, row.timeOfArrival]
+          .filter(Boolean)
+          .join(" ");
+        const parts = [
+          when || null,
+          row.modeOfTravel || null,
+          row.arrivalStation || null,
+        ].filter(Boolean);
+        if (!parts.length) return "—";
+        return (
+          <div className="space-y-0.5">
+            {when ? <div>{when}</div> : null}
+            {row.modeOfTravel ? (
+              <div className="text-xs text-ink-muted">{row.modeOfTravel}</div>
+            ) : null}
+            {row.arrivalStation ? (
+              <div className="text-xs text-ink-muted">
+                {row.arrivalStation}
+              </div>
+            ) : null}
+          </div>
+        );
+      },
+    },
+    {
+      key: "dateOfDeparture",
+      label: "Departure",
+      render: (row) => {
+        const when = [row.dateOfDeparture, row.timeOfDeparture]
+          .filter(Boolean)
+          .join(" ");
+        if (!when && !row.departureTravelMode && !row.departureStation) {
+          return "—";
+        }
+        return (
+          <div className="space-y-0.5">
+            {when ? <div>{when}</div> : null}
+            {row.departureTravelMode ? (
+              <div className="text-xs text-ink-muted">
+                {row.departureTravelMode}
+              </div>
+            ) : null}
+            {row.departureStation ? (
+              <div className="text-xs text-ink-muted">
+                {row.departureStation}
+              </div>
+            ) : null}
+          </div>
+        );
+      },
+    },
+    {
+      key: "action",
+      label: "Action",
+      align: "right",
+      cardRole: "action",
+      render: (row) => (
+        <TableActions
+          onView={() => setLinkedVisitorView(row)}
+          onAccommodation={() => setAccommodationVisitor(row)}
         />
       ),
     },
@@ -256,8 +706,406 @@ const Accommodations = () => {
         { label: "Address", value: viewRow.address, fullWidth: true },
         { label: "Contact person", value: viewRow.contactPersonName },
         { label: "Contact number", value: viewRow.contactPersonNumber },
-        { label: "Teams linked", value: Number(viewRow.teamCount) || 0 },
-        { label: "Visitors linked", value: Number(viewRow.visitorCount) || 0 },
+      ]
+    : [];
+
+  const linkedTeamsContent = (
+    <div className="min-w-0">
+      <SearchToolbar
+        className="mb-3"
+        placeholder="Search teams"
+        value={linkedTeamQ}
+        onChange={(e) => {
+          const next = e.target.value;
+          setLinkedTeamQ(next);
+          if (!next.trim()) loadLinkedTeams(viewRow?.id, "");
+        }}
+        onApply={() => {
+          if (!linkedTeamQ.trim()) {
+            resetLinkedTeamSearch();
+            return;
+          }
+          loadLinkedTeams(viewRow?.id, linkedTeamQ);
+        }}
+        onReset={resetLinkedTeamSearch}
+      />
+      <DataTable
+        columns={linkedTeamColumns}
+        rows={linkedTeams}
+        loading={linkedTeamsLoading}
+        loadingText="Loading teams..."
+        emptyText="No teams linked to this accommodation."
+      />
+    </div>
+  );
+
+  const linkedVisitorsContent = (
+    <div className="min-w-0">
+      <SearchToolbar
+        className="mb-3"
+        placeholder="Search visitors"
+        value={linkedVisitorQ}
+        onChange={(e) => {
+          const next = e.target.value;
+          setLinkedVisitorQ(next);
+          if (!next.trim()) loadLinkedVisitors(viewRow?.id, "");
+        }}
+        onApply={() => {
+          if (!linkedVisitorQ.trim()) {
+            resetLinkedVisitorSearch();
+            return;
+          }
+          loadLinkedVisitors(viewRow?.id, linkedVisitorQ);
+        }}
+        onReset={resetLinkedVisitorSearch}
+      />
+      <DataTable
+        columns={linkedVisitorColumns}
+        rows={linkedVisitors}
+        loading={linkedVisitorsLoading}
+        loadingText="Loading visitors..."
+        emptyText="No visitors linked to this accommodation."
+      />
+    </div>
+  );
+
+  const rawLinkedViewPlayers = Array.isArray(linkedTeamView?.players)
+    ? linkedTeamView.players.filter(
+        (player) => player && typeof player === "object",
+      )
+    : [];
+  const linkedViewPlayers = sortTeamPlayersByRole(rawLinkedViewPlayers, {
+    captainName: linkedTeamView?.captain,
+    viceCaptainName: linkedTeamView?.viceCaptain,
+  });
+  const linkedViewCaptainId = findPlayerIdByName(
+    linkedViewPlayers,
+    linkedTeamView?.captain,
+  );
+  const linkedViewViceCaptainId = findPlayerIdByName(
+    linkedViewPlayers,
+    linkedTeamView?.viceCaptain,
+  );
+  const getLinkedViewPlayerRole = (playerId) => {
+    if (linkedViewCaptainId && String(playerId) === String(linkedViewCaptainId)) {
+      return "captain";
+    }
+    if (
+      linkedViewViceCaptainId &&
+      String(playerId) === String(linkedViewViceCaptainId)
+    ) {
+      return "viceCaptain";
+    }
+    return null;
+  };
+
+  const linkedTeamRecord = linkedTeamView
+    ? buildTeamRecord(linkedTeamView)
+    : null;
+  const linkedTeamViewItems = linkedTeamView
+    ? [
+        {
+          label: "Team type",
+          value: toPascalCase(linkedTeamView.teamType) || "—",
+        },
+        { label: "Sport", value: linkedTeamView.sport?.sportName || "—" },
+        { label: "Sponsor", value: linkedTeamView.sponsor },
+        {
+          label: "Accommodation",
+          value: linkedTeamView.hasAccommodation
+            ? linkedTeamView.accommodation?.name || "Yes"
+            : "No",
+        },
+        ...(linkedTeamView.hasAccommodation &&
+        linkedTeamView.accommodation?.address
+          ? [
+              {
+                label: "Accommodation address",
+                value: linkedTeamView.accommodation.address,
+              },
+            ]
+          : []),
+        ...(linkedTeamView.hasAccommodation && linkedTeamView.accommodationNote
+          ? [
+              {
+                label: "Accommodation note",
+                value: linkedTeamView.accommodationNote,
+              },
+            ]
+          : []),
+        { label: "Region", value: getRegionLabel(linkedTeamView.region) },
+        { label: "Council", value: getCouncilLabel(linkedTeamView.council) },
+        { label: "Captain", value: linkedTeamView.captain },
+        { label: "Vice captain", value: linkedTeamView.viceCaptain },
+        {
+          label: "Manager",
+          value:
+            linkedTeamView.managerName || linkedTeamView.contactPersonName,
+        },
+        {
+          label: "Manager number",
+          value:
+            linkedTeamView.managerNumber || linkedTeamView.contactPersonNumber,
+        },
+        {
+          label: "Manager T-shirt size",
+          value: linkedTeamView.managerTShirtSize || "—",
+        },
+        {
+          label: "Manager T-shirt Quantity",
+          value: linkedTeamView.managerTShirtSize
+            ? String(
+                Math.max(
+                  1,
+                  Math.floor(Number(linkedTeamView.managerTShirtQuantity) || 1),
+                ),
+              )
+            : "—",
+        },
+        { label: "Coach", value: linkedTeamView.coachName || "—" },
+        { label: "Coach number", value: linkedTeamView.coachNumber || "—" },
+        {
+          label: "Coach T-shirt size",
+          value:
+            linkedTeamView.coachName || linkedTeamView.coachNumber
+              ? linkedTeamView.coachTShirtSize || "M"
+              : "—",
+        },
+        {
+          label: "Coach T-shirt Quantity",
+          value:
+            linkedTeamView.coachName || linkedTeamView.coachNumber
+              ? String(
+                  Math.max(
+                    1,
+                    Math.floor(Number(linkedTeamView.coachTShirtQuantity) || 1),
+                  ),
+                )
+              : "—",
+        },
+      ]
+    : [];
+
+  const linkedTeamPlayersContent = (
+    <div className="md:flex md:min-h-0 md:flex-auto md:flex-col">
+      <p className="shrink-0 text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-muted">
+        Players ({linkedViewPlayers.length})
+      </p>
+      {linkedViewPlayers.length ? (
+        <div className="mt-3 grid gap-3 pr-1 sm:grid-cols-2 md:min-h-0 md:flex-auto md:overflow-y-auto md:overscroll-contain">
+          {linkedViewPlayers.map((player) => (
+            <PlayerSelectCard
+              key={player.id}
+              player={player}
+              role={getLinkedViewPlayerRole(player.id)}
+              onView={() => openLinkedPlayerView(player)}
+            />
+          ))}
+        </div>
+      ) : (
+        <p className="mt-2 text-sm text-ink-muted">No players added.</p>
+      )}
+    </div>
+  );
+
+  const linkedTeamPhotoContent = linkedTeamView?.photo?.url ? (
+    <button
+      type="button"
+      onClick={() =>
+        setPreviewImage({
+          url: linkedTeamView.photo.url,
+          awsId: linkedTeamView.photo.awsId || "",
+          alt: linkedTeamView.teamName || "Team photo",
+        })
+      }
+      className="block cursor-zoom-in rounded-xl border border-line p-0"
+      aria-label="View team photo full screen"
+    >
+      <img
+        src={linkedTeamView.photo.url}
+        alt={linkedTeamView.teamName || "Team photo"}
+        className="h-20 w-20 rounded-xl object-cover"
+      />
+    </button>
+  ) : (
+    <div className="flex h-20 w-20 items-center justify-center rounded-xl border border-line bg-surface-muted text-xs text-ink-muted">
+      No photo
+    </div>
+  );
+
+  const linkedViewPlayerName = linkedViewPlayer
+    ? [linkedViewPlayer.firstName, linkedViewPlayer.middleName, linkedViewPlayer.lastName]
+        .map((part) => String(part || "").trim())
+        .filter(Boolean)
+        .join(" ")
+    : "";
+  const linkedViewPlayerRecord = linkedViewPlayer
+    ? buildPlayerRecord(linkedViewPlayer)
+    : null;
+  const linkedViewPlayerItems = linkedViewPlayerRecord
+    ? linkedViewPlayerRecord.items
+        .filter((item) => item.label !== "Teams")
+        .map((item) =>
+          item.label === "Region"
+            ? { ...item, value: getRegionLabel(linkedViewPlayer.region) }
+            : item,
+        )
+    : [];
+  const linkedViewPlayerTeams = Array.isArray(linkedViewPlayer?.teams)
+    ? linkedViewPlayer.teams
+    : [];
+
+  const linkedViewPlayerTeamsContent = (
+    <div className="grid gap-2.5">
+      {linkedViewPlayerTeams.length ? (
+        linkedViewPlayerTeams.map((team) => (
+          <PlayerTeamCard
+            key={team.id || team.teamName}
+            team={team}
+            onPreviewPhoto={setPreviewImage}
+          />
+        ))
+      ) : (
+        <p className="rounded-xl border border-dashed border-line bg-surface-muted px-3 py-4 text-sm text-ink-muted">
+          No teams linked to this player.
+        </p>
+      )}
+    </div>
+  );
+
+  const linkedViewPlayerPhotoContent = linkedViewPlayer?.photo?.url ? (
+    <button
+      type="button"
+      onClick={() =>
+        setPreviewImage({
+          url: linkedViewPlayer.photo.url,
+          awsId: linkedViewPlayer.photo.awsId || "",
+          alt: linkedViewPlayerName || "Player photo",
+        })
+      }
+      className="mx-auto block h-40 w-40 shrink-0 cursor-zoom-in overflow-hidden rounded-xl border border-line bg-surface-muted p-0"
+      aria-label="View player photo full screen"
+    >
+      <img
+        src={linkedViewPlayer.photo.url}
+        alt={linkedViewPlayerName || "Player photo"}
+        className="h-full w-full object-cover"
+      />
+    </button>
+  ) : (
+    <div className="mx-auto flex h-40 w-40 shrink-0 items-center justify-center rounded-xl border border-line bg-surface-muted text-sm text-ink-muted">
+      No photo
+    </div>
+  );
+
+  const linkedViewPlayerAadhaarContent = (
+    <div>
+      <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-muted">
+        Aadhaar
+      </p>
+      {linkedViewPlayer?.aadharCard?.url ? (
+        <button
+          type="button"
+          onClick={() =>
+            setPreviewImage({
+              url: linkedViewPlayer.aadharCard.url,
+              awsId: linkedViewPlayer.aadharCard.awsId || "",
+              alt: linkedViewPlayerName
+                ? `${linkedViewPlayerName} Aadhaar`
+                : "Aadhaar card",
+            })
+          }
+          className="mt-2 block h-56 w-full cursor-zoom-in overflow-hidden rounded-xl border border-line bg-surface-muted p-0"
+          aria-label="View Aadhaar full screen"
+        >
+          <img
+            src={linkedViewPlayer.aadharCard.url}
+            alt="Aadhaar card"
+            className="h-full w-full object-contain"
+          />
+        </button>
+      ) : (
+        <div className="mt-2 flex h-56 w-full items-center justify-center rounded-xl border border-line bg-surface-muted text-sm text-ink-muted">
+          No Aadhaar image
+        </div>
+      )}
+    </div>
+  );
+
+  const linkedVisitorViewItems = linkedVisitorView
+    ? [
+        { label: "Register Id", value: linkedVisitorView.registerId },
+        { label: "Member Type", value: linkedVisitorView.memberType },
+        { label: "Family Id", value: linkedVisitorView.familyId },
+        { label: "Member name", value: linkedVisitorView.memberName },
+        {
+          label: "Region",
+          value: getRegionLabel(linkedVisitorView.regionName),
+        },
+        { label: "City", value: linkedVisitorView.city },
+        { label: "Mobile", value: linkedVisitorView.mobileNo },
+        {
+          label: "Designation",
+          value: linkedVisitorView.membersDesignation,
+        },
+        {
+          label: "Checked in",
+          value: linkedVisitorView.checkedIn ? "✓" : "✗",
+        },
+        {
+          label: "Meeting location",
+          value:
+            linkedVisitorView.meetingLocation?.name ||
+            (linkedVisitorView.checkedIn ? "—" : "Not checked in"),
+        },
+        { label: "Date of arrival", value: linkedVisitorView.dateOfArrival },
+        { label: "Time of arrival", value: linkedVisitorView.timeOfArrival },
+        {
+          label: "Arrival Mode of Travel",
+          value: linkedVisitorView.modeOfTravel,
+        },
+        { label: "Arrival station", value: linkedVisitorView.arrivalStation },
+        {
+          label: "Date of departure",
+          value: linkedVisitorView.dateOfDeparture,
+        },
+        {
+          label: "Time of departure",
+          value: linkedVisitorView.timeOfDeparture,
+        },
+        {
+          label: "Departure travel mode",
+          value: linkedVisitorView.departureTravelMode,
+        },
+        {
+          label: "Departure station",
+          value: linkedVisitorView.departureStation,
+        },
+        { label: "Remarks", value: linkedVisitorView.remarks || "—" },
+        {
+          label: "Accommodation",
+          value: linkedVisitorView.hasAccommodation
+            ? linkedVisitorView.accommodation?.name || "Yes"
+            : "No",
+        },
+        ...(linkedVisitorView.hasAccommodation &&
+        linkedVisitorView.accommodation?.address
+          ? [
+              {
+                label: "Accommodation address",
+                value: linkedVisitorView.accommodation.address,
+              },
+            ]
+          : []),
+        ...(linkedVisitorView.hasAccommodation &&
+        linkedVisitorView.accommodationNote
+          ? [
+              {
+                label: "Accommodation note",
+                value: linkedVisitorView.accommodationNote,
+              },
+            ]
+          : []),
       ]
     : [];
 
@@ -315,7 +1163,7 @@ const Accommodations = () => {
             isAdmin={isAdmin}
             selected={Boolean(selection?.selected)}
             onToggleSelect={selection?.toggle}
-            onView={() => setViewRow(row)}
+            onView={() => openView(row)}
             onEdit={() => openEdit(row)}
             onDelete={() => setDeleteTarget(row)}
           />
@@ -324,9 +1172,152 @@ const Accommodations = () => {
 
       <DetailModal
         open={Boolean(viewRow)}
-        onClose={() => setViewRow(null)}
+        onClose={closeView}
         title={viewRow?.name || "Accommodation details"}
         items={viewItems}
+        tabs={[
+          { id: "info", label: "Info" },
+          {
+            id: "teams",
+            label: `Teams linked (${Number(viewRow?.teamCount) || linkedTeams.length})`,
+            content: linkedTeamsContent,
+          },
+          {
+            id: "visitors",
+            label: `Visitors linked (${Number(viewRow?.visitorCount) || linkedVisitors.length})`,
+            content: linkedVisitorsContent,
+          },
+        ]}
+        maxWidth="min(1280px, 96vw)"
+        fullScreenOnMobile
+      />
+
+      <DetailModal
+        open={Boolean(linkedTeamView)}
+        onClose={closeLinkedTeamView}
+        title={linkedTeamView?.teamName || "Team details"}
+        badge={
+          linkedTeamView && !linkedTeamViewLoading
+            ? `Total players: ${linkedViewPlayers.length}`
+            : undefined
+        }
+        loading={linkedTeamViewLoading}
+        loadingText="Loading team..."
+        items={linkedTeamViewItems}
+        topContent={
+          linkedTeamView && !linkedTeamViewLoading
+            ? linkedTeamPhotoContent
+            : null
+        }
+        bottomContent={
+          linkedTeamView && !linkedTeamViewLoading
+            ? linkedTeamPlayersContent
+            : null
+        }
+        exportRecordType="team"
+        exportItems={linkedTeamRecord?.items || []}
+        exportMeta={linkedTeamRecord?.meta || null}
+        exportImages={linkedTeamRecord?.images || []}
+        exportExtraTables={linkedTeamRecord?.extraTables || []}
+        compact
+        scrollBottomOnly
+        maxWidth="760px"
+        fullScreenOnMobile
+      />
+
+      <DetailModal
+        key={linkedViewPlayer?.id || "linked-team-player-detail"}
+        open={Boolean(linkedViewPlayer)}
+        onClose={() => setLinkedViewPlayer(null)}
+        title={linkedViewPlayerName || "Player details"}
+        badge={toPascalCase(linkedViewPlayer?.gender)}
+        items={linkedViewPlayerItems}
+        topContent={linkedViewPlayer ? linkedViewPlayerPhotoContent : null}
+        bottomContent={
+          linkedViewPlayer ? linkedViewPlayerAadhaarContent : null
+        }
+        tabs={[
+          { id: "info", label: "Info" },
+          {
+            id: "teams",
+            label: `Teams (${linkedViewPlayerTeams.length})`,
+            content: linkedViewPlayerTeamsContent,
+          },
+        ]}
+        exportRecordType="player"
+        exportItems={linkedViewPlayerRecord?.items || []}
+        exportMeta={linkedViewPlayerRecord?.meta || null}
+        exportImages={linkedViewPlayerRecord?.images || []}
+        stickyHeader
+        inlineBadge
+        maxWidth="640px"
+        fullScreenOnMobile
+      />
+
+      <DetailModal
+        open={Boolean(linkedVisitorView)}
+        onClose={() => setLinkedVisitorView(null)}
+        title={linkedVisitorView?.memberName || "Visitor details"}
+        badge={
+          linkedVisitorView?.registerId
+            ? `ID ${linkedVisitorView.registerId}`
+            : undefined
+        }
+        items={linkedVisitorViewItems}
+        exportable={false}
+        stickyHeader
+        inlineBadge
+        maxWidth="640px"
+        fullScreenOnMobile
+      />
+
+      <TeamAccommodationModal
+        open={Boolean(accommodationTeam)}
+        team={accommodationTeam}
+        onClose={() => setAccommodationTeam(null)}
+        onSuccess={(updated) => {
+          if (
+            updated?.id &&
+            linkedTeamView &&
+            String(linkedTeamView.id) === String(updated.id)
+          ) {
+            setLinkedTeamView(
+              isLinkedToAccommodation(updated, viewRow?.id)
+                ? updated
+                : null,
+            );
+          }
+          setLinkedTeamQ("");
+          setLinkedVisitorQ("");
+          loadLinkedRecords(viewRow?.id);
+        }}
+      />
+
+      <VisitorAccommodationModal
+        open={Boolean(accommodationVisitor)}
+        visitor={accommodationVisitor}
+        onClose={() => setAccommodationVisitor(null)}
+        onSuccess={(updated) => {
+          const row = Array.isArray(updated) ? updated[0] : updated;
+          if (
+            row?.id &&
+            linkedVisitorView &&
+            String(linkedVisitorView.id) === String(row.id)
+          ) {
+            setLinkedVisitorView(
+              isLinkedToAccommodation(row, viewRow?.id) ? row : null,
+            );
+          }
+          setLinkedTeamQ("");
+          setLinkedVisitorQ("");
+          loadLinkedRecords(viewRow?.id);
+        }}
+      />
+
+      <PhotoPreviewModal
+        image={previewImage}
+        onClose={() => setPreviewImage(null)}
+        zIndexClass="z-[1400]"
       />
 
       <FormModal
