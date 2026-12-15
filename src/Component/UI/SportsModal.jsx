@@ -150,7 +150,6 @@ export default function SportsModal({
         onClose={onClose}
         title="Sports"
         maxWidth="720px"
-        fullScreenOnMobile
         contentClassName="flex flex-col !overflow-hidden"
       >
         <div className="flex h-full min-h-0 flex-col gap-3">
@@ -219,9 +218,31 @@ export default function SportsModal({
         onClose={closeForm}
         title={editingRow ? "Edit sport" : "Add sport"}
         maxWidth="520px"
-        fullScreenOnMobile
+        footer={
+          <>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={closeForm}
+              disabled={formik.isSubmitting}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              form="sport-form"
+              loading={formik.isSubmitting}
+            >
+              {editingRow ? "Update sport" : "Save sport"}
+            </Button>
+          </>
+        }
       >
-        <form onSubmit={formik.handleSubmit} className="flex flex-col gap-3">
+        <form
+          id="sport-form"
+          onSubmit={formik.handleSubmit}
+          className="flex flex-col gap-3"
+        >
           {error ? <p className="text-sm text-error">{error}</p> : null}
           <CustomInput
             label="Sport name"
@@ -283,20 +304,6 @@ export default function SportsModal({
                 </span>
               ))}
             </div>
-          </div>
-
-          <div className="mt-1 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={closeForm}
-              disabled={formik.isSubmitting}
-            >
-              Cancel
-            </Button>
-            <Button type="submit" loading={formik.isSubmitting}>
-              {editingRow ? "Update sport" : "Save sport"}
-            </Button>
           </div>
         </form>
       </FormModal>

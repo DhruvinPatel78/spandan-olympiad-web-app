@@ -9,6 +9,7 @@ export default function AppModal({
   maxWidth = "480px",
   width,
   height,
+  fullScreen = false,
   fullScreenOnMobile = false,
   paperClassName = "",
   disableAutoFocus = false,
@@ -23,8 +24,12 @@ export default function AppModal({
       open={open}
       onClose={handleClose}
       disableAutoFocus={disableAutoFocus}
-      className={`flex justify-center p-0 md:items-center md:px-4 md:py-8 ${
-        fullScreenOnMobile ? "items-stretch" : "items-end"
+      className={`flex justify-center p-0 ${
+        fullScreen
+          ? "items-stretch"
+          : `md:items-center md:px-4 md:py-8 ${
+              fullScreenOnMobile ? "items-stretch" : "items-end"
+            }`
       }`}
       sx={{
         "& .MuiModal-backdrop": {
@@ -35,24 +40,26 @@ export default function AppModal({
     >
       <Paper
         elevation={0}
-        className={`app-modal-paper flex w-full flex-col overflow-hidden outline-none md:!rounded-xl ${
-          fullScreenOnMobile
-            ? `!rounded-none !max-h-[100dvh] md:!rounded-xl ${
-                height ? "" : "md:!max-h-[calc(100dvh-4rem)]"
-              }`
-            : `!rounded-t-2xl ${
-                height
-                  ? ""
-                  : "!max-h-[min(92dvh,92vh)] md:!max-h-[calc(100dvh-4rem)]"
-              }`
+        className={`app-modal-paper flex w-full flex-col overflow-hidden outline-none ${
+          fullScreen
+            ? "!rounded-none !max-h-[100dvh]"
+            : fullScreenOnMobile
+              ? `!rounded-none !max-h-[100dvh] md:!rounded-xl ${
+                  height ? "" : "md:!max-h-[calc(100dvh-4rem)]"
+                }`
+              : `!rounded-t-2xl md:!rounded-xl ${
+                  height
+                    ? ""
+                    : "!max-h-[min(92dvh,92vh)] md:!max-h-[calc(100dvh-4rem)]"
+                }`
         } ${paperClassName}`}
         sx={{
-          maxWidth,
-          width: width || undefined,
-          height: height || undefined,
-          maxHeight: height || undefined,
+          maxWidth: fullScreen ? "100%" : maxWidth,
+          width: fullScreen ? "100%" : width || undefined,
+          height: fullScreen ? "100dvh" : height || undefined,
+          maxHeight: fullScreen ? "100dvh" : height || undefined,
           boxShadow: "0 16px 48px rgba(107, 26, 120, 0.18)",
-          "@media (max-width: 767.95px)": fullScreenOnMobile
+          "@media (max-width: 767.95px)": fullScreen || fullScreenOnMobile
             ? {
                 maxWidth: "100%",
                 width: "100%",

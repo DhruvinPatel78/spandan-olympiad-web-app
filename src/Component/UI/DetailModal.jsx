@@ -35,6 +35,7 @@ export default function DetailModal({
   badge,
   items = [],
   maxWidth = "560px",
+  fullScreen = false,
   fullScreenOnMobile = false,
   topContent = null,
   bottomContent = null,
@@ -58,6 +59,10 @@ export default function DetailModal({
   const [exporting, setExporting] = useState("");
   const [exportError, setExportError] = useState("");
   const hasTabs = Array.isArray(tabs) && tabs.length > 0;
+  const itemsAboveTabs =
+    hasTabs &&
+    items.length > 0 &&
+    tabs.every((tab) => tab.content != null);
   const scrollBottomOnlyDesktop = scrollBottomOnly && !stickyHeader;
   const [activeTab, setActiveTab] = useState(tabs?.[0]?.id || "");
 
@@ -236,6 +241,7 @@ export default function DetailModal({
       open={Boolean(open)}
       onClose={onClose}
       maxWidth={maxWidth}
+      fullScreen={fullScreen}
       fullScreenOnMobile={fullScreenOnMobile}
       className={`min-h-0 flex-1 overflow-hidden overscroll-contain ${
         compact ? "p-4 pt-5 sm:p-5" : "p-4 pt-6 sm:p-6 sm:pt-7"
@@ -263,6 +269,18 @@ export default function DetailModal({
           <div className="shrink-0">{titleBlock}</div>
         </>
       )}
+      {itemsAboveTabs ? (
+        <div className="mt-3 grid shrink-0 grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-3">
+          {items.map((item) => (
+            <DetailItem
+              key={item.label}
+              label={item.label}
+              value={item.value || "—"}
+              compact
+            />
+          ))}
+        </div>
+      ) : null}
 
       {hasTabs ? (
         <div
