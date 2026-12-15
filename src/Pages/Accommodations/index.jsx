@@ -70,6 +70,17 @@ const isLinkedToAccommodation = (row, accommodationId) =>
   Boolean(row?.hasAccommodation) &&
   idOf(row?.accommodation) === String(accommodationId || "");
 
+const renderTravelCell = (when, mode, station) => {
+  if (!when && !mode && !station) return "—";
+  return (
+    <div className="space-y-0.5">
+      {when ? <div>{when}</div> : null}
+      {mode ? <div className="text-xs text-ink-muted">{mode}</div> : null}
+      {station ? <div className="text-xs text-ink-muted">{station}</div> : null}
+    </div>
+  );
+};
+
 const Accommodations = () => {
   const { user: currentUser } = useSelector((state) => state.auth);
   const isAdmin = String(currentUser?.role || "").toLowerCase() === "admin";
@@ -576,6 +587,26 @@ const Accommodations = () => {
       ),
     },
     {
+      key: "dateOfArrival",
+      label: "Arrival",
+      render: (row) =>
+        renderTravelCell(
+          [row.dateOfArrival, row.timeOfArrival].filter(Boolean).join(" "),
+          row.modeOfTravel,
+          row.arrivalStation,
+        ),
+    },
+    {
+      key: "dateOfDeparture",
+      label: "Departure",
+      render: (row) =>
+        renderTravelCell(
+          [row.dateOfDeparture, row.timeOfDeparture].filter(Boolean).join(" "),
+          row.departureTravelMode,
+          row.departureStation,
+        ),
+    },
+    {
       key: "players",
       label: "Players",
       render: (row) => row.players?.length || 0,
@@ -638,57 +669,22 @@ const Accommodations = () => {
     {
       key: "dateOfArrival",
       label: "Arrival",
-      render: (row) => {
-        const when = [row.dateOfArrival, row.timeOfArrival]
-          .filter(Boolean)
-          .join(" ");
-        const parts = [
-          when || null,
-          row.modeOfTravel || null,
-          row.arrivalStation || null,
-        ].filter(Boolean);
-        if (!parts.length) return "—";
-        return (
-          <div className="space-y-0.5">
-            {when ? <div>{when}</div> : null}
-            {row.modeOfTravel ? (
-              <div className="text-xs text-ink-muted">{row.modeOfTravel}</div>
-            ) : null}
-            {row.arrivalStation ? (
-              <div className="text-xs text-ink-muted">
-                {row.arrivalStation}
-              </div>
-            ) : null}
-          </div>
-        );
-      },
+      render: (row) =>
+        renderTravelCell(
+          [row.dateOfArrival, row.timeOfArrival].filter(Boolean).join(" "),
+          row.modeOfTravel,
+          row.arrivalStation,
+        ),
     },
     {
       key: "dateOfDeparture",
       label: "Departure",
-      render: (row) => {
-        const when = [row.dateOfDeparture, row.timeOfDeparture]
-          .filter(Boolean)
-          .join(" ");
-        if (!when && !row.departureTravelMode && !row.departureStation) {
-          return "—";
-        }
-        return (
-          <div className="space-y-0.5">
-            {when ? <div>{when}</div> : null}
-            {row.departureTravelMode ? (
-              <div className="text-xs text-ink-muted">
-                {row.departureTravelMode}
-              </div>
-            ) : null}
-            {row.departureStation ? (
-              <div className="text-xs text-ink-muted">
-                {row.departureStation}
-              </div>
-            ) : null}
-          </div>
-        );
-      },
+      render: (row) =>
+        renderTravelCell(
+          [row.dateOfDeparture, row.timeOfDeparture].filter(Boolean).join(" "),
+          row.departureTravelMode,
+          row.departureStation,
+        ),
     },
     {
       key: "action",

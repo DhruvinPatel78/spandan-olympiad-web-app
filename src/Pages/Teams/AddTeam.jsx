@@ -20,6 +20,7 @@ import {
   PlayerSelectCard,
   TeamCaptainControls,
   TeamPlayerPickerModal,
+  TravelFieldsGrid,
 } from "../../Component/UI";
 import { deleteImage, uploadImage } from "../../util/imageApi";
 import { getAllAccommodations } from "../../util/accommodationApi";
@@ -40,6 +41,11 @@ import {
   REGION_OPTIONS,
   getRegionCouncil,
 } from "../../util/locationOptions";
+import {
+  emptyTravelFormValues,
+  travelFormValuesFromRow,
+  travelPayloadFromValues,
+} from "../../util/travelUtils";
 
 const emptyForm = {
   teamName: "",
@@ -59,6 +65,7 @@ const emptyForm = {
   coachNumber: "",
   coachTShirtSize: "M",
   coachTShirtQuantity: 1,
+  ...emptyTravelFormValues,
 };
 
 const T_SHIRT_OPTIONS = [
@@ -237,6 +244,14 @@ const AddTeam = () => {
         .integer("Must be a whole number")
         .min(1, "Minimum is 1")
         .nullable(),
+      dateOfArrival: Yup.string(),
+      timeOfArrival: Yup.string(),
+      modeOfTravel: Yup.string(),
+      arrivalStation: Yup.string(),
+      dateOfDeparture: Yup.string(),
+      timeOfDeparture: Yup.string(),
+      departureTravelMode: Yup.string(),
+      departureStation: Yup.string(),
     }),
     onSubmit: async (values, { setSubmitting }) => {
       setError("");
@@ -306,6 +321,7 @@ const AddTeam = () => {
           1,
           Math.floor(Number(values.coachTShirtQuantity) || 1),
         ),
+        ...travelPayloadFromValues(values),
         players: selectedPlayers.map((player) => player.id),
         photo,
       };
@@ -390,6 +406,7 @@ const AddTeam = () => {
               1,
               Math.floor(Number(row?.coachTShirtQuantity) || 1),
             ),
+            ...travelFormValuesFromRow(row),
           },
         });
         setPhoto(nextPhoto);
@@ -1195,6 +1212,8 @@ const AddTeam = () => {
                 }
               />
             </div>
+
+            <TravelFieldsGrid formik={formik} disabled={formik.isSubmitting} />
 
             <div className="mt-1 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <Button

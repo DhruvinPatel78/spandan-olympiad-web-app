@@ -43,7 +43,15 @@ import {
   buildTeamRecord,
   formatTShirtLabel,
 } from "../../util/export/exportRecords";
-import usePagination, { getListSeed } from "../../util/usePagination";
+import usePagination, {
+  DEFAULT_PAGE_SIZE,
+  getListSeed,
+} from "../../util/usePagination";
+import {
+  clearListFilterState,
+  getListFilterState,
+  patchListFilterState,
+} from "../../util/listFilterStore";
 import useRowSelection from "../../util/useRowSelection";
 import { isStaff } from "../../util/roles";
 
@@ -71,7 +79,18 @@ const Teams = () => {
   const { user: currentUser } = useSelector((state) => state.auth);
   const isAdmin = String(currentUser?.role || "").toLowerCase() === "admin";
   const canAddTeam = isStaff(currentUser?.role);
-  const listSeed = getListSeed(listTeams);
+  const [savedState] = useState(() => getListFilterState("teams"));
+  const initialFilters = savedState?.filters || emptyTeamFilters;
+  const initialAppliedParams = savedState?.appliedParams || {};
+  const initialPage = savedState?.page || 1;
+  const initialLimit = savedState?.limit || DEFAULT_PAGE_SIZE;
+
+  const listSeed = getListSeed(
+    listTeams,
+    initialAppliedParams,
+    initialPage,
+    initialLimit,
+  );
   const [rows, setRows] = useState(listSeed.rows);
   const [total, setTotal] = useState(listSeed.total);
   const [loading, setLoading] = useState(!listSeed.hit);
@@ -81,14 +100,17 @@ const Teams = () => {
   const [editingPlayer, setEditingPlayer] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [accommodationTeam, setAccommodationTeam] = useState(null);
-  const [q, setQ] = useState("");
-  const [filters, setFilters] = useState(emptyTeamFilters);
-  const [appliedParams, setAppliedParams] = useState({});
+  const [q, setQ] = useState(savedState?.q ?? "");
+  const [filters, setFilters] = useState(initialFilters);
+  const [appliedParams, setAppliedParams] = useState(initialAppliedParams);
   const [sports, setSports] = useState([]);
   const [error, setError] = useState("");
   const [previewImage, setPreviewImage] = useState(null);
-  const filtersRef = useRef(emptyTeamFilters);
-  const { page, limit, pageRef, limitRef, loadPage } = usePagination();
+  const filtersRef = useRef(initialFilters);
+  const { page, limit, pageRef, limitRef, loadPage } = usePagination({
+    initialPage,
+    initialLimit,
+  });
   const { selectedIds, setSelectedIds } = useRowSelection(rows);
 
   useExportRegistration({
@@ -188,6 +210,7 @@ const Teams = () => {
     setQ("");
     filtersRef.current = emptyTeamFilters;
     setFilters(emptyTeamFilters);
+    clearListFilterState("teams");
     loadTeams("", emptyTeamFilters, 1);
   };
 
@@ -265,6 +288,13 @@ const Teams = () => {
         setAppliedParams(params);
         setRows(result.rows);
         setTotal(result.total);
+        patchListFilterState("teams", {
+          appliedQ: search,
+          appliedFilters: applied,
+          appliedParams: params,
+          page: result.page,
+          limit: result.limit,
+        });
       } catch (err) {
         setError(err.response?.data?.message || "Could not load teams.");
         setRows([]);
@@ -275,8 +305,17 @@ const Teams = () => {
   );
 
   useEffect(() => {
-    loadTeams();
-  }, [loadTeams]);
+    patchListFilterState("teams", { q, filters });
+  }, [q, filters]);
+
+  useEffect(() => {
+    loadTeams(
+      savedState?.appliedQ ?? "",
+      savedState?.appliedFilters || emptyTeamFilters,
+      savedState?.page || 1,
+      savedState?.limit || DEFAULT_PAGE_SIZE,
+    );
+  }, [loadTeams, savedState]);
 
   useEffect(() => {
     let cancelled = false;
