@@ -889,26 +889,21 @@ const Accommodations = () => {
       ]
     : [];
 
-  const linkedTeamPlayersContent = (
-    <div className="md:flex md:min-h-0 md:flex-auto md:flex-col">
-      <p className="shrink-0 text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-muted">
-        Players ({linkedViewPlayers.length})
-      </p>
-      {linkedViewPlayers.length ? (
-        <div className="mt-3 grid gap-3 pr-1 sm:grid-cols-2 md:min-h-0 md:flex-auto md:overflow-y-auto md:overscroll-contain">
-          {linkedViewPlayers.map((player) => (
-            <PlayerSelectCard
-              key={player.id}
-              player={player}
-              role={getLinkedViewPlayerRole(player.id)}
-              onView={() => openLinkedPlayerView(player)}
-            />
-          ))}
-        </div>
-      ) : (
-        <p className="mt-2 text-sm text-ink-muted">No players added.</p>
-      )}
+  const linkedTeamPlayersContent = linkedViewPlayers.length ? (
+    <div className="grid gap-3 sm:grid-cols-2">
+      {linkedViewPlayers.map((player) => (
+        <PlayerSelectCard
+          key={player.id}
+          player={player}
+          role={getLinkedViewPlayerRole(player.id)}
+          onView={() => openLinkedPlayerView(player)}
+        />
+      ))}
     </div>
+  ) : (
+    <p className="rounded-xl border border-dashed border-line bg-surface-muted px-3 py-4 text-sm text-ink-muted">
+      No players added.
+    </p>
   );
 
   const linkedTeamPhotoContent = linkedTeamView?.photo?.url ? (
@@ -921,17 +916,17 @@ const Accommodations = () => {
           alt: linkedTeamView.teamName || "Team photo",
         })
       }
-      className="block cursor-zoom-in rounded-xl border border-line p-0"
+      className="mx-auto block h-40 w-40 shrink-0 cursor-zoom-in overflow-hidden rounded-xl border border-line bg-surface-muted p-0"
       aria-label="View team photo full screen"
     >
       <img
         src={linkedTeamView.photo.url}
         alt={linkedTeamView.teamName || "Team photo"}
-        className="h-20 w-20 rounded-xl object-cover"
+        className="h-full w-full object-cover"
       />
     </button>
   ) : (
-    <div className="flex h-20 w-20 items-center justify-center rounded-xl border border-line bg-surface-muted text-xs text-ink-muted">
+    <div className="mx-auto flex h-40 w-40 shrink-0 items-center justify-center rounded-xl border border-line bg-surface-muted text-sm text-ink-muted">
       No photo
     </div>
   );
@@ -1247,6 +1242,7 @@ const Accommodations = () => {
       />
 
       <DetailModal
+        key={linkedTeamView?.id || "linked-team-detail"}
         open={Boolean(linkedTeamView)}
         onClose={closeLinkedTeamView}
         title={linkedTeamView?.teamName || "Team details"}
@@ -1263,18 +1259,21 @@ const Accommodations = () => {
             ? linkedTeamPhotoContent
             : null
         }
-        bottomContent={
-          linkedTeamView && !linkedTeamViewLoading
-            ? linkedTeamPlayersContent
-            : null
-        }
+        tabs={[
+          { id: "info", label: "Info" },
+          {
+            id: "players",
+            label: `Players (${linkedViewPlayers.length})`,
+            content: linkedTeamViewLoading ? null : linkedTeamPlayersContent,
+          },
+        ]}
         exportRecordType="team"
         exportItems={linkedTeamRecord?.items || []}
         exportMeta={linkedTeamRecord?.meta || null}
         exportImages={linkedTeamRecord?.images || []}
         exportExtraTables={linkedTeamRecord?.extraTables || []}
-        compact
-        scrollBottomOnly
+        stickyHeader
+        inlineBadge
         maxWidth="760px"
         fullScreenOnMobile
       />

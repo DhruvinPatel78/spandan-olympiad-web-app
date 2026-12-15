@@ -899,12 +899,15 @@ const meetingLocationIdOf = (visitor) => {
 const pushMeetingSection = (sheets, { locationName, kind, visitors }) => {
   if (!visitors.length) return;
   const label = kind === "checked" ? "Checked In" : "Not Checked In";
-  const titleBase = locationName || "Meeting";
+  const titleBase = String(locationName || "Meeting").trim() || "Meeting";
+  const suffix = ` - ${label}`;
+  const shortName = `${titleBase.slice(0, Math.max(1, 31 - suffix.length)).trim()}${suffix}`;
   sheets.push({
-    name: `${titleBase} - ${label}`.slice(0, 31),
+    name: shortName,
     // Centered PDF title uses the location name; status stays in sheet name/title.
     locationName: titleBase,
     title: `${titleBase} — ${label}`,
+    subtitle: `${titleBase} — ${label} [Total - ${visitors.length}]`,
     statusLabel: label,
     columns: MEETING_EXPORT_COLUMNS,
     rows: visitors.map((row, index) => buildMeetingRow(row, index)),
@@ -913,13 +916,18 @@ const pushMeetingSection = (sheets, { locationName, kind, visitors }) => {
 };
 
 /**
- * Location-based meeting export — checked-in visitors only.
+ * Location-based meeting export — includes Checked In visitors per location
+ * as well as Not Checked In (open) visitors visible on the Meeting list.
  */
 export const buildMeetingSheets = (visitors = [], locations = []) => {
   const checkedByLocation = new Map();
+  const notCheckedIn = [];
 
   for (const visitor of visitors) {
-    if (!visitor?.checkedIn) continue;
+    if (!visitor?.checkedIn) {
+      notCheckedIn.push(visitor);
+      continue;
+    }
     const locationId = meetingLocationIdOf(visitor) || "__unknown__";
     if (!checkedByLocation.has(locationId)) {
       checkedByLocation.set(locationId, []);
@@ -963,6 +971,15 @@ export const buildMeetingSheets = (visitors = [], locations = []) => {
       locationName: "Unknown location",
       kind: "checked",
       visitors: unknownChecked,
+    });
+  }
+
+  if (notCheckedIn.length) {
+    pushMeetingSection(sheets, {
+      locationName:
+        locationList.length === 1 ? locationList[0].name : "Open Visitors",
+      kind: "unchecked",
+      visitors: notCheckedIn,
     });
   }
 
