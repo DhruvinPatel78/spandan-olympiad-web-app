@@ -3,7 +3,6 @@ import { useNavigate, useParams } from "react-router-dom";
 import { useFormik } from "formik";
 import * as Yup from "yup";
 import Switch from "@mui/material/Switch";
-import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import { PageShell } from "../../Component/layout";
 import {
   Button,
@@ -286,16 +285,7 @@ const EventForm = () => {
         description={
           isEdit ? "Update event record" : "Create a new event record"
         }
-        leading={
-          <Button
-            variant="secondary"
-            icon={<ArrowBackIcon fontSize="small" />}
-            onClick={goBack}
-            className="!px-3"
-          >
-            Back
-          </Button>
-        }
+        onBack={goBack}
       />
 
       <Card>

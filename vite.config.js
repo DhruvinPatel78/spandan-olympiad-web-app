@@ -9,7 +9,7 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: "autoUpdate",
-      includeAssets: ["spandan.svg", "apple-touch-icon.png"],
+      includeAssets: ["pwa-192x192.png", "apple-touch-icon.png"],
       manifest: {
         name: "Spandan Olympiad",
         short_name: "Spandan",

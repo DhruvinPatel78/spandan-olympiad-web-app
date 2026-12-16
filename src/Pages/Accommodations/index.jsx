@@ -96,7 +96,17 @@ const Accommodations = () => {
   const [q, setQ] = useState("");
   const [error, setError] = useState("");
   const [appliedParams, setAppliedParams] = useState({});
-  const { page, limit, pageRef, limitRef, loadPage } = usePagination();
+  const {
+    page,
+    limit,
+    pageRef,
+    limitRef,
+    loadingMore,
+    loadMoreError,
+    loadPage,
+    loadMore,
+    resetScroll,
+  } = usePagination();
   const { selectedIds, setSelectedIds } = useRowSelection(rows);
 
   useExportRegistration({
@@ -1148,6 +1158,10 @@ const Accommodations = () => {
           page,
           limit,
           total,
+          loadingMore,
+          loadMoreError,
+          onResetScroll: resetScroll,
+          onLoadMore: () => loadMore(setRows, setTotal),
           onPageChange: (nextPage) => loadAccommodations(q, nextPage),
           onLimitChange: (nextLimit) => loadAccommodations(q, 1, nextLimit),
         }}

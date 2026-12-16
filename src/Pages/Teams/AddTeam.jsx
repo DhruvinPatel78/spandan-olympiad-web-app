@@ -3,7 +3,6 @@ import { useNavigate, useParams } from "react-router-dom";
 import { useSelector } from "react-redux";
 import { useFormik } from "formik";
 import * as Yup from "yup";
-import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import Switch from "@mui/material/Switch";
 import { PageShell } from "../../Component/layout";
 import {
@@ -754,16 +753,7 @@ const AddTeam = () => {
         description={
           isEdit ? "Update team record" : "Create a new team record"
         }
-        leading={
-          <Button
-            variant="secondary"
-            icon={<ArrowBackIcon fontSize="small" />}
-            onClick={goBack}
-            className="!px-3"
-          >
-            Back
-          </Button>
-        }
+        onBack={goBack}
       />
 
       <Card>
