@@ -587,6 +587,21 @@ const Teams = () => {
                 )
               : "—",
         },
+        ...(Array.isArray(viewRow.caretakers) ? viewRow.caretakers : []).flatMap(
+          (caretaker, index, list) => [
+            {
+              label: list.length > 1 ? `Caretaker ${index + 1}` : "Caretaker",
+              value: caretaker?.name || "—",
+            },
+            {
+              label:
+                list.length > 1
+                  ? `Caretaker ${index + 1} number`
+                  : "Caretaker number",
+              value: caretaker?.number || "—",
+            },
+          ],
+        ),
       ]
     : [];
 
