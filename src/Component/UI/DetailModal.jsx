@@ -284,7 +284,7 @@ export default function DetailModal({
 
       {hasTabs ? (
         <div
-          className="mt-4 flex shrink-0 gap-1 border-b border-line"
+          className="mt-4 flex min-w-0 shrink-0 flex-wrap gap-1 border-b border-line"
           role="tablist"
           aria-label="Detail sections"
         >
@@ -311,7 +311,7 @@ export default function DetailModal({
       ) : null}
 
           <div
-            className={`min-h-0 flex-1 overflow-y-auto overscroll-contain ${
+            className={`min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain ${
               hasTabs
                 ? "mt-0"
                 : `${compact ? "mt-3" : "mt-4"} border-t border-line`
@@ -322,11 +322,11 @@ export default function DetailModal({
             }`}
           >
             {scrollBottomOnlyDesktop ? (
-              <div className="pb-4 md:flex md:min-h-0 md:flex-1 md:flex-col md:pb-0">
+              <div className="min-w-0 pb-4 md:flex md:min-h-0 md:flex-1 md:flex-col md:pb-0">
                 {detailsBody}
               </div>
             ) : (
-              <div className={hasTabs ? "py-4" : "pb-4"}>{detailsBody}</div>
+              <div className={hasTabs ? "min-w-0 py-4" : "min-w-0 pb-4"}>{detailsBody}</div>
             )}
           </div>
           {exportSection}
