@@ -38,7 +38,7 @@ const ENTITY_OPTIONS = [
   { value: "accommodation", label: "Accommodation" },
   { value: "event", label: "Event" },
   { value: "visitor", label: "Visitor" },
-  { value: "sportsConvenor", label: "Sports Convenor" },
+  { value: "sportsConvenor", label: "Members" },
 ];
 
 const Logs = () => {
