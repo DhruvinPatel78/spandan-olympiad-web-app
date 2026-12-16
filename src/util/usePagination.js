@@ -8,6 +8,22 @@ export const isAbortError = (err) =>
   err?.name === "CanceledError" ||
   err?.name === "AbortError";
 
+export const mergeRowsById = (
+  prev = [],
+  next = [],
+  getId = (row) => row?.id,
+) => {
+  if (!prev.length) return next;
+  const seen = new Set(prev.map((row) => String(getId(row))));
+  const extra = next.filter((row) => {
+    const id = String(getId(row));
+    if (seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  });
+  return extra.length ? [...prev, ...extra] : prev;
+};
+
 /**
  * Sync seed for list page state so remounts with a cache hit
  * don't flash the empty ("No … found") state for a frame.
@@ -36,9 +52,8 @@ export const getListSeed = (
 
 /**
  * Shared pagination state and list-loader helper for server-paginated tables.
- * Automatically clamps the page if deletions leave the current page empty.
- * Cancels the previous in-flight list request when a newer one starts.
- * Skips the loading spinner when `listFn.cacheScope` already has a hit.
+ * Supports desktop page switching as well as mobile infinite scroll (`loadMore`),
+ * while preserving scrolled mobile rows across in-place edits/deletes.
  */
 export default function usePagination(initial = DEFAULT_PAGE_SIZE) {
   const isOptions = initial && typeof initial === "object";
@@ -52,10 +67,22 @@ export default function usePagination(initial = DEFAULT_PAGE_SIZE) {
   );
   const [page, setPageState] = useState(initialPage);
   const [limit, setLimitState] = useState(resolvedInitialLimit);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [loadMoreError, setLoadMoreError] = useState("");
   const pageRef = useRef(initialPage);
   const limitRef = useRef(resolvedInitialLimit);
   const abortRef = useRef(null);
+  const moreAbortRef = useRef(null);
   const loadSeqRef = useRef(0);
+  const loadingMoreRef = useRef(false);
+  const lastRequestRef = useRef(null);
+  const scrollAppendedRef = useRef(false);
+  const desktopNavRef = useRef(false);
+
+  const resetScroll = useCallback(() => {
+    desktopNavRef.current = true;
+    scrollAppendedRef.current = false;
+  }, []);
 
   const loadPage = useCallback(
     async (
@@ -66,15 +93,30 @@ export default function usePagination(initial = DEFAULT_PAGE_SIZE) {
       { setLoading } = {},
     ) => {
       abortRef.current?.abort();
+      moreAbortRef.current?.abort();
+      moreAbortRef.current = null;
+      loadingMoreRef.current = false;
+      setLoadingMore(false);
+      setLoadMoreError("");
+
       const controller = new AbortController();
       abortRef.current = controller;
       const seq = ++loadSeqRef.current;
 
       const targetPage = Math.max(1, Number(nextPage) || 1);
       const targetLimit = Math.max(1, Number(nextLimit) || resolvedInitialLimit);
+      const isDesktopNav = desktopNavRef.current;
+      desktopNavRef.current = false;
+      if (isDesktopNav || targetPage <= 1) {
+        scrollAppendedRef.current = false;
+      }
+
+      const preserveScrollPages =
+        !isDesktopNav && scrollAppendedRef.current && targetPage > 1;
+
       const cacheQuery = {
         ...params,
-        page: targetPage,
+        page: preserveScrollPages ? 1 : targetPage,
         limit: targetLimit,
       };
       const fromCache = Boolean(
@@ -84,6 +126,50 @@ export default function usePagination(initial = DEFAULT_PAGE_SIZE) {
       if (setLoading && !fromCache) setLoading(true);
 
       try {
+        if (preserveScrollPages) {
+          const pagesToFetch = Math.min(targetPage, 25);
+          const responses = await Promise.all(
+            Array.from({ length: pagesToFetch }, (_, idx) =>
+              listFn({
+                ...params,
+                page: idx + 1,
+                limit: targetLimit,
+                signal: controller.signal,
+              }),
+            ),
+          );
+          if (controller.signal.aborted) {
+            return { aborted: true, fromCache };
+          }
+          const lastNonEmpty = [...responses]
+            .reverse()
+            .find((r) => (r?.data || []).length > 0);
+          const totalCount = Number(responses[0]?.total) || 0;
+          const totalPages = Math.max(1, Math.ceil(totalCount / targetLimit));
+          const loadedPages = Math.min(pagesToFetch, totalPages);
+          const merged = responses
+            .slice(0, loadedPages)
+            .reduce(
+              (acc, r) => mergeRowsById(acc, r?.data || []),
+              [],
+            );
+          pageRef.current = loadedPages;
+          limitRef.current = targetLimit;
+          setPageState(loadedPages);
+          setLimitState(targetLimit);
+          lastRequestRef.current = { listFn, params, totalPages };
+          return {
+            aborted: false,
+            fromCache,
+            res: lastNonEmpty || responses[0],
+            rows: merged,
+            total: totalCount,
+            page: loadedPages,
+            limit: targetLimit,
+            totalPages,
+          };
+        }
+
         let res = await listFn({
           ...params,
           page: targetPage,
@@ -112,6 +198,7 @@ export default function usePagination(initial = DEFAULT_PAGE_SIZE) {
         limitRef.current = targetLimit;
         setPageState(clampedPage);
         setLimitState(targetLimit);
+        lastRequestRef.current = { listFn, params, totalPages };
         return {
           aborted: false,
           fromCache,
@@ -136,5 +223,68 @@ export default function usePagination(initial = DEFAULT_PAGE_SIZE) {
     [resolvedInitialLimit],
   );
 
-  return { page, limit, pageRef, limitRef, loadPage };
+  const loadMore = useCallback(async (setRows, setTotal, getId) => {
+    const last = lastRequestRef.current;
+    if (!last || loadingMoreRef.current) return { aborted: true };
+    const nextPage = pageRef.current + 1;
+    if (nextPage > (last.totalPages || 1)) return { aborted: true };
+
+    loadingMoreRef.current = true;
+    setLoadingMore(true);
+    setLoadMoreError("");
+    const controller = new AbortController();
+    moreAbortRef.current?.abort();
+    moreAbortRef.current = controller;
+
+    try {
+      const targetLimit = limitRef.current;
+      const res = await last.listFn({
+        ...last.params,
+        page: nextPage,
+        limit: targetLimit,
+        signal: controller.signal,
+      });
+      if (controller.signal.aborted) {
+        return { aborted: true };
+      }
+      const nextRows = res?.data || [];
+      const totalCount = Number(res?.total) || 0;
+      const totalPages = Math.max(1, Math.ceil(totalCount / targetLimit));
+      scrollAppendedRef.current = true;
+      pageRef.current = nextPage;
+      setPageState(nextPage);
+      lastRequestRef.current = { ...last, totalPages };
+      if (typeof setRows === "function") {
+        setRows((prev) => mergeRowsById(prev, nextRows, getId));
+      }
+      if (typeof setTotal === "function") {
+        setTotal(totalCount);
+      }
+      return { aborted: false, rows: nextRows, total: totalCount, page: nextPage };
+    } catch (err) {
+      if (controller.signal.aborted || isAbortError(err)) {
+        return { aborted: true };
+      }
+      setLoadMoreError("Could not load more.");
+      return { aborted: false, error: err };
+    } finally {
+      if (moreAbortRef.current === controller) {
+        moreAbortRef.current = null;
+        loadingMoreRef.current = false;
+        setLoadingMore(false);
+      }
+    }
+  }, []);
+
+  return {
+    page,
+    limit,
+    pageRef,
+    limitRef,
+    loadingMore,
+    loadMoreError,
+    loadPage,
+    loadMore,
+    resetScroll,
+  };
 }

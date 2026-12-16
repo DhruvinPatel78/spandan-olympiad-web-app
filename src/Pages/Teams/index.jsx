@@ -107,10 +107,17 @@ const Teams = () => {
   const [error, setError] = useState("");
   const [previewImage, setPreviewImage] = useState(null);
   const filtersRef = useRef(initialFilters);
-  const { page, limit, pageRef, limitRef, loadPage } = usePagination({
-    initialPage,
-    initialLimit,
-  });
+    const {
+        page,
+        limit,
+        pageRef,
+        limitRef,
+        loadingMore,
+        loadMoreError,
+        loadPage,
+        loadMore,
+        resetScroll,
+    } = usePagination();
   const { selectedIds, setSelectedIds } = useRowSelection(rows);
 
   useExportRegistration({
@@ -826,6 +833,10 @@ const Teams = () => {
           page,
           limit,
           total,
+          loadingMore,
+          loadMoreError,
+          onResetScroll: resetScroll,
+          onLoadMore: () => loadMore(setRows, setTotal),
           onPageChange: (nextPage) => loadTeams(q, filtersRef.current, nextPage),
           onLimitChange: (nextLimit) => loadTeams(q, filtersRef.current, 1, nextLimit),
         }}

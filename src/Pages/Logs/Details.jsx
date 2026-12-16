@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { useSelector } from "react-redux";
-import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import { PageShell } from "../../Component/layout";
-import { Button, Card, PageHeader } from "../../Component/UI";
+import { Card, PageHeader } from "../../Component/UI";
 import { getActivityLog } from "../../util/logsApi";
 import { ActorId, EntityId, formatLogTime, LogSummary } from "./LogSummary";
 
@@ -84,17 +83,7 @@ const LogDetails = () => {
       <PageHeader
         title="Log details"
         description="Who performed the action and what changed."
-        leading={
-          <Button
-            type="button"
-            variant="secondary"
-            className="!min-w-[44px] !px-3"
-            icon={<ArrowBackIcon sx={{ fontSize: 18 }} />}
-            onClick={() => navigate("/logs")}
-          >
-            Back
-          </Button>
-        }
+        onBack={() => navigate("/logs")}
       />
 
       {missing ? (

@@ -97,7 +97,17 @@ const Players = () => {
     const filtersRef = useRef(emptyPlayerFilters);
     const [error, setError] = useState("");
     const [previewImage, setPreviewImage] = useState(null);
-    const { page, limit, pageRef, limitRef, loadPage } = usePagination();
+    const {
+        page,
+        limit,
+        pageRef,
+        limitRef,
+        loadingMore,
+        loadMoreError,
+        loadPage,
+        loadMore,
+        resetScroll,
+    } = usePagination();
     const { selectedIds, setSelectedIds } = useRowSelection(rows);
 
     useExportRegistration({
@@ -540,6 +550,10 @@ const Players = () => {
                     page,
                     limit,
                     total,
+                    loadingMore,
+                    loadMoreError,
+                    onResetScroll: resetScroll,
+                    onLoadMore: () => loadMore(setRows, setTotal),
                     onPageChange: (nextPage) => loadPlayers(q, filtersRef.current, nextPage),
                     onLimitChange: (nextLimit) => loadPlayers(q, filtersRef.current, 1, nextLimit),
                 }}

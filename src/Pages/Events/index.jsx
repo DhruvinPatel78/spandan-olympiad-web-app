@@ -149,10 +149,17 @@ const Events = () => {
   const [sports, setSports] = useState([]);
   const [error, setError] = useState("");
   const filtersRef = useRef(initialFilters);
-  const { page, limit, pageRef, limitRef, loadPage } = usePagination({
-    initialPage,
-    initialLimit,
-  });
+  const {
+    page,
+    limit,
+    pageRef,
+    limitRef,
+    loadingMore,
+    loadMoreError,
+    loadPage,
+    loadMore,
+    resetScroll,
+  } = usePagination();
   const { selectedIds, setSelectedIds } = useRowSelection(rows);
 
   useExportRegistration({
@@ -556,6 +563,10 @@ const Events = () => {
           page,
           limit,
           total,
+          loadingMore,
+          loadMoreError,
+          onResetScroll: resetScroll,
+          onLoadMore: () => loadMore(setRows, setTotal),
           onPageChange: (nextPage) => loadEvents(q, filtersRef.current, nextPage),
           onLimitChange: (nextLimit) => loadEvents(q, filtersRef.current, 1, nextLimit),
         }}
