@@ -33,12 +33,18 @@ const Dashboard = () => {
   const lodging = canManageAccommodation(role);
   const isAdmin = roleIsAdmin(role);
 
+  const emptyVisitorTypes = {
+    SAMAJ: null,
+    MAHILASANGH: null,
+    YUVASANGH: null,
+  };
   const [counts, setCounts] = useState({
     players: null,
     teams: null,
     events: null,
     accommodations: null,
     visitors: null,
+    visitorTypes: emptyVisitorTypes,
     users: null,
     logs: null,
     sportsConvenors: null,
@@ -56,6 +62,7 @@ const Dashboard = () => {
           events: null,
           accommodations: null,
           visitors: null,
+          visitorTypes: emptyVisitorTypes,
           users: null,
           logs: null,
           sportsConvenors: null,
@@ -70,12 +77,18 @@ const Dashboard = () => {
         const data = res?.data || {};
         const toCount = (value) =>
           value === null || value === undefined ? null : Number(value) || 0;
+        const types = data.visitorTypes || {};
         setCounts({
           players: toCount(data.players),
           teams: toCount(data.teams),
           events: toCount(data.events),
           accommodations: toCount(data.accommodations),
           visitors: toCount(data.visitors),
+          visitorTypes: {
+            SAMAJ: toCount(types.SAMAJ),
+            MAHILASANGH: toCount(types.MAHILASANGH),
+            YUVASANGH: toCount(types.YUVASANGH),
+          },
           users: toCount(data.users),
           logs: toCount(data.logs),
           sportsConvenors: toCount(data.sportsConvenors),
@@ -88,6 +101,7 @@ const Dashboard = () => {
             events: null,
             accommodations: null,
             visitors: null,
+            visitorTypes: emptyVisitorTypes,
             users: null,
             logs: null,
             sportsConvenors: null,
@@ -144,20 +158,12 @@ const Dashboard = () => {
     }
 
     if (lodging) {
-      cards.push(
-        {
-          title: "Accommodations",
-          value: formatCount(counts.accommodations, loading),
-          icon: HotelOutlinedIcon,
-          onClick: () => navigate("/accommodations"),
-        },
-        {
-          title: "Visitors",
-          value: formatCount(counts.visitors, loading),
-          icon: VisibilityOutlinedIcon,
-          onClick: () => navigate("/visitors"),
-        },
-      );
+      cards.push({
+        title: "Accommodations",
+        value: formatCount(counts.accommodations, loading),
+        icon: HotelOutlinedIcon,
+        onClick: () => navigate("/accommodations"),
+      });
     }
 
     if (staff) {
@@ -165,6 +171,27 @@ const Dashboard = () => {
         title: "Meeting",
         icon: ForumOutlinedIcon,
         onClick: () => navigate("/meeting"),
+      });
+    }
+
+    if (lodging) {
+      cards.push({
+        title: "Visitors",
+        value: formatCount(counts.visitors, loading),
+        icon: VisibilityOutlinedIcon,
+        onClick: () => navigate("/visitors"),
+        wide: true,
+        breakdown: [
+          { label: "Samaj", value: formatCount(counts.visitorTypes.SAMAJ, loading) },
+          {
+            label: "Mahila",
+            value: formatCount(counts.visitorTypes.MAHILASANGH, loading),
+          },
+          {
+            label: "Yuvasangh",
+            value: formatCount(counts.visitorTypes.YUVASANGH, loading),
+          },
+        ],
       });
     }
 
@@ -198,6 +225,8 @@ const Dashboard = () => {
             value={card.value}
             icon={card.icon}
             onClick={card.onClick}
+            breakdown={card.breakdown}
+            className={card.wide ? "col-span-2 xl:col-span-3" : ""}
           />
         ))}
       </div>
