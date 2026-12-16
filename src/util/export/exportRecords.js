@@ -716,6 +716,7 @@ export const SPORTS_CONVENOR_EXPORT_COLUMNS = [
   { header: "Region", key: "region", minWidth: 28 },
   { header: "Name", key: "name", minWidth: 22 },
   { header: "Contact Number", key: "contactNumber", minWidth: 16 },
+  { header: "Designation", key: "designation", minWidth: 16 },
   { header: "Family ID", key: "familyId", minWidth: 14 },
   { header: "YSK No", key: "yskNo", minWidth: 12 },
   { header: "T-shirt size", key: "tShirtSize", minWidth: 12 },
@@ -727,11 +728,12 @@ export const buildSportsConvenorRow = (row, index) => ({
   region: getRegionLabel(row?.region) || row?.region || "—",
   name: row?.name || "—",
   contactNumber: row?.contactNumber || "—",
+  designation: row?.designation || "—",
   familyId: row?.familyId || "—",
   yskNo: row?.yskNo || "—",
   tShirtSize: row?.tShirtSize || "—",
   tShirtQuantity:
-    Number(row?.tShirtQuantity) >= 1 ? Number(row.tShirtQuantity) : 1,
+    Number(row?.tShirtQuantity) >= 1 ? Number(row.tShirtQuantity) : "—",
 });
 
 export const USER_EXPORT_COLUMNS = [

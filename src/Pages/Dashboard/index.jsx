@@ -122,7 +122,7 @@ const Dashboard = () => {
           onClick: () => navigate("/teams"),
         },
         {
-          title: "Sports Convenor",
+          title: "Members",
           value: formatCount(counts.sportsConvenors, loading),
           icon: EmojiEventsOutlinedIcon,
           onClick: () => navigate("/sports-convenors"),

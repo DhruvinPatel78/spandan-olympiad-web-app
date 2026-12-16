@@ -55,10 +55,11 @@ const emptyForm = {
   region: "",
   name: "",
   contactNumber: "",
+  designation: "",
   familyId: "",
   yskNo: "",
-  tShirtSize: "M",
-  tShirtQuantity: 1,
+  tShirtSize: "",
+  tShirtQuantity: "",
 };
 
 const SportsConvenors = () => {
@@ -125,7 +126,7 @@ const SportsConvenors = () => {
         setTotal(result.total);
       } catch (err) {
         setError(
-          err.response?.data?.message || "Could not load sports convenors.",
+          err.response?.data?.message || "Could not load members.",
         );
         setRows([]);
         setTotal(0);
@@ -150,25 +151,33 @@ const SportsConvenors = () => {
         .trim()
         .required("Required")
         .matches(/^\d{10}$/, "Enter a valid 10-digit mobile number"),
+      designation: Yup.string().trim().required("Required"),
       familyId: Yup.string()
         .trim()
-        .required("Required")
-        .matches(/^\d+$/, "Family ID must contain numbers only"),
+        .test(
+          "family-id-digits",
+          "Family ID must contain numbers only",
+          (value) => !value || /^\d+$/.test(value),
+        ),
       yskNo: Yup.string().matches(/^\d*$/, "YSK number must contain numbers only"),
-      tShirtSize: Yup.string().trim().required("Required"),
+      tShirtSize: Yup.string().trim(),
       tShirtQuantity: Yup.number()
         .transform((value, original) => (original === "" ? undefined : value))
-        .typeError("Required")
-        .required("Required")
-        .min(1, "Minimum quantity is 1"),
+        .typeError("Enter a valid quantity")
+        .min(1, "Minimum quantity is 1")
+        .nullable(),
     }),
     onSubmit: async (values, { setSubmitting }) => {
       setFormError("");
-      const quantity = Math.max(1, Math.floor(Number(values.tShirtQuantity) || 1));
+      const quantity =
+        values.tShirtQuantity === "" || values.tShirtQuantity == null
+          ? null
+          : Math.max(1, Math.floor(Number(values.tShirtQuantity)));
       const payload = {
         region: values.region,
         name: values.name.trim(),
         contactNumber: values.contactNumber.trim(),
+        designation: values.designation.trim(),
         familyId: values.familyId.trim(),
         yskNo: values.yskNo.trim(),
         tShirtSize: values.tShirtSize,
@@ -184,7 +193,7 @@ const SportsConvenors = () => {
         await loadConvenors(q, regions);
       } catch (err) {
         setFormError(
-          err.response?.data?.message || "Could not save sports convenor.",
+          err.response?.data?.message || "Could not save member.",
         );
       } finally {
         setSubmitting(false);
@@ -214,11 +223,12 @@ const SportsConvenors = () => {
         region: row.region || "",
         name: row.name || "",
         contactNumber: row.contactNumber || "",
+        designation: row.designation || "",
         familyId: row.familyId || "",
         yskNo: row.yskNo || "",
-        tShirtSize: row.tShirtSize || "M",
+        tShirtSize: row.tShirtSize || "",
         tShirtQuantity:
-          Number(row.tShirtQuantity) >= 1 ? Number(row.tShirtQuantity) : 1,
+          Number(row.tShirtQuantity) >= 1 ? Number(row.tShirtQuantity) : "",
       },
     });
     setFormOpen(true);
@@ -233,7 +243,7 @@ const SportsConvenors = () => {
       await loadConvenors(q, regions);
     } catch (err) {
       setError(
-        err.response?.data?.message || "Could not delete sports convenor.",
+        err.response?.data?.message || "Could not delete member.",
       );
       setDeleteTarget(null);
     }
@@ -271,6 +281,11 @@ const SportsConvenors = () => {
       render: (row) => row.contactNumber || "—",
     },
     {
+      key: "designation",
+      label: "Designation",
+      render: (row) => row.designation || "—",
+    },
+    {
       key: "familyId",
       label: "Family ID",
       render: (row) => row.familyId || "—",
@@ -290,7 +305,7 @@ const SportsConvenors = () => {
       label: "T-shirt quantity",
       align: "right",
       render: (row) =>
-        Number(row.tShirtQuantity) >= 1 ? Number(row.tShirtQuantity) : 1,
+        Number(row.tShirtQuantity) >= 1 ? Number(row.tShirtQuantity) : "—",
     },
     {
       key: "action",
@@ -314,6 +329,7 @@ const SportsConvenors = () => {
         },
         { label: "Name", value: viewRow.name },
         { label: "Contact Number", value: viewRow.contactNumber },
+        { label: "Designation", value: viewRow.designation },
         { label: "Family ID", value: viewRow.familyId },
         { label: "YSK No", value: viewRow.yskNo },
         { label: "T-shirt size", value: viewRow.tShirtSize },
@@ -322,7 +338,7 @@ const SportsConvenors = () => {
           value:
             Number(viewRow.tShirtQuantity) >= 1
               ? Number(viewRow.tShirtQuantity)
-              : 1,
+              : "—",
         },
       ]
     : [];
@@ -330,12 +346,12 @@ const SportsConvenors = () => {
   return (
     <PageShell>
       <PageHeader
-        title="Sports Convenor"
-        description={`${total} total sports convenors`}
+        title="Members"
+        description={`${total} total members`}
         actions={
           staff ? (
             <Button icon={<AddIcon fontSize="small" />} onClick={openCreate}>
-              Add convenor
+              Add member
             </Button>
           ) : null
         }
@@ -374,8 +390,8 @@ const SportsConvenors = () => {
         columns={columns}
         rows={rows}
         loading={loading}
-        loadingText="Loading sports convenors..."
-        emptyText="No sports convenors found."
+        loadingText="Loading members..."
+        emptyText="No members found."
         selectable
         embedMobileSelection
         selectedIds={selectedIds}
@@ -407,14 +423,14 @@ const SportsConvenors = () => {
       <DetailModal
         open={Boolean(viewRow)}
         onClose={() => setViewRow(null)}
-        title={viewRow?.name || "Sports convenor details"}
+        title={viewRow?.name || "Member details"}
         items={viewItems}
       />
 
       <FormModal
         open={formOpen}
         onClose={closeForm}
-        title={editingRow ? "Edit sports convenor" : "Add sports convenor"}
+        title={editingRow ? "Edit member" : "Add member"}
         maxWidth="520px"
         footer={
           <>
@@ -431,7 +447,7 @@ const SportsConvenors = () => {
               form="sports-convenor-form"
               loading={formik.isSubmitting}
             >
-              {editingRow ? "Update convenor" : "Save convenor"}
+              {editingRow ? "Update member" : "Save member"}
             </Button>
           </>
         }
@@ -488,6 +504,16 @@ const SportsConvenors = () => {
             }
             required
           />
+          <CustomInput
+            label="Designation"
+            name="designation"
+            value={formik.values.designation}
+            onChange={formik.handleChange}
+            onBlur={formik.handleBlur}
+            error={formik.touched.designation && formik.errors.designation}
+            helperText={formik.touched.designation && formik.errors.designation}
+            required
+          />
           <div className="grid gap-3 sm:grid-cols-2">
             <CustomInput
               label="Family ID"
@@ -504,7 +530,6 @@ const SportsConvenors = () => {
               onBlur={formik.handleBlur}
               error={formik.touched.familyId && formik.errors.familyId}
               helperText={formik.touched.familyId && formik.errors.familyId}
-              required
             />
             <CustomInput
               label="YSK No"
@@ -529,17 +554,12 @@ const SportsConvenors = () => {
               name="tShirtSize"
               value={formik.values.tShirtSize}
               onChange={(event) => {
-                const nextSize = event.target.value;
-                formik.setFieldValue("tShirtSize", nextSize);
-                if (!String(nextSize || "").trim()) {
-                  formik.setFieldValue("tShirtQuantity", 1);
-                }
+                formik.setFieldValue("tShirtSize", event.target.value);
               }}
               onBlur={formik.handleBlur}
               error={formik.touched.tShirtSize && formik.errors.tShirtSize}
               helperText={formik.touched.tShirtSize && formik.errors.tShirtSize}
               options={T_SHIRT_OPTIONS}
-              required
             />
             <CustomInput
               label="T-shirt Quantity"
@@ -563,22 +583,13 @@ const SportsConvenors = () => {
                   Number.isFinite(next) ? Math.max(1, next) : 1,
                 );
               }}
-              onBlur={(event) => {
-                formik.handleBlur(event);
-                if (
-                  formik.values.tShirtQuantity === "" ||
-                  !Number.isFinite(Number(formik.values.tShirtQuantity))
-                ) {
-                  formik.setFieldValue("tShirtQuantity", 1);
-                }
-              }}
+              onBlur={formik.handleBlur}
               error={
                 formik.touched.tShirtQuantity && formik.errors.tShirtQuantity
               }
               helperText={
                 formik.touched.tShirtQuantity && formik.errors.tShirtQuantity
               }
-              required
             />
           </div>
         </form>
@@ -586,7 +597,7 @@ const SportsConvenors = () => {
 
       <ConfirmModal
         open={Boolean(deleteTarget)}
-        title="Delete sports convenor?"
+        title="Delete member?"
         description={getDeleteDescription(deleteTarget?.name)}
         onClose={() => setDeleteTarget(null)}
         onConfirm={handleDelete}

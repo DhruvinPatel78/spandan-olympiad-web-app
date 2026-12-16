@@ -134,7 +134,7 @@ export default function TeamPlayerPickerModal({
           <p className="shrink-0 text-sm text-error">{error}</p>
         ) : null}
 
-        <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+        <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden pr-1">
           {loading ? (
             <p className="py-10 text-center text-sm text-ink-muted">
               Loading players...
