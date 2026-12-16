@@ -18,7 +18,7 @@ export default function SportsConvenorMobileCard({
   onEdit,
   onDelete,
 }) {
-  const name = convenor?.name || "Sports convenor";
+  const name = convenor?.name || "Member";
   const selectable = typeof onToggleSelect === "function";
 
   return (
@@ -54,13 +54,14 @@ export default function SportsConvenorMobileCard({
           <Field label="Contact number">
             {convenor?.contactNumber || "—"}
           </Field>
+          <Field label="Designation">{convenor?.designation || "—"}</Field>
           <Field label="Family ID">{convenor?.familyId || "—"}</Field>
           <Field label="YSK No">{convenor?.yskNo || "—"}</Field>
           <Field label="T-shirt size">{convenor?.tShirtSize || "—"}</Field>
           <Field label="T-shirt quantity">
             {Number(convenor?.tShirtQuantity) >= 1
               ? Number(convenor.tShirtQuantity)
-              : 1}
+              : "—"}
           </Field>
         </div>
       </div>

@@ -81,14 +81,14 @@ const EXPORT_MODULES = {
     buildSheets: async (rows) => buildEventSheets(rows),
   },
   sportsConvenors: {
-    label: "Sports Convenors",
+    label: "Members",
     kind: "table",
     listFn: listSportsConvenors,
     maxRecords: 5000,
     columns: SPORTS_CONVENOR_EXPORT_COLUMNS,
     buildRow: buildSportsConvenorRow,
     pdfHeader: "banner",
-    excel: { sheetName: "Sports Convenors", title: "Sports Convenors Report" },
+    excel: { sheetName: "Members", title: "Members Report" },
   },
   users: {
     label: "Users",
