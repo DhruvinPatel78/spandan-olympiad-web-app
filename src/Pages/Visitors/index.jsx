@@ -222,7 +222,17 @@ const Visitors = ({ variant = "visitors" } = {}) => {
   const [dragActive, setDragActive] = useState(false);
   const [selectedFileName, setSelectedFileName] = useState("");
   const fileInputRef = useRef(null);
-  const { page, limit, pageRef, limitRef, loadPage } = usePagination();
+  const {
+    page,
+    limit,
+    pageRef,
+    limitRef,
+    loadingMore,
+    loadMoreError,
+    loadPage,
+    loadMore,
+    resetScroll,
+  } = usePagination();
   const { selectedIds, setSelectedIds, clearSelection } = useRowSelection(rows);
 
   useExportRegistration({
@@ -797,7 +807,9 @@ const Visitors = ({ variant = "visitors" } = {}) => {
               (item) => String(item.id) === String(row.id),
             );
             if (index < 0) return "—";
-            return (page - 1) * limit + index + 1;
+            return rows.length > limit
+              ? index + 1
+              : (page - 1) * limit + index + 1;
           },
         },
         {
@@ -1365,6 +1377,10 @@ const Visitors = ({ variant = "visitors" } = {}) => {
           page,
           limit,
           total,
+          loadingMore,
+          loadMoreError,
+          onResetScroll: resetScroll,
+          onLoadMore: () => loadMore(setRows, setTotal),
           onPageChange: (nextPage) =>
             loadVisitors(q, filtersRef.current, nextPage),
           onLimitChange: (nextLimit) =>

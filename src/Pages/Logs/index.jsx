@@ -71,10 +71,16 @@ const Logs = () => {
   const [action, setAction] = useState(savedState?.action ?? "");
   const [entityType, setEntityType] = useState(savedState?.entityType ?? "");
   const [clearOpen, setClearOpen] = useState(false);
-  const { page, limit, limitRef, loadPage } = usePagination({
-    initialPage,
-    initialLimit,
-  });
+  const {
+    page,
+    limit,
+    limitRef,
+    loadingMore,
+    loadMoreError,
+    loadPage,
+    loadMore,
+    resetScroll,
+  } = usePagination();
 
   const loadLogs = useCallback(
     async (search = q, nextPage = 1, nextLimit = limitRef.current) => {
@@ -254,6 +260,10 @@ const Logs = () => {
           page,
           limit,
           total,
+          loadingMore,
+          loadMoreError,
+          onResetScroll: resetScroll,
+          onLoadMore: () => loadMore(setRows, setTotal),
           onPageChange: (nextPage) => loadLogs(q, nextPage),
           onLimitChange: (nextLimit) => loadLogs(q, 1, nextLimit),
         }}

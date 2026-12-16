@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import {
   Checkbox,
   Table,
@@ -6,6 +7,7 @@ import {
   TableHead,
   TablePagination,
   TableRow,
+  useMediaQuery,
 } from "@mui/material";
 import ArrowDownwardIcon from "@mui/icons-material/ArrowDownward";
 import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
@@ -229,6 +231,91 @@ const MobileCards = ({
 
 const DEFAULT_PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
 
+const MobileScrollPagination = ({
+  pagination,
+  rowCount,
+  loading,
+}) => {
+  const isMobile = useMediaQuery("(max-width:767.95px)");
+  const sentinelRef = useRef(null);
+  const { page = 1, limit = 10, total = 0, loadingMore = false, loadMoreError = "", onLoadMore } =
+    pagination || {};
+  const onLoadMoreRef = useRef(onLoadMore);
+  useEffect(() => {
+    onLoadMoreRef.current = onLoadMore;
+  }, [onLoadMore]);
+
+  const totalCount = Math.max(0, Number(total) || 0);
+  const hasMore =
+    totalCount > 0 &&
+    rowCount > 0 &&
+    rowCount < totalCount &&
+    page * Math.max(1, Number(limit) || 10) < totalCount;
+
+  useEffect(() => {
+    if (
+      !isMobile ||
+      !hasMore ||
+      loading ||
+      loadingMore ||
+      loadMoreError ||
+      typeof onLoadMoreRef.current !== "function"
+    ) {
+      return undefined;
+    }
+    const node = sentinelRef.current;
+    if (!node || typeof IntersectionObserver === "undefined") {
+      return undefined;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          onLoadMoreRef.current?.();
+        }
+      },
+      { rootMargin: "220px 0px" },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [isMobile, hasMore, loading, loadingMore, loadMoreError, rowCount]);
+
+  if (!rowCount && !loading) return null;
+
+  return (
+    <div className="mt-3 flex flex-col items-center justify-center gap-1.5 py-2 text-center md:hidden">
+      {loadingMore ? (
+        <LoadingSpinner label="Loading more..." className="py-2" />
+      ) : loadMoreError ? (
+        <button
+          type="button"
+          onClick={() => onLoadMore?.()}
+          className="rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-primary hover:bg-primary-soft"
+        >
+          Could not load more. Tap to retry
+        </button>
+      ) : hasMore ? (
+        <div
+          ref={sentinelRef}
+          className="flex w-full flex-col items-center gap-1 py-1 text-xs text-ink-muted"
+        >
+          <span>
+            Showing {rowCount} of {totalCount}
+          </span>
+          <button
+            type="button"
+            onClick={() => onLoadMore?.()}
+            className="font-semibold text-primary hover:underline"
+          >
+            Load more
+          </button>
+        </div>
+      ) : totalCount > Math.max(1, Number(limit) || 10) ? (
+        <p className="text-xs text-ink-muted">Showing all {totalCount}</p>
+      ) : null}
+    </div>
+  );
+};
+
 const PaginationControl = ({ pagination, mobile = false }) => {
   const limit = Math.max(1, Number(pagination.limit) || 10);
   const totalCount = Math.max(0, Number(pagination.total) || 0);
@@ -240,10 +327,14 @@ const PaginationControl = ({ pagination, mobile = false }) => {
       component="div"
       count={totalCount}
       page={currentPage}
-      onPageChange={(_, nextPage) => pagination.onPageChange?.(nextPage + 1)}
+      onPageChange={(_, nextPage) => {
+        pagination.onResetScroll?.();
+        pagination.onPageChange?.(nextPage + 1);
+      }}
       rowsPerPage={limit}
       onRowsPerPageChange={(event) => {
         const nextSize = parseInt(event.target.value, 10) || 10;
+        pagination.onResetScroll?.();
         pagination.onLimitChange?.(nextSize);
       }}
       rowsPerPageOptions={pagination.pageSizeOptions || DEFAULT_PAGE_SIZE_OPTIONS}
@@ -460,9 +551,17 @@ const DataTable = ({
         embedSelection={embedMobileSelection}
       />
       {pagination && (Number(pagination.total) > 0 || rows.length > 0) ? (
-        <div className="mt-3 w-full overflow-x-auto rounded-xl border border-line bg-surface md:hidden">
-          <PaginationControl pagination={pagination} mobile />
-        </div>
+        typeof pagination.onLoadMore === "function" ? (
+          <MobileScrollPagination
+            pagination={pagination}
+            rowCount={rows.length}
+            loading={loading}
+          />
+        ) : (
+          <div className="mt-3 w-full overflow-x-auto rounded-xl border border-line bg-surface md:hidden">
+            <PaginationControl pagination={pagination} mobile />
+          </div>
+        )
       ) : null}
       <DesktopTable
         columns={columns}
