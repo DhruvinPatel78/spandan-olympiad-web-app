@@ -95,7 +95,7 @@ const SearchToolbar = ({
         >
           <div className="flex flex-col gap-4">
             {children}
-            <div className="sticky bottom-0 -mx-1 bg-white px-1 pb-1 pt-2">
+            <div className="sticky bottom-0 bg-white pb-1 pt-2">
               <FilterActions
                 showReset
                 onSubmit={() => {
