@@ -4,6 +4,8 @@ import { useSelector } from "react-redux";
 import { useFormik } from "formik";
 import * as Yup from "yup";
 import Switch from "@mui/material/Switch";
+import AddIcon from "@mui/icons-material/Add";
+import CloseIcon from "@mui/icons-material/Close";
 import { PageShell } from "../../Component/layout";
 import {
   Button,
@@ -64,8 +66,11 @@ const emptyForm = {
   coachNumber: "",
   coachTShirtSize: "M",
   coachTShirtQuantity: 1,
+  caretakers: [],
   ...emptyTravelFormValues,
 };
+
+const emptyCaretaker = () => ({ name: "", number: "" });
 
 const T_SHIRT_OPTIONS = [
   "XS",
@@ -243,6 +248,14 @@ const AddTeam = () => {
         .integer("Must be a whole number")
         .min(1, "Minimum is 1")
         .nullable(),
+      caretakers: Yup.array().of(
+        Yup.object({
+          name: Yup.string().required("Required"),
+          number: Yup.string()
+            .matches(/^\d{10}$/, "Enter a valid 10-digit mobile number")
+            .required("Required"),
+        }),
+      ),
       dateOfArrival: Yup.string(),
       timeOfArrival: Yup.string(),
       modeOfTravel: Yup.string(),
@@ -320,6 +333,12 @@ const AddTeam = () => {
           1,
           Math.floor(Number(values.coachTShirtQuantity) || 1),
         ),
+        caretakers: (values.caretakers || [])
+          .map((item) => ({
+            name: toCapitalName(item?.name).trim(),
+            number: String(item?.number || "").trim(),
+          }))
+          .filter((item) => item.name || item.number),
         ...travelPayloadFromValues(values),
         players: selectedPlayers.map((player) => player.id),
         photo,
@@ -405,6 +424,12 @@ const AddTeam = () => {
               1,
               Math.floor(Number(row?.coachTShirtQuantity) || 1),
             ),
+            caretakers: Array.isArray(row?.caretakers)
+              ? row.caretakers.map((item) => ({
+                  name: toCapitalName(item?.name || ""),
+                  number: String(item?.number || ""),
+                }))
+              : [],
             ...travelFormValuesFromRow(row),
           },
         });
@@ -1204,6 +1229,93 @@ const AddTeam = () => {
             </div>
 
             <TravelFieldsGrid formik={formik} disabled={formik.isSubmitting} />
+
+            <div className="flex flex-col gap-3 rounded-2xl border border-line bg-surface-muted/60 p-3">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xl text-ink">Caretaker Info</p>
+                <button
+                  type="button"
+                  aria-label="Add caretaker"
+                  disabled={formik.isSubmitting}
+                  onClick={() => {
+                    formik.setFieldValue("caretakers", [
+                      ...(formik.values.caretakers || []),
+                      emptyCaretaker(),
+                    ]);
+                  }}
+                  className="flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-white text-primary hover:border-primary hover:bg-primary-soft disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <AddIcon fontSize="small" />
+                </button>
+              </div>
+
+              {(formik.values.caretakers || []).map((caretaker, index) => {
+                const nameError =
+                  formik.touched.caretakers?.[index]?.name &&
+                  formik.errors.caretakers?.[index]?.name;
+                const numberError =
+                  formik.touched.caretakers?.[index]?.number &&
+                  formik.errors.caretakers?.[index]?.number;
+                return (
+                  <div key={index} className="flex items-start gap-2">
+                    <div className="grid min-w-0 flex-1 gap-3 sm:grid-cols-2">
+                      <CustomInput
+                        label="Caretaker name"
+                        name={`caretakers.${index}.name`}
+                        value={caretaker.name}
+                        onChange={(event) => {
+                          formik.setFieldValue(
+                            `caretakers.${index}.name`,
+                            toCapitalName(event.target.value),
+                          );
+                        }}
+                        onBlur={formik.handleBlur}
+                        error={nameError}
+                        helperText={nameError}
+                        required
+                      />
+                      <CustomInput
+                        label="Caretaker number"
+                        name={`caretakers.${index}.number`}
+                        type="tel"
+                        inputMode="numeric"
+                        maxLength={10}
+                        placeholder="10-digit mobile number"
+                        value={caretaker.number}
+                        onChange={(event) => {
+                          formik.setFieldValue(
+                            `caretakers.${index}.number`,
+                            String(event.target.value || "")
+                              .replace(/\D/g, "")
+                              .slice(0, 10),
+                          );
+                        }}
+                        onBlur={formik.handleBlur}
+                        error={numberError}
+                        helperText={numberError}
+                        required
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      aria-label={`Remove caretaker ${index + 1}`}
+                      disabled={formik.isSubmitting}
+                      onClick={() => {
+                        formik.setFieldValue(
+                          "caretakers",
+                          (formik.values.caretakers || []).filter(
+                            (_, rowIndex) => rowIndex !== index,
+                          ),
+                        );
+                      }}
+                      className="mt-2 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-line bg-white text-ink-muted hover:border-error hover:text-error disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <CloseIcon fontSize="small" />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
 
             <div className="mt-1 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <Button
