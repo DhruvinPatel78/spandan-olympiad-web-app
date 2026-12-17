@@ -686,32 +686,6 @@ const Teams = () => {
             },
           ],
         ),
-        ...(Array.isArray(viewRow.sponsorTshirts)
-          ? viewRow.sponsorTshirts
-          : []
-        ).flatMap((sponsorTshirt, index, list) => [
-          {
-            label:
-              list.length > 1
-                ? `Sponsor T-shirt ${index + 1} size`
-                : "Sponsor T-shirt size",
-            value: sponsorTshirt?.tShirtSize || "—",
-          },
-          {
-            label:
-              list.length > 1
-                ? `Sponsor T-shirt ${index + 1} Quantity`
-                : "Sponsor T-shirt Quantity",
-            value: sponsorTshirt?.tShirtSize
-              ? String(
-                  Math.max(
-                    1,
-                    Math.floor(Number(sponsorTshirt?.tShirtQuantity) || 1),
-                  ),
-                )
-              : "—",
-          },
-        ]),
       ]
     : [];
 
