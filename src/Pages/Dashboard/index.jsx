@@ -10,6 +10,7 @@ import PeopleAltOutlinedIcon from "@mui/icons-material/PeopleAltOutlined";
 import HistoryOutlinedIcon from "@mui/icons-material/HistoryOutlined";
 import HotelOutlinedIcon from "@mui/icons-material/HotelOutlined";
 import DirectionsBusOutlinedIcon from "@mui/icons-material/DirectionsBusOutlined";
+import CheckroomOutlinedIcon from "@mui/icons-material/CheckroomOutlined";
 import EmojiEventsOutlinedIcon from "@mui/icons-material/EmojiEventsOutlined";
 import { PageShell } from "../../Component/layout";
 import { PageHeader, StatCard } from "../../Component/UI";
@@ -50,6 +51,7 @@ const Dashboard = () => {
     logs: null,
     sportsConvenors: null,
     travel: null,
+    tshirts: null,
   });
   const [loading, setLoading] = useState(true);
 
@@ -69,6 +71,7 @@ const Dashboard = () => {
           logs: null,
           sportsConvenors: null,
           travel: null,
+          tshirts: null,
         });
         setLoading(false);
         return undefined;
@@ -96,6 +99,7 @@ const Dashboard = () => {
           logs: toCount(data.logs),
           sportsConvenors: toCount(data.sportsConvenors),
           travel: toCount(data.travel),
+          tshirts: toCount(data.tshirts),
         });
       } catch {
         if (!cancelled) {
@@ -110,6 +114,7 @@ const Dashboard = () => {
             logs: null,
             sportsConvenors: null,
             travel: null,
+            tshirts: null,
           });
         }
       } finally {
@@ -145,6 +150,12 @@ const Dashboard = () => {
           value: formatCount(counts.sportsConvenors, loading),
           icon: GroupsOutlinedIcon,
           onClick: () => navigate("/sports-convenors"),
+        },
+        {
+          title: "Tshirts",
+          value: formatCount(counts.tshirts, loading),
+          icon: CheckroomOutlinedIcon,
+          onClick: () => navigate("/tshirts"),
         },
         {
           title: "Events",

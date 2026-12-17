@@ -40,6 +40,7 @@ const ENTITY_OPTIONS = [
   { value: "visitor", label: "Visitor" },
   { value: "sportsConvenor", label: "Members" },
   { value: "travel", label: "Travel" },
+  { value: "tshirt", label: "Tshirts" },
 ];
 
 const Logs = () => {
