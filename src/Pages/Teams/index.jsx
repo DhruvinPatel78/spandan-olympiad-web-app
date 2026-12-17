@@ -600,6 +600,27 @@ const Teams = () => {
                   : "Caretaker number",
               value: caretaker?.number || "—",
             },
+            {
+              label:
+                list.length > 1
+                  ? `Caretaker ${index + 1} T-shirt size`
+                  : "Caretaker T-shirt size",
+              value: caretaker?.tShirtSize || "—",
+            },
+            {
+              label:
+                list.length > 1
+                  ? `Caretaker ${index + 1} T-shirt Quantity`
+                  : "Caretaker T-shirt Quantity",
+              value: caretaker?.tShirtSize
+                ? String(
+                    Math.max(
+                      1,
+                      Math.floor(Number(caretaker?.tShirtQuantity) || 1),
+                    ),
+                  )
+                : "—",
+            },
           ],
         ),
       ]

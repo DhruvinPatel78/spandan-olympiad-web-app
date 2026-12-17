@@ -45,12 +45,14 @@ export default function VisitorAccommodationModal({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
-  const initialAccommodation =
-    !isBulk && primary?.hasAccommodation ? idOf(primary?.accommodation) : "";
-  const initialNote =
-    !isBulk && primary?.hasAccommodation
-      ? primary?.accommodationNote || ""
-      : "";
+  const initialHasAccommodation =
+    !isBulk && Boolean(primary?.hasAccommodation);
+  const initialAccommodation = initialHasAccommodation
+    ? idOf(primary?.accommodation)
+    : "";
+  const initialNote = initialHasAccommodation
+    ? primary?.accommodationNote || ""
+    : "";
 
   useEffect(() => {
     if (!open || !targets.length) return;
@@ -123,20 +125,29 @@ export default function VisitorAccommodationModal({
   }, [accommodation, accommodations, primary?.accommodation]);
 
   const effectiveAccommodation = needsAccommodation ? accommodation : "";
+  const effectiveNote = needsAccommodation ? note.trim() : "";
   const changed = isBulk
     ? true
-    : effectiveAccommodation !== initialAccommodation ||
-      (effectiveAccommodation ? note.trim() !== initialNote.trim() : false);
-  const canSave =
-    changed && (!needsAccommodation || Boolean(accommodation)) && targets.length > 0;
+    : needsAccommodation !== initialHasAccommodation ||
+      effectiveAccommodation !== initialAccommodation ||
+      effectiveNote !== initialNote.trim();
+  const canSave = changed && targets.length > 0;
+
+  const canReset = Boolean(accommodation) || Boolean(note.trim());
+
+  const handleReset = () => {
+    setAccommodation("");
+    setNote("");
+  };
 
   const handleSubmit = async () => {
     if (!canSave) return;
     setSubmitting(true);
     setError("");
     const payload = {
+      hasAccommodation: needsAccommodation,
       accommodation: effectiveAccommodation || null,
-      accommodationNote: effectiveAccommodation ? note.trim() : "",
+      accommodationNote: effectiveNote,
     };
     try {
       if (isBulk) {
@@ -219,19 +230,29 @@ export default function VisitorAccommodationModal({
 
         {needsAccommodation ? (
           <>
-            <CustomAutocomplete
-              label="Accommodation"
-              name="accommodation"
-              placeholder={loadingList ? "Loading..." : "Select accommodation"}
-              value={accommodation}
-              options={options}
-              disabled={submitting}
-              onChange={(next) => setAccommodation(next || "")}
-              noOptionsText="No accommodations available."
-              helperText={
-                accommodation ? undefined : "Select an accommodation to save."
-              }
-            />
+            <div className="flex items-end gap-2">
+              <div className="min-w-0 flex-1">
+                <CustomAutocomplete
+                  label="Accommodation"
+                  name="accommodation"
+                  placeholder={loadingList ? "Loading..." : "Select accommodation"}
+                  value={accommodation}
+                  options={options}
+                  disabled={submitting}
+                  onChange={(next) => setAccommodation(next || "")}
+                  noOptionsText="No accommodations available."
+                />
+              </div>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={handleReset}
+                disabled={submitting || !canReset}
+                className="mb-[21px] shrink-0"
+              >
+                Reset
+              </Button>
+            </div>
 
             {accommodation ? (
               <div className="-mt-1 flex items-start gap-2 rounded-xl bg-surface-muted px-3 py-2.5 text-sm">

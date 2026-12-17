@@ -6,6 +6,7 @@ import {
   getRegionLabel,
 } from "../locationOptions";
 import { findPlayerIdByName } from "../teamCaptain";
+import { formatTravelTime } from "../travelUtils";
 
 /**
  * Single source of truth for the "details card" payload of every exportable module.
@@ -232,8 +233,6 @@ export const buildTeamRecord = (team) => {
     },
     { label: "Sports Convenor", value: convenorNames(team) },
     { label: "Sports Convenor number", value: convenorNumbers(team) },
-    { label: "Arrival", value: rowTravelSummary(team).arrival },
-    { label: "Departure", value: rowTravelSummary(team).departure },
     { label: "Total players", value: String(players.length) },
   ];
 
@@ -784,6 +783,49 @@ export const VISITOR_EXPORT_COLUMNS = [
   { header: "Departure station", key: "departureStation", minWidth: 16 },
 ];
 
+const formatTravelExportDate = (value) => {
+  const text = String(value || "").trim();
+  const iso = text.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!iso) return text || "—";
+  return `${iso[3]}-${iso[2]}-${iso[1]}`;
+};
+
+/** Travel list export — Arrival or Departure tab columns. */
+export const travelExportColumns = (tab = "arrival") =>
+  String(tab).toLowerCase() === "departure"
+    ? [
+        { header: "#", key: "srNo", minWidth: 6, pdfWidth: 10 },
+        { header: "Region", key: "region", minWidth: 22 },
+        { header: "Mode of Travel", key: "modeOfTravel", minWidth: 18 },
+        { header: "Departure Date", key: "date", minWidth: 14 },
+        { header: "Departure Time", key: "time", minWidth: 12 },
+        { header: "Departure Station", key: "station", minWidth: 16 },
+        { header: "Remarks", key: "remarks", minWidth: 18 },
+      ]
+    : [
+        { header: "#", key: "srNo", minWidth: 6, pdfWidth: 10 },
+        { header: "Region", key: "region", minWidth: 22 },
+        { header: "Mode of Travel", key: "modeOfTravel", minWidth: 18 },
+        { header: "Arrival Date", key: "date", minWidth: 14 },
+        { header: "Arrival Time", key: "time", minWidth: 12 },
+        { header: "Arrival Station", key: "station", minWidth: 16 },
+        { header: "Remarks", key: "remarks", minWidth: 18 },
+      ];
+
+export const TRAVEL_EXPORT_COLUMNS = travelExportColumns("arrival");
+
+export const buildTravelRow = (row, index) => ({
+  srNo: index + 1,
+  region: getRegionLabel(row?.region) || row?.region || "—",
+  modeOfTravel: row?.modeOfTravel || "—",
+  date: formatTravelExportDate(row?.date),
+  time: formatTravelTime(row?.time) || "—",
+  station: row?.station || "—",
+  remarks: row?.remarks || "—",
+});
+
+
+
 const formatTravelDetails = ({ when, mode, station }) => {
   const parts = [when, mode, station].filter(Boolean);
   return parts.length ? parts.join("\n") : "—";
@@ -1026,8 +1068,6 @@ export const ACCOMMODATION_TEAM_COLUMNS = [
   { header: "Coach", key: "coachName", minWidth: 18 },
   { header: "Coach number", key: "coachNumber", minWidth: 15 },
   { header: "Members", key: "totalPlayers", minWidth: 9, pdfWidth: 14 },
-  { header: "Arrival", key: "arrival", minWidth: 18 },
-  { header: "Departure", key: "departure", minWidth: 18 },
   { header: "Accommodation note", key: "accommodationNote", minWidth: 30 },
 ];
 
@@ -1080,7 +1120,6 @@ const buildAccommodationTeamRow = (team, index) => {
     totalPlayers: String(
       playerCount + (managerName ? 1 : 0) + (coachName ? 1 : 0),
     ),
-    ...rowTravelSummary(team),
     accommodationNote: cellText(team?.accommodationNote),
   };
 };
@@ -1265,8 +1304,6 @@ export const TEAM_EXPORT_COLUMNS = [
   { header: "Total players", key: "totalPlayers", minWidth: 12, pdfWidth: 11 },
   { header: "Accommodation", key: "accommodation", minWidth: 15 },
   { header: "Accommodation note", key: "accommodationNote", minWidth: 18 },
-  { header: "Arrival", key: "arrival", minWidth: 18 },
-  { header: "Departure", key: "departure", minWidth: 18 },
 ];
 
 /**
@@ -1350,7 +1387,6 @@ const buildTeamListRow = (team, index) => {
     accommodationNote: team?.hasAccommodation
       ? cellText(team?.accommodationNote)
       : "—",
-    ...rowTravelSummary(team),
   };
 };
 

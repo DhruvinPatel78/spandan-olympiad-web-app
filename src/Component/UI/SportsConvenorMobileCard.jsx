@@ -18,7 +18,7 @@ export default function SportsConvenorMobileCard({
   onEdit,
   onDelete,
 }) {
-  const name = convenor?.name || "Member";
+  const name = convenor?.name || "—";
   const selectable = typeof onToggleSelect === "function";
 
   return (
