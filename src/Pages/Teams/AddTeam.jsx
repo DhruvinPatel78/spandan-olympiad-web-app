@@ -61,6 +61,7 @@ const emptyForm = {
   coachTShirtSize: "M",
   coachTShirtQuantity: 1,
   caretakers: [],
+  sponsorTshirts: [],
 };
 
 const emptyCaretaker = () => ({
@@ -73,6 +74,14 @@ const emptyCaretaker = () => ({
 const isEmptyCaretaker = (item) =>
   !String(item?.name || "").trim() &&
   !String(item?.number || "").trim() &&
+  !String(item?.tShirtSize || "").trim();
+
+const emptySponsorTshirt = () => ({
+  tShirtSize: "",
+  tShirtQuantity: 1,
+});
+
+const isEmptySponsorTshirt = (item) =>
   !String(item?.tShirtSize || "").trim();
 
 const T_SHIRT_OPTIONS = [
@@ -273,6 +282,19 @@ const AddTeam = () => {
             .nullable(),
         }),
       ),
+      sponsorTshirts: Yup.array().of(
+        Yup.object({
+          tShirtSize: Yup.string(),
+          tShirtQuantity: Yup.number()
+            .transform((value, original) =>
+              original === "" || original == null ? undefined : value,
+            )
+            .typeError("Must be a number")
+            .integer("Must be a whole number")
+            .min(1, "Minimum is 1")
+            .nullable(),
+        }),
+      ),
     }),
     onSubmit: async (values, { setSubmitting }) => {
       setError("");
@@ -355,6 +377,17 @@ const AddTeam = () => {
             };
           })
           .filter((item) => !isEmptyCaretaker(item)),
+        sponsorTshirts: (values.sponsorTshirts || [])
+          .map((item) => {
+            const tShirtSize = String(item?.tShirtSize || "").trim();
+            return {
+              tShirtSize,
+              tShirtQuantity: tShirtSize
+                ? Math.max(1, Math.floor(Number(item?.tShirtQuantity) || 1))
+                : 1,
+            };
+          })
+          .filter((item) => !isEmptySponsorTshirt(item)),
         players: selectedPlayers.map((player) => player.id),
         photo,
         photoHd,
@@ -462,6 +495,17 @@ const AddTeam = () => {
                     ),
                   }))
                   .filter((item) => !isEmptyCaretaker(item))
+              : [],
+            sponsorTshirts: Array.isArray(row?.sponsorTshirts)
+              ? row.sponsorTshirts
+                  .map((item) => ({
+                    tShirtSize: String(item?.tShirtSize || ""),
+                    tShirtQuantity: Math.max(
+                      1,
+                      Math.floor(Number(item?.tShirtQuantity) || 1),
+                    ),
+                  }))
+                  .filter((item) => !isEmptySponsorTshirt(item))
               : [],
           },
         });
@@ -1428,6 +1472,126 @@ const AddTeam = () => {
                         formik.setFieldValue(
                           "caretakers",
                           (formik.values.caretakers || []).filter(
+                            (_, rowIndex) => rowIndex !== index,
+                          ),
+                        );
+                      }}
+                      className="mt-2 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-line bg-white text-ink-muted hover:border-error hover:text-error disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <CloseIcon fontSize="small" />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="flex flex-col gap-3 rounded-2xl border border-line bg-surface-muted/60 p-3">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xl text-ink">Sponsor T-shirt</p>
+                <button
+                  type="button"
+                  aria-label="Add sponsor t-shirt"
+                  disabled={formik.isSubmitting}
+                  onClick={() => {
+                    const rows = formik.values.sponsorTshirts || [];
+                    if (
+                      rows.length &&
+                      isEmptySponsorTshirt(rows[rows.length - 1])
+                    ) {
+                      return;
+                    }
+                    formik.setFieldValue("sponsorTshirts", [
+                      ...rows,
+                      emptySponsorTshirt(),
+                    ]);
+                  }}
+                  className="flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-white text-primary hover:border-primary hover:bg-primary-soft disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <AddIcon fontSize="small" />
+                </button>
+              </div>
+
+              {(formik.values.sponsorTshirts || []).map((sponsorTshirt, index) => {
+                const sizeError =
+                  formik.touched.sponsorTshirts?.[index]?.tShirtSize &&
+                  formik.errors.sponsorTshirts?.[index]?.tShirtSize;
+                const quantityError =
+                  formik.touched.sponsorTshirts?.[index]?.tShirtQuantity &&
+                  formik.errors.sponsorTshirts?.[index]?.tShirtQuantity;
+                return (
+                  <div key={index} className="flex items-start gap-2">
+                    <div className="grid min-w-0 flex-1 gap-3 sm:grid-cols-2">
+                      <CustomSelect
+                        label="T-shirt size"
+                        name={`sponsorTshirts.${index}.tShirtSize`}
+                        value={sponsorTshirt.tShirtSize || ""}
+                        onChange={(event) => {
+                          const nextSize = event.target.value;
+                          formik.setFieldValue(
+                            `sponsorTshirts.${index}.tShirtSize`,
+                            nextSize,
+                          );
+                          if (!String(nextSize || "").trim()) {
+                            formik.setFieldValue(
+                              `sponsorTshirts.${index}.tShirtQuantity`,
+                              1,
+                            );
+                          }
+                        }}
+                        onBlur={formik.handleBlur}
+                        error={sizeError}
+                        helperText={sizeError}
+                        options={T_SHIRT_OPTIONS}
+                      />
+                      <CustomInput
+                        label="T-shirt Quantity"
+                        name={`sponsorTshirts.${index}.tShirtQuantity`}
+                        type="text"
+                        inputMode="numeric"
+                        value={sponsorTshirt.tShirtQuantity ?? 1}
+                        disabled={!String(sponsorTshirt.tShirtSize || "").trim()}
+                        onChange={(event) => {
+                          const digits = String(event.target.value || "").replace(
+                            /\D/g,
+                            "",
+                          );
+                          if (digits === "") {
+                            formik.setFieldValue(
+                              `sponsorTshirts.${index}.tShirtQuantity`,
+                              "",
+                            );
+                            return;
+                          }
+                          const next = Math.floor(Number(digits));
+                          formik.setFieldValue(
+                            `sponsorTshirts.${index}.tShirtQuantity`,
+                            Number.isFinite(next) ? Math.max(1, next) : 1,
+                          );
+                        }}
+                        onBlur={(event) => {
+                          formik.handleBlur(event);
+                          if (
+                            sponsorTshirt.tShirtQuantity === "" ||
+                            !Number.isFinite(Number(sponsorTshirt.tShirtQuantity))
+                          ) {
+                            formik.setFieldValue(
+                              `sponsorTshirts.${index}.tShirtQuantity`,
+                              1,
+                            );
+                          }
+                        }}
+                        error={quantityError}
+                        helperText={quantityError}
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      aria-label={`Remove sponsor t-shirt ${index + 1}`}
+                      disabled={formik.isSubmitting}
+                      onClick={() => {
+                        formik.setFieldValue(
+                          "sponsorTshirts",
+                          (formik.values.sponsorTshirts || []).filter(
                             (_, rowIndex) => rowIndex !== index,
                           ),
                         );
