@@ -26,6 +26,7 @@ export { default as TeamMobileCard } from "./TeamMobileCard";
 export { default as EventMobileCard } from "./EventMobileCard";
 export { default as AccommodationMobileCard } from "./AccommodationMobileCard";
 export { default as SportsConvenorMobileCard } from "./SportsConvenorMobileCard";
+export { default as TshirtMobileCard } from "./TshirtMobileCard";
 export { default as VisitorMobileCard } from "./VisitorMobileCard";
 export { default as TravelMobileCard } from "./TravelMobileCard";
 export { default as UserMobileCard } from "./UserMobileCard";

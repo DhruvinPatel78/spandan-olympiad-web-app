@@ -22,6 +22,7 @@ const Teams = lazy(() => import("./Pages/Teams"));
 const AddTeam = lazy(() => import("./Pages/Teams/AddTeam"));
 const Accommodations = lazy(() => import("./Pages/Accommodations"));
 const SportsConvenors = lazy(() => import("./Pages/SportsConvenors"));
+const Tshirts = lazy(() => import("./Pages/Tshirts"));
 const Visitors = lazy(() => import("./Pages/Visitors"));
 const Travel = lazy(() => import("./Pages/Travel"));
 const Meeting = lazy(() => import("./Pages/Meeting"));
@@ -135,6 +136,14 @@ function App() {
           element={
             <PrivateRoute roles={["admin", "manager"]}>
               <SportsConvenors />
+            </PrivateRoute>
+          }
+        />
+        <Route
+          path="/tshirts"
+          element={
+            <PrivateRoute roles={["admin", "manager"]}>
+              <Tshirts />
             </PrivateRoute>
           }
         />
