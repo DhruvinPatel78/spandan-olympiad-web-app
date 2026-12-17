@@ -53,6 +53,8 @@ export default function DetailModal({
   prepareExport = null,
   loading = false,
   loadingText = "Loading...",
+  footerActions = null,
+  footerNotice = "",
   children,
 }) {
   const { user } = useSelector((state) => state.auth);
@@ -160,10 +162,14 @@ export default function DetailModal({
           scrollBottomOnlyDesktop ? " md:mt-3" : ""
         }`}
       >
+        {footerNotice ? (
+          <p className="mb-2 text-right text-sm text-error">{footerNotice}</p>
+        ) : null}
         {exportError ? (
           <p className="mb-2 text-right text-xs text-red-600">{exportError}</p>
         ) : null}
         <div className="flex flex-wrap items-center justify-end gap-2">
+          {footerActions}
           <Button
             variant="secondary"
             loading={exporting === "pdf"}
