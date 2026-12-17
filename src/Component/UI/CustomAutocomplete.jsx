@@ -1,4 +1,16 @@
-import { Autocomplete, TextField, useMediaQuery } from "@mui/material";
+import {
+  Autocomplete,
+  TextField,
+  createFilterOptions,
+  useMediaQuery,
+} from "@mui/material";
+
+const filterAutocompleteOptions = createFilterOptions();
+
+const optionText = (option) => {
+  if (typeof option === "string") return option;
+  return option?.label || option?.name || option?.value || "";
+};
 
 const CustomAutocomplete = ({
   label,
@@ -14,6 +26,7 @@ const CustomAutocomplete = ({
   required = false,
   placeholder = "Select",
   freeSolo = false,
+  creatable = false,
   noOptionsText = "No options",
   multiple = false,
   size = "medium",
@@ -112,14 +125,48 @@ const CustomAutocomplete = ({
       open={readOnly ? false : undefined}
       forcePopupIcon={!readOnly}
       noOptionsText={noOptionsText}
+      filterOptions={(opts, params) => {
+        const filtered = filterAutocompleteOptions(opts, params);
+        if (!creatable) return filtered;
+        const input = String(params.inputValue || "")
+          .trim()
+          .replace(/\s+/g, " ");
+        if (!input) return filtered;
+        const exists = opts.some(
+          (option) =>
+            optionText(option).trim().toLowerCase() === input.toLowerCase(),
+        );
+        if (!exists && filtered.length === 0) {
+          filtered.push({
+            value: input,
+            name: input,
+            label: `Add "${input}"`,
+            custom: true,
+          });
+        }
+        return filtered;
+      }}
       getOptionLabel={(option) => {
         if (typeof option === "string") return option;
-        return option?.label || option?.name || option?.value || "";
+        if (option?.custom) return option.value || "";
+        return optionText(option);
       }}
       isOptionEqualToValue={(option, selected) => {
         const optVal = typeof option === "string" ? option : option?.value;
         const selVal = typeof selected === "string" ? selected : selected?.value;
         return String(optVal || "") === String(selVal || "");
+      }}
+      renderOption={(props, option) => {
+        const { key, ...optionProps } = props;
+        return (
+          <li key={key} {...optionProps}>
+            {typeof option === "string"
+              ? option
+              : option?.custom
+                ? option.label
+                : optionText(option)}
+          </li>
+        );
       }}
       onChange={(_event, nextOption) => {
         if (readOnly) return;

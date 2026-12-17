@@ -31,6 +31,62 @@ import { useExportRegistration } from "../../util/export/exportContext";
 import usePagination, { getListSeed } from "../../util/usePagination";
 import useRowSelection from "../../util/useRowSelection";
 
+const DESIGNATION_OPTIONS = [
+  "CENTRAL PRESIDENT",
+  "CENTRAL VICE PRESIDENT",
+  "CENTRAL IMMEDIATE PRESIDENT",
+  "CENTRAL COUNCIL PRESIDENT",
+  "CENTRAL GENERAL SECRETARY",
+  "CENTRAL PRAVAKTA",
+  "CENTRAL TREASURER",
+  "CENTRAL SECRETARY",
+  "CENTRAL COUNCIL SECRETARY",
+  "CENTRAL JOINT TREASURER",
+  "REGION CHAIRMAN",
+  "REGION IMMEDIATE CHAIRMAN",
+  "REGION VICE CHAIRMAN",
+  "REGION CHEIF SECRETARY",
+  "CENTRAL THEMES CONVENOR",
+  "CENTRAL THEMES PDO",
+  "SPORTS COUNCIL PDO",
+  "REGION SAMITI MEMBER",
+  "YUVA PRESIDENT",
+  "YUVA SECRETARY",
+  "CENTRAL ADVISORY COMMITTEE",
+  "REGION SPORTS CONVINOR",
+  "ABKKP SAMAJ TRUSTI",
+  "ABKKP SAMAJ PRESIDENT",
+  "ABKKP SAMAJ IPP",
+  "ABKKP SAMAJ VICE PRESIDENT",
+  "ABKKP SAMAJ GENERAL SECRETARY",
+  "ABKKP SAMAJ JOINT SECRETARY",
+  "ABKKP SAMAJ TREASURER",
+  "ABKKP SAMAJ JOINT TREASURER",
+  "ABKKP SAMAJ HODDEDAR",
+  "ABKKP SAMAJ PRABHARI",
+  "ABKKP SAMAJ JOINT PRABHARI",
+  "ABKKP SAMAJ KAROBARI MEMBER",
+  "ABKKP SAMAJ INVITED MEMBER",
+  "ABKKP SAMAJ PERANENT INVITEE MEMBER",
+  "ABKKP SAMAJ CONVENER",
+  "ABKKP SAMAJ JOINT CONVENER",
+  "ZONE PRESIDENT",
+  "ZONE GENERAL SECRETARY",
+  "ZONE HODDEDAR",
+  "YUVASANGH PRESIDENT",
+  "YUVASANGH GENERAL SECRETARY",
+  "YUVASANGH HODDEDAR",
+  "MAHILA SANGH PRESIDENT",
+  "MAHILA SANGH GENERAL SECRETARY",
+  "MAHILA SANGH HODDEDAR",
+  "VISITOR",
+  "MAHILA SANGH KAROBARI MEMBER",
+].map((designation) => ({
+  value: designation,
+  label: designation,
+  name: designation,
+}));
+
 const T_SHIRT_OPTIONS = [
   "XS",
   "S",
@@ -508,11 +564,17 @@ const SportsConvenors = () => {
               formik.touched.contactNumber && formik.errors.contactNumber
             }
           />
-          <CustomInput
+          <CustomAutocomplete
             label="Designation"
             name="designation"
+            placeholder="Search designation"
             value={formik.values.designation}
-            onChange={formik.handleChange}
+            options={DESIGNATION_OPTIONS}
+            creatable
+            onChange={(next) => {
+              formik.setFieldValue("designation", next || "");
+              formik.setFieldTouched("designation", true, false);
+            }}
             onBlur={formik.handleBlur}
             error={formik.touched.designation && formik.errors.designation}
             helperText={formik.touched.designation && formik.errors.designation}

@@ -66,6 +66,9 @@ const emptyForm = {
   date: "",
   time: "",
   station: "",
+  memberCount: "",
+  contactPersonName: "",
+  contactPersonNumber: "",
   remarks: "",
 };
 
@@ -221,6 +224,21 @@ const Travel = () => {
       date: Yup.string().trim().required("Required"),
       time: Yup.string().trim().required("Required"),
       station: Yup.string().trim(),
+      memberCount: Yup.number()
+        .transform((value, original) =>
+          original === "" || original == null ? undefined : value,
+        )
+        .typeError("Must be a number")
+        .integer("Must be a whole number")
+        .min(1, "Minimum is 1")
+        .nullable(),
+      contactPersonName: Yup.string().trim(),
+      contactPersonNumber: Yup.string()
+        .trim()
+        .matches(/^\d{10}$/, {
+          message: "Enter a valid 10-digit mobile number",
+          excludeEmptyString: true,
+        }),
       remarks: Yup.string().trim(),
     }),
     onSubmit: async (values, { setSubmitting }) => {
@@ -232,6 +250,12 @@ const Travel = () => {
         date: values.date,
         time: values.time,
         station: values.station.trim(),
+        memberCount:
+          values.memberCount === "" || values.memberCount == null
+            ? null
+            : Number(values.memberCount),
+        contactPersonName: values.contactPersonName.trim(),
+        contactPersonNumber: values.contactPersonNumber.trim(),
         remarks: values.remarks.trim(),
       };
       try {
@@ -282,6 +306,9 @@ const Travel = () => {
         date: toDateInputValue(row.date),
         time: toTimeInputValue(row.time),
         station: row.station || "",
+        memberCount: row.memberCount === 0 || row.memberCount ? String(row.memberCount) : "",
+        contactPersonName: row.contactPersonName || "",
+        contactPersonNumber: row.contactPersonNumber || "",
         remarks: row.remarks || "",
       },
     });
@@ -320,17 +347,37 @@ const Travel = () => {
       {
         key: "date",
         label: dateLabel,
+        nowrap: true,
+        minWidth: 108,
         render: (row) => formatTravelDate(row.date),
       },
       {
         key: "time",
         label: timeLabel,
+        nowrap: true,
+        minWidth: 92,
         render: (row) => formatTravelTime(row.time) || "—",
       },
       {
         key: "station",
         label: stationLabel,
         render: (row) => row.station || "—",
+      },
+      {
+        key: "memberCount",
+        label: "No. of Members",
+        render: (row) =>
+          row.memberCount === 0 || row.memberCount ? row.memberCount : "—",
+      },
+      {
+        key: "contactPersonName",
+        label: "Contact Person Name",
+        render: (row) => row.contactPersonName || "—",
+      },
+      {
+        key: "contactPersonNumber",
+        label: "Contact Person Number",
+        render: (row) => row.contactPersonNumber || "—",
       },
       {
         key: "remarks",
@@ -366,6 +413,21 @@ const Travel = () => {
         { label: dateLabel, value: formatTravelDate(viewRow.date) },
         { label: timeLabel, value: formatTravelTime(viewRow.time) || "—" },
         { label: stationLabel, value: viewRow.station || "—" },
+        {
+          label: "No. of Members",
+          value:
+            viewRow.memberCount === 0 || viewRow.memberCount
+              ? viewRow.memberCount
+              : "—",
+        },
+        {
+          label: "Contact Person Name",
+          value: viewRow.contactPersonName || "—",
+        },
+        {
+          label: "Contact Person Number",
+          value: viewRow.contactPersonNumber || "—",
+        },
         { label: "Remarks", value: viewRow.remarks || "—" },
       ]
     : [];
@@ -650,6 +712,51 @@ const Travel = () => {
             error={formik.touched.station && formik.errors.station}
             helperText={formik.touched.station && formik.errors.station}
           />
+          <CustomInput
+            label="No. of Members"
+            name="memberCount"
+            type="number"
+            min={1}
+            hideSpinButtons
+            value={formik.values.memberCount}
+            onChange={formik.handleChange}
+            onBlur={formik.handleBlur}
+            error={formik.touched.memberCount && formik.errors.memberCount}
+            helperText={formik.touched.memberCount && formik.errors.memberCount}
+          />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <CustomInput
+              label="Contact Person Name"
+              name="contactPersonName"
+              value={formik.values.contactPersonName}
+              onChange={formik.handleChange}
+              onBlur={formik.handleBlur}
+              error={
+                formik.touched.contactPersonName &&
+                formik.errors.contactPersonName
+              }
+              helperText={
+                formik.touched.contactPersonName &&
+                formik.errors.contactPersonName
+              }
+            />
+            <CustomInput
+              label="Contact Person Number"
+              name="contactPersonNumber"
+              value={formik.values.contactPersonNumber}
+              onChange={formik.handleChange}
+              onBlur={formik.handleBlur}
+              error={
+                formik.touched.contactPersonNumber &&
+                formik.errors.contactPersonNumber
+              }
+              helperText={
+                formik.touched.contactPersonNumber &&
+                formik.errors.contactPersonNumber
+              }
+              inputMode="numeric"
+            />
+          </div>
           <CustomInput
             label="Remarks"
             name="remarks"
