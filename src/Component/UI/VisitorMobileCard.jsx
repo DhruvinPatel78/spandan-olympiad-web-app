@@ -49,6 +49,7 @@ const ActionButton = ({
 export default function VisitorMobileCard({
   visitor,
   variant = "visitors",
+  travelTab = "arrival",
   isAdmin = false,
   canManage = false,
   selected = false,
@@ -61,6 +62,7 @@ export default function VisitorMobileCard({
   onCheckOut,
 }) {
   const isMeeting = variant === "meeting";
+  const isTravel = variant === "travel";
   const name = visitor?.memberName || "Visitor";
   const selectable = typeof onToggleSelect === "function";
   const region = getRegionLabel(visitor?.regionName) || "—";
@@ -103,13 +105,31 @@ export default function VisitorMobileCard({
         onClick={onEdit}
       />
     ) : null,
-    isAdmin ? (
+    isAdmin && onDelete ? (
       <ActionButton
         key="delete"
         label="Delete"
         icon={DeleteOutlineOutlinedIcon}
         onClick={onDelete}
         variant="danger"
+      />
+    ) : null,
+  ].filter(Boolean);
+
+  const travelActions = [
+    <ActionButton
+      key="view"
+      label="View"
+      icon={VisibilityOutlinedIcon}
+      onClick={onView}
+      variant="primary"
+    />,
+    isAdmin && onEdit ? (
+      <ActionButton
+        key="edit"
+        label="Edit"
+        icon={ModeEditOutlineOutlinedIcon}
+        onClick={onEdit}
       />
     ) : null,
   ].filter(Boolean);
@@ -140,7 +160,11 @@ export default function VisitorMobileCard({
     ),
   ];
 
-  const actions = isMeeting ? meetingActions : visitorActions;
+  const actions = isMeeting
+    ? meetingActions
+    : isTravel
+      ? travelActions
+      : visitorActions;
 
   return (
     <div
@@ -202,22 +226,30 @@ export default function VisitorMobileCard({
               <Field label="Member Type">{visitor?.memberType || "—"}</Field>
               <Field label="Mobile">{visitor?.mobileNo || "—"}</Field>
               <Field label="Region">{region}</Field>
-              <Field label="City">{visitor?.city || "—"}</Field>
-              <Field label="Accommodation">{accommodationLabel}</Field>
-              <Field label="Arrival">
-                {travelSummary({
-                  when: arrivalWhen,
-                  mode: visitor?.modeOfTravel,
-                  station: visitor?.arrivalStation,
-                })}
-              </Field>
-              <Field label="Departure">
-                {travelSummary({
-                  when: departureWhen,
-                  mode: visitor?.departureTravelMode,
-                  station: visitor?.departureStation,
-                })}
-              </Field>
+              {isTravel ? null : (
+                <>
+                  <Field label="City">{visitor?.city || "—"}</Field>
+                  <Field label="Accommodation">{accommodationLabel}</Field>
+                </>
+              )}
+              {isTravel && travelTab === "departure" ? null : (
+                <Field label="Arrival">
+                  {travelSummary({
+                    when: arrivalWhen,
+                    mode: visitor?.modeOfTravel,
+                    station: visitor?.arrivalStation,
+                  })}
+                </Field>
+              )}
+              {isTravel && travelTab !== "departure" ? null : (
+                <Field label="Departure">
+                  {travelSummary({
+                    when: departureWhen,
+                    mode: visitor?.departureTravelMode,
+                    station: visitor?.departureStation,
+                  })}
+                </Field>
+              )}
             </>
           )}
         </div>

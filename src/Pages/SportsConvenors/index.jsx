@@ -146,11 +146,17 @@ const SportsConvenors = () => {
     enableReinitialize: true,
     validationSchema: Yup.object({
       region: Yup.string().trim().required("Required"),
-      name: Yup.string().trim().required("Required"),
+      name: Yup.string().trim(),
       contactNumber: Yup.string()
         .trim()
-        .required("Required")
-        .matches(/^\d{10}$/, "Enter a valid 10-digit mobile number"),
+        .test(
+          "contact-number",
+          "Enter a valid 10-digit mobile number",
+          (value) => {
+            const number = String(value || "").trim();
+            return !number || /^\d{10}$/.test(number);
+          },
+        ),
       designation: Yup.string().trim().required("Required"),
       familyId: Yup.string()
         .trim()
@@ -271,7 +277,7 @@ const SportsConvenors = () => {
           onClick={() => setViewRow(row)}
           className="cursor-pointer text-left font-semibold text-primary hover:underline"
         >
-          {row.name}
+          {row.name || "—"}
         </button>
       ),
     },
@@ -327,8 +333,8 @@ const SportsConvenors = () => {
           label: "Region",
           value: getRegionLabel(viewRow.region) || viewRow.region,
         },
-        { label: "Name", value: viewRow.name },
-        { label: "Contact Number", value: viewRow.contactNumber },
+        { label: "Name", value: viewRow.name || "—" },
+        { label: "Contact Number", value: viewRow.contactNumber || "—" },
         { label: "Designation", value: viewRow.designation },
         { label: "Family ID", value: viewRow.familyId },
         { label: "YSK No", value: viewRow.yskNo },
@@ -481,7 +487,6 @@ const SportsConvenors = () => {
             onBlur={formik.handleBlur}
             error={formik.touched.name && formik.errors.name}
             helperText={formik.touched.name && formik.errors.name}
-            required
           />
           <CustomInput
             label="Contact Number"
@@ -502,7 +507,6 @@ const SportsConvenors = () => {
             helperText={
               formik.touched.contactNumber && formik.errors.contactNumber
             }
-            required
           />
           <CustomInput
             label="Designation"

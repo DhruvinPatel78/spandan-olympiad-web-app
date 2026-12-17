@@ -6,6 +6,7 @@ import { listPlayers } from "../playerApi";
 import { listTeams } from "../teamApi";
 import { listUsers } from "../userApi";
 import { listVisitors } from "../visitorApi";
+import { listTravel } from "../travelApi";
 import {
   ACCOMMODATION_EXPORT_COLUMNS,
   ACCOMMODATION_TEAM_COLUMNS,
@@ -13,6 +14,8 @@ import {
   SPORTS_CONVENOR_EXPORT_COLUMNS,
   TEAM_EXPORT_COLUMNS,
   USER_EXPORT_COLUMNS,
+  TRAVEL_EXPORT_COLUMNS,
+  travelExportColumns,
   VISITOR_EXPORT_COLUMNS,
   buildAccommodationReport,
   buildAccommodationSheets,
@@ -26,6 +29,7 @@ import {
   buildUserRow,
   buildVisitorPdfSheets,
   buildVisitorRow,
+  buildTravelRow,
   recordsToSheets,
 } from "./exportRecords";
 import { fetchAllPages, fetchByIds, throwIfAborted } from "./exportService";
@@ -110,6 +114,16 @@ const EXPORT_MODULES = {
     pdfHeader: "banner",
     excel: { sheetName: "Visitors", title: "Visitors Report" },
   },
+  travel: {
+    label: "Travel",
+    kind: "table",
+    listFn: listTravel,
+    maxRecords: 5000,
+    columns: TRAVEL_EXPORT_COLUMNS,
+    buildRow: buildTravelRow,
+    pdfHeader: "banner",
+    excel: { sheetName: "Travel", title: "Travel Report" },
+  },
   meeting: {
     label: "Meeting",
     kind: "sheets",
@@ -161,6 +175,10 @@ const STRUCTURAL_PARAMS = new Set([
   "page",
   "limit",
   "sortArrival",
+  "sortTravel",
+  "sortDate",
+  "travel",
+  "direction",
   "meetingLocation",
 ]);
 
@@ -237,7 +255,16 @@ export const runBulkExport = async ({
   // 2. Build the file
   const generatedBy = user?.name || user?.userName || "Portal Staff";
   const filtered = scope === "all" && hasUserFilters(params);
-  const fileBase = `${config.label}_${scope === "selected" ? "Selected" : "All"}`;
+  const travelTab =
+    module === "travel" &&
+    String(params?.travel || "arrival").toLowerCase() === "departure"
+      ? "departure"
+      : "arrival";
+  const travelLabel =
+    module === "travel"
+      ? `Travel ${travelTab === "departure" ? "Departure" : "Arrival"}`
+      : config.label;
+  const fileBase = `${travelLabel.replace(/\s+/g, "_")}_${scope === "selected" ? "Selected" : "All"}`;
   const scopeLabel =
     scope === "selected"
       ? "Selected records"
@@ -375,9 +402,18 @@ export const runBulkExport = async ({
   } else {
     sheets = [
       {
-        name: config.excel.sheetName,
-        title: config.excel.title,
-        columns: config.columns,
+        name:
+          module === "travel"
+            ? travelTab === "departure"
+              ? "Departure"
+              : "Arrival"
+            : config.excel.sheetName,
+        title:
+          module === "travel" ? `${travelLabel} Report` : config.excel.title,
+        columns:
+          module === "travel"
+            ? travelExportColumns(travelTab)
+            : config.columns,
         rows: rows.map((row, index) => config.buildRow(row, index)),
         centerCols: [0],
       },

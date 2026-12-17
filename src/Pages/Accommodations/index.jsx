@@ -597,26 +597,6 @@ const Accommodations = () => {
       ),
     },
     {
-      key: "dateOfArrival",
-      label: "Arrival",
-      render: (row) =>
-        renderTravelCell(
-          [row.dateOfArrival, row.timeOfArrival].filter(Boolean).join(" "),
-          row.modeOfTravel,
-          row.arrivalStation,
-        ),
-    },
-    {
-      key: "dateOfDeparture",
-      label: "Departure",
-      render: (row) =>
-        renderTravelCell(
-          [row.dateOfDeparture, row.timeOfDeparture].filter(Boolean).join(" "),
-          row.departureTravelMode,
-          row.departureStation,
-        ),
-    },
-    {
       key: "players",
       label: "Players",
       render: (row) => row.players?.length || 0,

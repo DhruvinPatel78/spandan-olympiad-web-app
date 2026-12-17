@@ -27,10 +27,13 @@ export default function TeamAccommodationModal({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
-  const initialAccommodation = team?.hasAccommodation
+  const initialHasAccommodation = Boolean(team?.hasAccommodation);
+  const initialAccommodation = initialHasAccommodation
     ? idOf(team?.accommodation)
     : "";
-  const initialNote = team?.hasAccommodation ? team?.accommodationNote || "" : "";
+  const initialNote = initialHasAccommodation
+    ? team?.accommodationNote || ""
+    : "";
 
   useEffect(() => {
     if (!open || !team) return;
@@ -99,12 +102,20 @@ export default function TeamAccommodationModal({
       : "";
   }, [accommodation, accommodations, team?.accommodation]);
 
-  // "No" always saves as no accommodation, whatever was picked before.
+  // "No" clears accommodation. "Yes" can keep the status and clear the location and note.
   const effectiveAccommodation = needsAccommodation ? accommodation : "";
+  const effectiveNote = needsAccommodation ? note.trim() : "";
   const changed =
+    needsAccommodation !== initialHasAccommodation ||
     effectiveAccommodation !== initialAccommodation ||
-    (effectiveAccommodation ? note.trim() !== initialNote.trim() : false);
-  const canSave = changed && (!needsAccommodation || Boolean(accommodation));
+    effectiveNote !== initialNote.trim();
+  const canSave = changed;
+  const canReset = Boolean(accommodation) || Boolean(note.trim());
+
+  const handleReset = () => {
+    setAccommodation("");
+    setNote("");
+  };
 
   const handleSubmit = async () => {
     if (!team?.id || !canSave) return;
@@ -112,8 +123,9 @@ export default function TeamAccommodationModal({
     setError("");
     try {
       const res = await setTeamAccommodation(team.id, {
+        hasAccommodation: needsAccommodation,
         accommodation: effectiveAccommodation || null,
-        accommodationNote: effectiveAccommodation ? note.trim() : "",
+        accommodationNote: effectiveNote,
       });
       onSuccess?.(res.data);
       onClose?.();
@@ -178,17 +190,29 @@ export default function TeamAccommodationModal({
 
         {needsAccommodation ? (
           <>
-            <CustomAutocomplete
-              label="Accommodation"
-              name="accommodation"
-              placeholder={loadingList ? "Loading..." : "Select accommodation"}
-              value={accommodation}
-              options={options}
-              disabled={submitting}
-              onChange={(next) => setAccommodation(next || "")}
-              noOptionsText="No accommodations available."
-              helperText={accommodation ? undefined : "Select an accommodation to save."}
-            />
+            <div className="flex items-end gap-2">
+              <div className="min-w-0 flex-1">
+                <CustomAutocomplete
+                  label="Accommodation"
+                  name="accommodation"
+                  placeholder={loadingList ? "Loading..." : "Select accommodation"}
+                  value={accommodation}
+                  options={options}
+                  disabled={submitting}
+                  onChange={(next) => setAccommodation(next || "")}
+                  noOptionsText="No accommodations available."
+                />
+              </div>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={handleReset}
+                disabled={submitting || !canReset}
+                className="mb-[21px] shrink-0"
+              >
+                Reset
+              </Button>
+            </div>
 
             {accommodation ? (
               <div className="-mt-1 flex items-start gap-2 rounded-xl bg-surface-muted px-3 py-2.5 text-sm">
