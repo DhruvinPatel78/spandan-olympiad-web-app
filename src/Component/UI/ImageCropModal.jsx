@@ -12,6 +12,7 @@ export default function ImageCropModal({
   aspect = 1,
   cropShape = "rect",
   confirmLabel = "Use photo",
+  quality = 0.92,
   onCancel,
   onConfirm,
 }) {
@@ -43,6 +44,7 @@ export default function ImageCropModal({
         imageSrc,
         croppedAreaPixels,
         "cropped.jpg",
+        { quality },
       );
       await onConfirm?.(file);
     } catch (err) {

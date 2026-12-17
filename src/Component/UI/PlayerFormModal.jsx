@@ -903,6 +903,7 @@ export default function PlayerFormModal({
         aspect={cropState?.kind === "aadhaar" ? 1.586 : PASSPORT_PHOTO_ASPECT}
         cropShape="rect"
         confirmLabel="Upload"
+        quality={cropState?.kind === "aadhaar" ? 0.92 : 1}
         onCancel={closeCropModal}
         onConfirm={handleCropConfirm}
       />

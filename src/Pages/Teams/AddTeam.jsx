@@ -1470,6 +1470,7 @@ const AddTeam = () => {
         aspect={1}
         cropShape="rect"
         confirmLabel="Upload"
+        quality={1}
         onCancel={closeCropModal}
         onConfirm={handleCropConfirm}
       />

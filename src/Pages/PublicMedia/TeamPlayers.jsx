@@ -175,6 +175,7 @@ export default function PublicMediaTeamPlayers() {
         open={Boolean(crop)}
         imageSrc={crop?.src || ""}
         aspect={PASSPORT_PHOTO_ASPECT}
+        quality={1}
         onCancel={closeCrop}
         onConfirm={handleCropConfirm}
       />
