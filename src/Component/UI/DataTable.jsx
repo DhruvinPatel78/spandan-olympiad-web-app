@@ -49,6 +49,12 @@ const stickyActionSx = {
   boxShadow: "-6px 0 8px -6px rgba(15, 23, 42, 0.18)",
 };
 
+const columnCellSx = (col) => ({
+  ...(isActionColumn(col) ? stickyActionSx : {}),
+  ...(col.nowrap ? { whiteSpace: "nowrap" } : {}),
+  ...(col.minWidth ? { minWidth: col.minWidth } : {}),
+});
+
 const partitionColumns = (columns = []) => {
   const actionCol = columns.find((col) => isActionColumn(col)) || null;
 
@@ -391,7 +397,7 @@ const DesktopTable = ({
               <TableCell
                 key={col.key || col.label}
                 align={col.align}
-                sx={isActionColumn(col) ? stickyActionSx : undefined}
+                sx={columnCellSx(col)}
               >
                 {col.sortable ? (
                   <SortableHeader
@@ -452,7 +458,7 @@ const DesktopTable = ({
                     <TableCell
                       key={col.key || col.label}
                       align={col.align}
-                      sx={isActionColumn(col) ? stickyActionSx : undefined}
+                      sx={columnCellSx(col)}
                     >
                       {cellValue(col, row)}
                     </TableCell>

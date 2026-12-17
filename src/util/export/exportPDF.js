@@ -151,6 +151,32 @@ const STADIUM_TABLE_STYLES = {
   },
 };
 
+/** Black outline table: no fill color, black text, black grid lines. */
+const OUTLINE_TABLE_STYLES = {
+  styles: {
+    font: "helvetica",
+    fontSize: 9,
+    cellPadding: 3.2,
+    textColor: [0, 0, 0],
+    fillColor: PDF_COLORS.white,
+    lineColor: [0, 0, 0],
+    lineWidth: 0.3,
+    overflow: "linebreak",
+    valign: "middle",
+  },
+  headStyles: {
+    fillColor: PDF_COLORS.white,
+    textColor: [0, 0, 0],
+    fontStyle: "bold",
+    fontSize: 9.5,
+    lineColor: [0, 0, 0],
+    lineWidth: 0.3,
+  },
+  alternateRowStyles: {
+    fillColor: PDF_COLORS.white,
+  },
+};
+
 /** Y position (mm) where content can start below the full poster header. */
 const STADIUM_CONTENT_TOP = 45;
 /** Top margin (mm) of continuation pages, below the compact header. */
@@ -342,6 +368,36 @@ const drawPlayerBannerHeader = (
   return tops.full;
 };
 
+/** Title bar only: event name, report title, and record count. */
+const drawTitleBarHeader = (doc, { title, pillText }) => {
+  const pageWidth = doc.internal.pageSize.getWidth();
+  doc.setDrawColor(0, 0, 0);
+  doc.setLineWidth(0.4);
+  doc.line(0, BANNER_STRIP_H, pageWidth, BANNER_STRIP_H);
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(0, 0, 0);
+  doc.setFontSize(9);
+  doc.text(EXPORT_BRAND.eventTitle.toUpperCase(), pageWidth / 2, 5.2, {
+    align: "center",
+  });
+  const titleText = String(title || "Records").toUpperCase();
+  if (pillText) {
+    doc.setFontSize(8);
+    const titleLine =
+      doc.splitTextToSize(titleText, pageWidth * 0.5)[0] || titleText;
+    doc.text(titleLine, 8, 11);
+    doc.setFontSize(7.2);
+    const pill =
+      doc.splitTextToSize(String(pillText).toUpperCase(), pageWidth * 0.42)[0] ||
+      "";
+    doc.text(pill, pageWidth - 8, 11, { align: "right" });
+  } else {
+    doc.setFontSize(8);
+    doc.text(titleText, pageWidth / 2, 11, { align: "center" });
+  }
+  return BANNER_STRIP_H + BANNER_GAP;
+};
+
 /** Slim #6B1A78 header for continuation pages of multi-page PDFs. */
 const drawStadiumCompactHeader = (doc, { title, hideEventTitle = false }) => {
   const pageWidth = doc.internal.pageSize.getWidth();
@@ -403,6 +459,40 @@ const drawStadiumFooter = (doc, { pageNumber, totalPages } = {}) => {
   );
   fitTextWidth(doc, center, pageWidth - 2 * (8 + sideWidth + 4), 7.6);
   doc.text(center, pageWidth / 2, pageHeight - 4.4, { align: "center" });
+};
+
+const drawOutlineFooter = (doc, { pageNumber, totalPages } = {}) => {
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
+  doc.setDrawColor(0, 0, 0);
+  doc.setLineWidth(0.4);
+  doc.line(8, pageHeight - 11.5, pageWidth - 8, pageHeight - 11.5);
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(7.6);
+  doc.setTextColor(0, 0, 0);
+  doc.text(EXPORT_BRAND.organizer.toUpperCase(), 8, pageHeight - 4.4);
+  doc.text(EXPORT_BRAND.region.toUpperCase(), pageWidth - 8, pageHeight - 4.4, {
+    align: "right",
+  });
+  const eventName = EXPORT_BRAND.eventTitle.toUpperCase();
+  const center =
+    pageNumber && totalPages
+      ? `${eventName}  •  PAGE ${pageNumber} OF ${totalPages}`
+      : eventName;
+  const sideWidth = Math.max(
+    doc.getTextWidth(EXPORT_BRAND.organizer.toUpperCase()),
+    doc.getTextWidth(EXPORT_BRAND.region.toUpperCase()),
+  );
+  fitTextWidth(doc, center, pageWidth - 2 * (8 + sideWidth + 4), 7.6);
+  doc.text(center, pageWidth / 2, pageHeight - 4.4, { align: "center" });
+};
+
+const drawOutlineFooters = (doc) => {
+  const totalPages = doc.getNumberOfPages();
+  for (let p = 1; p <= totalPages; p += 1) {
+    doc.setPage(p);
+    drawOutlineFooter(doc, totalPages > 1 ? { pageNumber: p, totalPages } : {});
+  }
 };
 
 /** Footer on every page of the document (with "Page x of y" when it has several). */
@@ -1331,6 +1421,14 @@ const newPortraitDoc = () =>
     compress: true,
   });
 
+const newLandscapeDoc = () =>
+  new jsPDF({
+    orientation: "landscape",
+    unit: "mm",
+    format: "a4",
+    compress: true,
+  });
+
 /**
  * Loads the images for one record and picks the header photo.
  * Aadhaar images are never embedded in player PDFs.
@@ -1469,9 +1567,19 @@ const renderRowsTable = (
   const pageWidth = doc.internal.pageSize.getWidth();
   const printableWidth = pageWidth - margin * 2;
   const useBanner = headerVariant === "banner";
+  const useTitleBar = headerVariant === "bar";
   const bannerTops = playerBannerTops(pageWidth);
-  const firstTop = useBanner ? bannerTops.full : STADIUM_CONTENT_TOP;
-  const nextTop = useBanner ? bannerTops.full : STADIUM_COMPACT_TOP;
+  const titleBarTop = BANNER_STRIP_H + BANNER_GAP;
+  const firstTop = useTitleBar
+    ? titleBarTop
+    : useBanner
+      ? bannerTops.full
+      : STADIUM_CONTENT_TOP;
+  const nextTop = useTitleBar
+    ? titleBarTop
+    : useBanner
+      ? bannerTops.full
+      : STADIUM_COMPACT_TOP;
   const hasImageCol = columns.some((col) => col.type === "image");
 
   // Name column (first one after "#" / photo) is highlighted like the poster field labels.
@@ -1502,7 +1610,7 @@ const renderRowsTable = (
     columnStyles[nameIdx] = {
       ...columnStyles[nameIdx],
       fontStyle: "bold",
-      textColor: PDF_COLORS.primaryDark,
+      textColor: useTitleBar ? [0, 0, 0] : PDF_COLORS.primaryDark,
     };
   }
 
@@ -1539,7 +1647,11 @@ const renderRowsTable = (
     : undefined;
 
   rowChunks.forEach((chunkRows, chunkIdx) => {
-    if (chunkIdx > 0) doc.addPage();
+    if (chunkIdx > 0) {
+      const landscape =
+        doc.internal.pageSize.getWidth() > doc.internal.pageSize.getHeight();
+      doc.addPage("a4", landscape ? "landscape" : "portrait");
+    }
     autoTable(doc, {
       startY: chunkIdx === 0 ? firstTop : nextTop,
       margin: {
@@ -1562,15 +1674,17 @@ const renderRowsTable = (
       showHead: "everyPage",
       rowPageBreak: "avoid",
       theme: "grid",
-      ...STADIUM_TABLE_STYLES,
+      ...(useTitleBar ? OUTLINE_TABLE_STYLES : STADIUM_TABLE_STYLES),
       styles: {
-        ...STADIUM_TABLE_STYLES.styles,
+        ...(useTitleBar ? OUTLINE_TABLE_STYLES.styles : STADIUM_TABLE_STYLES.styles),
         fontSize: bodyFontSize,
         cellPadding,
         ...(minCellHeight ? { minCellHeight } : {}),
       },
       headStyles: {
-        ...STADIUM_TABLE_STYLES.headStyles,
+        ...(useTitleBar
+          ? OUTLINE_TABLE_STYLES.headStyles
+          : STADIUM_TABLE_STYLES.headStyles),
         fontSize: Math.min(8.8, bodyFontSize + 0.5),
         cellPadding: Math.max(1.2, cellPadding),
       },
@@ -1602,9 +1716,19 @@ const renderRowsTable = (
         );
       },
       willDrawPage: ({ pageNumber }) => {
-        drawStadiumBackground(doc, "team");
+        if (useTitleBar) {
+          const pageWidth = doc.internal.pageSize.getWidth();
+          const pageHeight = doc.internal.pageSize.getHeight();
+          doc.setFillColor(...PDF_COLORS.white);
+          doc.rect(0, 0, pageWidth, pageHeight, "F");
+          drawTitleBarHeader(doc, { title, pillText });
+        } else {
+          drawStadiumBackground(doc, "team");
+        }
         const isFirstPage = chunkIdx === 0 && pageNumber === 1;
-        if (useBanner) {
+        if (useTitleBar) {
+          // Header already drawn above.
+        } else if (useBanner) {
           drawPlayerBannerHeader(doc, {
             title,
             pillText,
@@ -2012,8 +2136,9 @@ export const exportPlayerCardsToPDF = async ({
 };
 
 /**
- * Bulk export (every list page): uses A4 Portrait (210 × 297 mm) with the stadium
- * poster frame, background, orange table header, and gold footer.
+ * Bulk export (every list page): uses A4 with the stadium poster frame,
+ * background, orange table header, and gold footer. Defaults to portrait;
+ * pass orientation "landscape" for wide tables such as travel lists.
  */
 export const exportRowsToPDF = async ({
   title = "Records",
@@ -2024,6 +2149,7 @@ export const exportRowsToPDF = async ({
   fileBase = "Records",
   filtered = false,
   headerVariant = "stadium",
+  orientation = "portrait",
   onProgress,
   signal,
 }) => {
@@ -2039,10 +2165,14 @@ export const exportRowsToPDF = async ({
     : new Map();
   throwIfAborted(signal);
 
-  const logoDataUrl = await loadLogoDataUrl();
+  const logoDataUrl =
+    headerVariant === "bar" ? null : await loadLogoDataUrl();
   const bannerDataUrl =
     headerVariant === "banner" ? await loadHeaderBannerDataUrl() : null;
-  const doc = newPortraitDoc();
+  const doc =
+    String(orientation).toLowerCase() === "landscape"
+      ? newLandscapeDoc()
+      : newPortraitDoc();
   const pillText = subtitle || "";
 
   renderRowsTable(doc, {
@@ -2057,7 +2187,8 @@ export const exportRowsToPDF = async ({
     headerVariant,
   });
 
-  drawStadiumFooters(doc);
+  if (headerVariant === "bar") drawOutlineFooters(doc);
+  else drawStadiumFooters(doc);
   if (typeof onProgress === "function") onProgress(rows.length, rows.length);
 
   const fileName = buildFileName(fileBase, "pdf", filtered);
@@ -2075,6 +2206,7 @@ export const exportSheetSectionsToPDF = async ({
   fileBase = "Records",
   filtered = false,
   headerVariant = "banner",
+  orientation = "portrait",
   hideEventTitle = false,
   onProgress,
   signal,
@@ -2085,19 +2217,20 @@ export const exportSheetSectionsToPDF = async ({
   if (!sections.length) throw new Error("There are no records to export.");
   throwIfAborted(signal);
 
+  const landscape = String(orientation).toLowerCase() === "landscape";
   const [logoDataUrl, bannerDataUrl] = await Promise.all([
-    loadLogoDataUrl(),
+    headerVariant === "bar" ? Promise.resolve(null) : loadLogoDataUrl(),
     headerVariant === "banner" ? loadHeaderBannerDataUrl() : Promise.resolve(null),
   ]);
   throwIfAborted(signal);
 
-  const doc = newPortraitDoc();
+  const doc = landscape ? newLandscapeDoc() : newPortraitDoc();
   const emptyThumbs = new Map();
 
   for (let i = 0; i < sections.length; i += 1) {
     throwIfAborted(signal);
     const section = sections[i];
-    if (i > 0) doc.addPage();
+    if (i > 0) doc.addPage("a4", landscape ? "landscape" : "portrait");
     const count = section.rows.length;
     // Meeting: center the location title; other sheet exports keep section title.
     const sectionTitle = hideEventTitle
@@ -2123,7 +2256,8 @@ export const exportSheetSectionsToPDF = async ({
     if (typeof onProgress === "function") onProgress(i + 1, sections.length);
   }
 
-  if (hideEventTitle) drawPageNumberFooters(doc);
+  if (headerVariant === "bar") drawOutlineFooters(doc);
+  else if (hideEventTitle) drawPageNumberFooters(doc);
   else drawStadiumFooters(doc);
   const fileName = buildFileName(fileBase, "pdf", filtered);
   doc.save(fileName);
