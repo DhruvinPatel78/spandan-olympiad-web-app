@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { PageShell } from "../../Component/layout";
 import {
+  Button,
+  CameraCaptureModal,
   ImageCropModal,
   ImageDropZone,
   LoadingSpinner,
@@ -27,6 +29,7 @@ export default function PublicMediaTeamPlayers() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [crop, setCrop] = useState(null);
+  const [cameraPlayer, setCameraPlayer] = useState(null);
   const [uploadingId, setUploadingId] = useState("");
   const [progress, setProgress] = useState(null);
   const [preview, setPreview] = useState(null);
@@ -51,7 +54,7 @@ export default function PublicMediaTeamPlayers() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token, teamId]);
 
-  const openCrop = (player, file) => {
+  const openCrop = (player, file, fromCamera = false) => {
     const looksLikeImage =
       file?.type?.startsWith("image/") ||
       /\.(avif|bmp|gif|heic|heif|jpe?g|png|webp)$/i.test(file?.name || "");
@@ -64,6 +67,7 @@ export default function PublicMediaTeamPlayers() {
       playerId: player.id,
       src: URL.createObjectURL(file),
       originalName: file.name || "image.jpg",
+      fromCamera,
     });
   };
 
@@ -128,6 +132,12 @@ export default function PublicMediaTeamPlayers() {
             <p className="mt-3 text-center text-sm font-semibold text-ink">
               {SAMPLE_PHOTO_NAME}
             </p>
+            <p className="mt-2 text-center text-xs font-medium leading-5 text-error">
+              Please ensure that the face is clearly visible in the photo.
+            </p>
+            <p className="mt-1 text-center text-xs font-medium leading-5 text-error">
+              કૃપા કરીને ખાતરી કરશો કે ફોટામાં ચહેરો સ્પષ્ટ દેખાય.
+            </p>
           </div>
           {players.map((player) => {
             const photoUrl = player.photo?.url || "";
@@ -151,17 +161,31 @@ export default function PublicMediaTeamPlayers() {
                     />
                   </button>
                 ) : (
-                  <ImageDropZone
-                    label="Photo"
-                    name={`photo-${player.id}`}
-                    emptyHint="or click to browse · passport size"
-                    frameClassName="aspect-[35/45] w-36"
-                    align="center"
-                    disabled={Boolean(uploadingId) || Boolean(crop)}
-                    uploading={uploadingId === player.id}
-                    progress={uploadingId === player.id ? progress : null}
-                    onFile={(file) => openCrop(player, file)}
-                  />
+                  <div className="flex w-full flex-col items-center">
+                    <ImageDropZone
+                      label="Photo"
+                      name={`photo-${player.id}`}
+                      emptyHint="or click to browse · passport size"
+                      frameClassName="aspect-[35/45] w-36"
+                      align="center"
+                      disabled={
+                        Boolean(uploadingId) || Boolean(crop) || Boolean(cameraPlayer)
+                      }
+                      uploading={uploadingId === player.id}
+                      progress={uploadingId === player.id ? progress : null}
+                      onFile={(file) => openCrop(player, file)}
+                    />
+                    <Button
+                      variant="secondary"
+                      className="mt-1 w-36"
+                      disabled={
+                        Boolean(uploadingId) || Boolean(crop) || Boolean(cameraPlayer)
+                      }
+                      onClick={() => setCameraPlayer(player)}
+                    >
+                      Take photo
+                    </Button>
+                  </div>
                 )}
                 <p className="mt-3 text-center text-sm font-semibold text-ink">
                   {player.name}
@@ -177,6 +201,24 @@ export default function PublicMediaTeamPlayers() {
         aspect={PASSPORT_PHOTO_ASPECT}
         onCancel={closeCrop}
         onConfirm={handleCropConfirm}
+        onRetake={
+          crop?.fromCamera
+            ? () => {
+                const player = players.find((item) => item.id === crop.playerId);
+                closeCrop();
+                if (player) setCameraPlayer(player);
+              }
+            : undefined
+        }
+      />
+      <CameraCaptureModal
+        open={Boolean(cameraPlayer)}
+        onClose={() => setCameraPlayer(null)}
+        onCapture={(file) => {
+          const player = cameraPlayer;
+          setCameraPlayer(null);
+          if (player) openCrop(player, file, true);
+        }}
       />
       <PhotoPreviewModal
         image={preview}

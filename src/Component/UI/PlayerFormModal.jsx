@@ -8,6 +8,7 @@ import CustomAutocomplete from "./CustomAutocomplete";
 import CustomInput from "./CustomInput";
 import CustomSelect from "./CustomSelect";
 import FormSectionHeading from "./FormSectionHeading";
+import CameraCaptureModal from "./CameraCaptureModal";
 import ImageCropModal from "./ImageCropModal";
 import ImageDropZone from "./ImageDropZone";
 import { deleteImage, uploadImage } from "../../util/imageApi";
@@ -144,6 +145,7 @@ export default function PlayerFormModal({
 
   const [error, setError] = useState("");
   const [photo, setPhoto] = useState(emptyFileRef);
+  const [photoHd, setPhotoHd] = useState(emptyFileRef);
   const [aadharCard, setAadharCard] = useState(emptyFileRef);
   const [photoPreview, setPhotoPreview] = useState("");
   const [aadharPreview, setAadharPreview] = useState("");
@@ -154,14 +156,17 @@ export default function PlayerFormModal({
   const [photoProgress, setPhotoProgress] = useState(null);
   const [aadharProgress, setAadharProgress] = useState(null);
   const [cropState, setCropState] = useState(null);
+  const [cameraOpen, setCameraOpen] = useState(false);
   const [yskStatus, setYskStatus] = useState("idle");
 
   const savedRef = useRef(false);
   const photoRef = useRef(photo);
+  const photoHdRef = useRef(photoHd);
   const aadharRef = useRef(aadharCard);
   const sessionUploadsRef = useRef(new Set());
-  const baselineRef = useRef({ photo: "", aadhar: "" });
+  const baselineRef = useRef({ photo: "", photoHd: "", aadhar: "" });
   photoRef.current = photo;
+  photoHdRef.current = photoHd;
   aadharRef.current = aadharCard;
 
   const closeCropModal = useCallback(() => {
@@ -175,6 +180,7 @@ export default function PlayerFormModal({
     revokePreview(photoPreview);
     revokePreview(aadharPreview);
     setPhoto(emptyFileRef());
+    setPhotoHd(emptyFileRef());
     setAadharCard(emptyFileRef());
     setPhotoPreview("");
     setAadharPreview("");
@@ -185,8 +191,9 @@ export default function PlayerFormModal({
     setPhotoProgress(null);
     setAadharProgress(null);
     closeCropModal();
+    setCameraOpen(false);
     sessionUploadsRef.current = new Set();
-    baselineRef.current = { photo: "", aadhar: "" };
+    baselineRef.current = { photo: "", photoHd: "", aadhar: "" };
   }, [aadharPreview, closeCropModal, photoPreview]);
 
   const cleanupUnsavedUploads = useCallback(async () => {
@@ -198,13 +205,16 @@ export default function PlayerFormModal({
 
   const hydrateUploadsFromRow = useCallback((row) => {
     const nextPhoto = normalizeFileRef(row?.photo);
+    const nextPhotoHd = normalizeFileRef(row?.photoHd);
     const nextAadhar = normalizeFileRef(row?.aadharCard);
     baselineRef.current = {
       photo: nextPhoto.awsId || "",
+      photoHd: nextPhotoHd.awsId || "",
       aadhar: nextAadhar.awsId || "",
     };
     sessionUploadsRef.current = new Set();
     setPhoto(nextPhoto);
+    setPhotoHd(nextPhotoHd);
     setAadharCard(nextAadhar);
     setPhotoPreview(nextPhoto.url || "");
     setAadharPreview(nextAadhar.url || "");
@@ -275,6 +285,7 @@ export default function PlayerFormModal({
           region: values.region.trim(),
           council: values.council.trim(),
           photo,
+          photoHd,
           aadharCard,
         };
 
@@ -293,6 +304,12 @@ export default function PlayerFormModal({
           baselineRef.current.photo !== (photo?.awsId || "")
         ) {
           replaced.push(baselineRef.current.photo);
+        }
+        if (
+          baselineRef.current.photoHd &&
+          baselineRef.current.photoHd !== (photoHd?.awsId || "")
+        ) {
+          replaced.push(baselineRef.current.photoHd);
         }
         if (
           baselineRef.current.aadhar &&
@@ -404,6 +421,14 @@ export default function PlayerFormModal({
         await deleteImage(previous.awsId).catch(() => null);
         sessionUploadsRef.current.delete(previous.awsId);
       }
+      const previousHd = folder === "player_images" ? photoHdRef.current : null;
+      if (
+        previousHd?.awsId &&
+        sessionUploadsRef.current.has(previousHd.awsId)
+      ) {
+        await deleteImage(previousHd.awsId).catch(() => null);
+        sessionUploadsRef.current.delete(previousHd.awsId);
+      }
 
       const uploaded = await uploadImage(file, {
         folder,
@@ -411,15 +436,21 @@ export default function PlayerFormModal({
         onProgress: setProgress,
       });
       const data = uploaded?.data || emptyFileRef();
-      if (data.awsId) {
-        sessionUploadsRef.current.add(data.awsId);
+      const fileRef = normalizeFileRef(data);
+      if (fileRef.awsId) {
+        sessionUploadsRef.current.add(fileRef.awsId);
       }
-      setFileRef(data);
-      setDisplayName(data.name || filename);
-      if (data.url) {
+      setFileRef(fileRef);
+      if (folder === "player_images") {
+        const nextHd = normalizeFileRef(data.photoHd);
+        setPhotoHd(nextHd);
+        if (nextHd.awsId) sessionUploadsRef.current.add(nextHd.awsId);
+      }
+      setDisplayName(fileRef.name || filename);
+      if (fileRef.url) {
         setPreview((prev) => {
           revokePreview(prev);
-          return data.url;
+          return fileRef.url;
         });
       }
       // Photo and Aadhaar live outside Formik, so revalidate current values
@@ -427,6 +458,9 @@ export default function PlayerFormModal({
       formik.validateForm(formik.values);
     } catch (err) {
       setFileRef(previous || emptyFileRef());
+      if (folder === "player_images") {
+        setPhotoHd(photoHdRef.current || emptyFileRef());
+      }
       setPreview((prev) => {
         revokePreview(prev);
         return previous?.url || "";
@@ -439,7 +473,7 @@ export default function PlayerFormModal({
     }
   };
 
-  const openCropForFile = (file, kind) => {
+  const openCropForFile = (file, kind, fromCamera = false) => {
     const looksLikeImage =
       file?.type?.startsWith("image/") ||
       /\.(avif|bmp|gif|heic|heif|jpe?g|png|webp)$/i.test(file?.name || "");
@@ -452,6 +486,7 @@ export default function PlayerFormModal({
       kind,
       src,
       originalName: file.name || "image.jpg",
+      fromCamera,
     });
   };
 
@@ -465,7 +500,9 @@ export default function PlayerFormModal({
 
   const handleRemovePhoto = async () => {
     const current = photoRef.current;
+    const currentHd = photoHdRef.current;
     setPhoto(emptyFileRef());
+    setPhotoHd(emptyFileRef());
     setPhotoPreview((prev) => {
       revokePreview(prev);
       return "";
@@ -473,6 +510,7 @@ export default function PlayerFormModal({
     setPhotoFileName("");
     setError("");
     await discardSessionUpload(current?.awsId, baselineRef.current.photo);
+    await discardSessionUpload(currentHd?.awsId, baselineRef.current.photoHd);
     formik.validateForm(formik.values);
   };
 
@@ -518,7 +556,7 @@ export default function PlayerFormModal({
         file: croppedFile,
         previous: photoRef.current,
         folder: "player_images",
-        filename: buildPlayerFileBase(formik.values),
+        filename: buildPlayerFileBase(formik.values).toUpperCase(),
         setFileRef: setPhoto,
         setPreview: setPhotoPreview,
         setDisplayName: setPhotoFileName,
@@ -833,6 +871,7 @@ export default function PlayerFormModal({
           <div className="flex flex-col gap-3">
             <FormSectionHeading title="Documents" />
             <div className="grid gap-4 sm:grid-cols-2">
+              <div>
               <ImageDropZone
                 label="Photo"
                 name="photoFile"
@@ -842,7 +881,8 @@ export default function PlayerFormModal({
                 disabled={
                   !canUploadImages ||
                   formik.isSubmitting ||
-                  Boolean(cropState)
+                  Boolean(cropState) ||
+                  cameraOpen
                 }
                 uploading={uploadingPhoto}
                 progress={photoProgress}
@@ -861,6 +901,21 @@ export default function PlayerFormModal({
                   formik.isSubmitting || uploadingPhoto || Boolean(cropState)
                 }
               />
+              <Button
+                variant="secondary"
+                className="mt-1"
+                disabled={
+                  !canUploadImages ||
+                  formik.isSubmitting ||
+                  uploadingPhoto ||
+                  Boolean(cropState) ||
+                  cameraOpen
+                }
+                onClick={() => setCameraOpen(true)}
+              >
+                Take photo
+              </Button>
+              </div>
               <ImageDropZone
                 label="Aadhaar card"
                 name="aadharFile"
@@ -905,6 +960,22 @@ export default function PlayerFormModal({
         confirmLabel="Upload"
         onCancel={closeCropModal}
         onConfirm={handleCropConfirm}
+        onRetake={
+          cropState?.kind === "photo" && cropState?.fromCamera
+            ? () => {
+                closeCropModal();
+                setCameraOpen(true);
+              }
+            : undefined
+        }
+      />
+      <CameraCaptureModal
+        open={cameraOpen}
+        onClose={() => setCameraOpen(false)}
+        onCapture={(file) => {
+          setCameraOpen(false);
+          openCropForFile(file, "photo", true);
+        }}
       />
     </>
   );

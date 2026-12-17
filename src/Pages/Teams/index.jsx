@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useSelector } from "react-redux";
 import AddIcon from "@mui/icons-material/Add";
+import DownloadOutlinedIcon from "@mui/icons-material/DownloadOutlined";
+import JSZip from "jszip";
 import { PageShell } from "../../Component/layout";
 import {
   Button,
@@ -22,6 +24,7 @@ import {
   TeamMobileCard,
 } from "../../Component/UI";
 import { deleteTeams, getTeam, listTeams } from "../../util/teamApi";
+import { fetchImageBlob } from "../../util/imageApi";
 import { listPlayers } from "../../util/playerApi";
 import {
   findPlayerIdByName,
@@ -55,6 +58,61 @@ import {
 } from "../../util/listFilterStore";
 import useRowSelection from "../../util/useRowSelection";
 import { isStaff } from "../../util/roles";
+
+const safeDownloadName = (value, fallback) =>
+  String(value || "")
+    .replace(/[\\/:*?"<>|]+/g, "_")
+    .replace(/\s+/g, " ")
+    .trim() || fallback;
+
+const teamHdZipName = (team) => {
+  const part = (value, fallback) =>
+    String(value || "")
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z0-9]+/g, "_")
+      .replace(/^_|_$/g, "") || fallback;
+  const region = part(getRegionCode(team?.region), "");
+  const teamName = part(team?.teamName, "TEAM");
+  return `${region ? `${region}_` : ""}${teamName}.zip`;
+};
+
+const playerHdFileName = (player, used) => {
+  const stored = String(player?.photoHd?.name || "").trim();
+  const fallback = `${safeDownloadName(
+    [player?.firstName, player?.middleName, player?.lastName]
+      .filter(Boolean)
+      .join("_"),
+    "player",
+  )}.jpg`;
+  const base = safeDownloadName(stored || fallback, fallback);
+  if (!used.has(base)) {
+    used.add(base);
+    return base;
+  }
+  const dot = base.lastIndexOf(".");
+  const stem = dot > 0 ? base.slice(0, dot) : base;
+  const ext = dot > 0 ? base.slice(dot) : "";
+  let index = 2;
+  let next = `${stem}_${index}${ext}`;
+  while (used.has(next)) {
+    index += 1;
+    next = `${stem}_${index}${ext}`;
+  }
+  used.add(next);
+  return next;
+};
+
+const downloadBlob = (blob, fileName) => {
+  const blobUrl = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = blobUrl;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(blobUrl), 1500);
+};
 
 const TEAM_TYPE_OPTIONS = [
   { value: "male", label: "Male" },
@@ -98,6 +156,8 @@ const Teams = () => {
   const [viewRow, setViewRow] = useState(null);
   const [viewLoading, setViewLoading] = useState(false);
   const [viewPlayer, setViewPlayer] = useState(null);
+  const [downloadingHd, setDownloadingHd] = useState(false);
+  const [hdDownloadError, setHdDownloadError] = useState("");
   const [editingPlayer, setEditingPlayer] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [accommodationTeam, setAccommodationTeam] = useState(null);
@@ -133,6 +193,7 @@ const Teams = () => {
     if (!row?.id) return;
     setViewPlayer(null);
     setViewRow(row);
+    setHdDownloadError("");
     setViewLoading(true);
     try {
       const full = await getTeam(row.id);
@@ -628,6 +689,44 @@ const Teams = () => {
       ]
     : [];
 
+  const downloadPlayerHdImages = async () => {
+    if (!viewRow || downloadingHd) return;
+    const playersWithHd = viewPlayers.filter((player) =>
+      String(player?.photoHd?.awsId || "").trim(),
+    );
+    if (!playersWithHd.length) {
+      setHdDownloadError("No HD player photos are available for this team.");
+      return;
+    }
+    setDownloadingHd(true);
+    setHdDownloadError("");
+    try {
+      const zip = new JSZip();
+      const used = new Set();
+      for (const player of playersWithHd) {
+        const blob = await fetchImageBlob(player.photoHd.awsId);
+        zip.file(playerHdFileName(player, used), blob);
+      }
+      const zipBlob = await zip.generateAsync({ type: "blob" });
+      downloadBlob(
+        zipBlob,
+        teamHdZipName(viewRow),
+      );
+      const missing = viewPlayers.length - playersWithHd.length;
+      if (missing > 0) {
+        setHdDownloadError(
+          `${missing} player${missing === 1 ? "" : "s"} ${
+            missing === 1 ? "has" : "have"
+          } no HD photo and ${missing === 1 ? "was" : "were"} skipped.`,
+        );
+      }
+    } catch {
+      setHdDownloadError("Could not download HD player photos.");
+    } finally {
+      setDownloadingHd(false);
+    }
+  };
+
   const viewPlayersContent = viewPlayers.length ? (
     <div className="grid gap-3 sm:grid-cols-2">
       {viewPlayers.map((player) => (
@@ -907,6 +1006,8 @@ const Teams = () => {
           setViewRow(null);
           setViewPlayer(null);
           setViewLoading(false);
+          setDownloadingHd(false);
+          setHdDownloadError("");
         }}
         title={viewRow?.teamName || "Team details"}
         badge={
@@ -931,6 +1032,20 @@ const Teams = () => {
         exportMeta={viewRecord?.meta || null}
         exportImages={viewRecord?.images || []}
         exportExtraTables={viewRecord?.extraTables || []}
+        footerNotice={viewLoading ? "" : hdDownloadError}
+        footerActions={
+          viewRow && !viewLoading ? (
+            <Button
+              variant="secondary"
+              loading={downloadingHd}
+              disabled={downloadingHd}
+              icon={<DownloadOutlinedIcon fontSize="small" />}
+              onClick={downloadPlayerHdImages}
+            >
+              Download Player Images
+            </Button>
+          ) : null
+        }
         stickyHeader
         inlineBadge
         maxWidth="760px"

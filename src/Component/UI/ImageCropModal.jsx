@@ -12,8 +12,10 @@ export default function ImageCropModal({
   aspect = 1,
   cropShape = "rect",
   confirmLabel = "Use photo",
+  quality = 0.92,
   onCancel,
   onConfirm,
+  onRetake,
 }) {
   const [crop, setCrop] = useState({ x: 0, y: 0 });
   const [zoom, setZoom] = useState(1);
@@ -43,6 +45,7 @@ export default function ImageCropModal({
         imageSrc,
         croppedAreaPixels,
         "cropped.jpg",
+        { quality },
       );
       await onConfirm?.(file);
     } catch (err) {
@@ -97,6 +100,11 @@ export default function ImageCropModal({
           <Button variant="secondary" onClick={onCancel} disabled={busy}>
             Cancel
           </Button>
+          {onRetake ? (
+            <Button variant="secondary" onClick={onRetake} disabled={busy}>
+              Retake
+            </Button>
+          ) : null}
           <Button onClick={handleConfirm} loading={busy}>
             {confirmLabel}
           </Button>

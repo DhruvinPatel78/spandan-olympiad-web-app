@@ -16,6 +16,7 @@ export { default as TableActions } from "./TableActions";
 export { default as DetailModal } from "./DetailModal";
 export { default as FormSectionHeading } from "./FormSectionHeading";
 export { default as ImageCropModal } from "./ImageCropModal";
+export { default as CameraCaptureModal } from "./CameraCaptureModal";
 export { default as ImageDropZone } from "./ImageDropZone";
 export { default as PlayerMobileCard } from "./PlayerMobileCard";
 export { default as PlayerSelectCard } from "./PlayerSelectCard";

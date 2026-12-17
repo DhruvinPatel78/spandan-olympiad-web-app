@@ -147,6 +147,7 @@ const AddTeam = () => {
   const [accommodations, setAccommodations] = useState([]);
   const [error, setError] = useState("");
   const [photo, setPhoto] = useState(emptyFileRef);
+  const [photoHd, setPhotoHd] = useState(emptyFileRef);
   const [photoPreview, setPhotoPreview] = useState("");
   const [photoFileName, setPhotoFileName] = useState("");
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
@@ -163,9 +164,11 @@ const AddTeam = () => {
 
   const savedRef = useRef(false);
   const photoRef = useRef(photo);
+  const photoHdRef = useRef(photoHd);
   const sessionUploadsRef = useRef(new Set());
-  const baselineRef = useRef({ photo: "" });
+  const baselineRef = useRef({ photo: "", photoHd: "" });
   photoRef.current = photo;
+  photoHdRef.current = photoHd;
 
   const closeCropModal = useCallback(() => {
     setCropState((prev) => {
@@ -354,6 +357,7 @@ const AddTeam = () => {
           .filter((item) => !isEmptyCaretaker(item)),
         players: selectedPlayers.map((player) => player.id),
         photo,
+        photoHd,
       };
 
       try {
@@ -364,6 +368,12 @@ const AddTeam = () => {
             baselineRef.current.photo !== (photo?.awsId || "")
           ) {
             await deleteImage(baselineRef.current.photo).catch(() => null);
+          }
+          if (
+            baselineRef.current.photoHd &&
+            baselineRef.current.photoHd !== (photoHd?.awsId || "")
+          ) {
+            await deleteImage(baselineRef.current.photoHd).catch(() => null);
           }
         } else {
           await addTeam(payload);
@@ -399,7 +409,11 @@ const AddTeam = () => {
           ? row.players.filter((player) => player && typeof player === "object")
           : [];
         const nextPhoto = normalizeFileRef(row?.photo);
-        baselineRef.current = { photo: nextPhoto.awsId || "" };
+        const nextPhotoHd = normalizeFileRef(row?.photoHd);
+        baselineRef.current = {
+          photo: nextPhoto.awsId || "",
+          photoHd: nextPhotoHd.awsId || "",
+        };
         sessionUploadsRef.current = new Set();
 
         formik.resetForm({
@@ -452,6 +466,7 @@ const AddTeam = () => {
           },
         });
         setPhoto(nextPhoto);
+        setPhotoHd(nextPhotoHd);
         setPhotoPreview(nextPhoto.url || "");
         setPhotoFileName(nextPhoto.name || "");
         setSelectedPlayers(players);
@@ -720,6 +735,14 @@ const AddTeam = () => {
         await deleteImage(previous.awsId).catch(() => null);
         sessionUploadsRef.current.delete(previous.awsId);
       }
+      const previousHd = photoHdRef.current;
+      if (
+        previousHd?.awsId &&
+        sessionUploadsRef.current.has(previousHd.awsId)
+      ) {
+        await deleteImage(previousHd.awsId).catch(() => null);
+        sessionUploadsRef.current.delete(previousHd.awsId);
+      }
 
       const uploaded = await uploadImage(file, {
         folder: "team_images",
@@ -727,17 +750,22 @@ const AddTeam = () => {
         onProgress: setPhotoProgress,
       });
       const data = uploaded?.data || emptyFileRef();
-      if (data.awsId) sessionUploadsRef.current.add(data.awsId);
-      setPhoto(data);
-      setPhotoFileName(data.name || buildTeamFileBase(formik.values));
-      if (data.url) {
+      const fileRef = normalizeFileRef(data);
+      const nextHd = normalizeFileRef(data.photoHd);
+      if (fileRef.awsId) sessionUploadsRef.current.add(fileRef.awsId);
+      if (nextHd.awsId) sessionUploadsRef.current.add(nextHd.awsId);
+      setPhoto(fileRef);
+      setPhotoHd(nextHd);
+      setPhotoFileName(fileRef.name || buildTeamFileBase(formik.values));
+      if (fileRef.url) {
         setPhotoPreview((prev) => {
           revokePreview(prev);
-          return data.url;
+          return fileRef.url;
         });
       }
     } catch (err) {
       setPhoto(previous || emptyFileRef());
+      setPhotoHd(photoHdRef.current || emptyFileRef());
       setPhotoPreview((prev) => {
         revokePreview(prev);
         return previous?.url || "";
@@ -752,7 +780,9 @@ const AddTeam = () => {
 
   const handleRemovePhoto = async () => {
     const current = photoRef.current;
+    const currentHd = photoHdRef.current;
     setPhoto(emptyFileRef());
+    setPhotoHd(emptyFileRef());
     setPhotoPreview((prev) => {
       revokePreview(prev);
       return "";
@@ -766,6 +796,15 @@ const AddTeam = () => {
       sessionUploadsRef.current.delete(current.awsId);
       if (current.awsId !== baselineRef.current.photo) {
         await deleteImage(current.awsId).catch(() => null);
+      }
+    }
+    if (
+      currentHd?.awsId &&
+      sessionUploadsRef.current.has(currentHd.awsId)
+    ) {
+      sessionUploadsRef.current.delete(currentHd.awsId);
+      if (currentHd.awsId !== baselineRef.current.photoHd) {
+        await deleteImage(currentHd.awsId).catch(() => null);
       }
     }
   };
