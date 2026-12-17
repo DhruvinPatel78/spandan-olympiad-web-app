@@ -536,11 +536,7 @@ const Visitors = ({ variant = "visitors" } = {}) => {
           message: "Enter a valid 10-digit mobile number",
           excludeEmptyString: true,
         }),
-      accommodation: Yup.string().when("hasAccommodation", {
-        is: true,
-        then: (schema) => schema.trim().required("Required"),
-        otherwise: (schema) => schema.trim(),
-      }),
+      accommodation: Yup.string().trim(),
       accommodationNote: Yup.string(),
       remarks: Yup.string(),
     }),
@@ -1648,7 +1644,6 @@ const Visitors = ({ variant = "visitors" } = {}) => {
                     formik.touched.accommodation && formik.errors.accommodation
                   }
                   noOptionsText="No accommodations available."
-                  required
                   disabled={formik.isSubmitting}
                 />
                 <CustomInput

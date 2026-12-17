@@ -49,6 +49,15 @@ export const toTimeInputValue = (value) => {
   return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
 };
 
+export const formatTravelTime = (value) => {
+  const hhmm = toTimeInputValue(value);
+  if (!hhmm) return "";
+  const [hours24, minutes] = hhmm.split(":").map(Number);
+  const meridiem = hours24 >= 12 ? "PM" : "AM";
+  const hours12 = hours24 % 12 || 12;
+  return `${String(hours12).padStart(2, "0")}:${String(minutes).padStart(2, "0")} ${meridiem}`;
+};
+
 export const emptyTravelFormValues = {
   dateOfArrival: "",
   timeOfArrival: "",

@@ -21,7 +21,6 @@ import {
   PlayerSelectCard,
   TeamCaptainControls,
   TeamPlayerPickerModal,
-  TravelFieldsGrid,
 } from "../../Component/UI";
 import { deleteImage, uploadImage } from "../../util/imageApi";
 import { getAllAccommodations } from "../../util/accommodationApi";
@@ -42,11 +41,6 @@ import {
   REGION_OPTIONS,
   getRegionCouncil,
 } from "../../util/locationOptions";
-import {
-  emptyTravelFormValues,
-  travelFormValuesFromRow,
-  travelPayloadFromValues,
-} from "../../util/travelUtils";
 
 const emptyForm = {
   teamName: "",
@@ -67,10 +61,19 @@ const emptyForm = {
   coachTShirtSize: "M",
   coachTShirtQuantity: 1,
   caretakers: [],
-  ...emptyTravelFormValues,
 };
 
-const emptyCaretaker = () => ({ name: "", number: "" });
+const emptyCaretaker = () => ({
+  name: "",
+  number: "",
+  tShirtSize: "",
+  tShirtQuantity: 1,
+});
+
+const isEmptyCaretaker = (item) =>
+  !String(item?.name || "").trim() &&
+  !String(item?.number || "").trim() &&
+  !String(item?.tShirtSize || "").trim();
 
 const T_SHIRT_OPTIONS = [
   "XS",
@@ -210,10 +213,7 @@ const AddTeam = () => {
       sport: Yup.string().required("Required"),
       sponsor: Yup.string(),
       hasAccommodation: Yup.boolean(),
-      accommodation: Yup.string().when("hasAccommodation", {
-        is: true,
-        then: (schema) => schema.required("Required"),
-      }),
+      accommodation: Yup.string(),
       accommodationNote: Yup.string(),
       region: Yup.string().required("Required"),
       council: Yup.string().required("Required"),
@@ -250,20 +250,26 @@ const AddTeam = () => {
         .nullable(),
       caretakers: Yup.array().of(
         Yup.object({
-          name: Yup.string().required("Required"),
-          number: Yup.string()
-            .matches(/^\d{10}$/, "Enter a valid 10-digit mobile number")
-            .required("Required"),
+          name: Yup.string(),
+          number: Yup.string().test(
+            "caretaker-number",
+            "Enter a valid 10-digit mobile number",
+            (value) => {
+              const number = String(value || "").trim();
+              return !number || /^\d{10}$/.test(number);
+            },
+          ),
+          tShirtSize: Yup.string(),
+          tShirtQuantity: Yup.number()
+            .transform((value, original) =>
+              original === "" || original == null ? undefined : value,
+            )
+            .typeError("Must be a number")
+            .integer("Must be a whole number")
+            .min(1, "Minimum is 1")
+            .nullable(),
         }),
       ),
-      dateOfArrival: Yup.string(),
-      timeOfArrival: Yup.string(),
-      modeOfTravel: Yup.string(),
-      arrivalStation: Yup.string(),
-      dateOfDeparture: Yup.string(),
-      timeOfDeparture: Yup.string(),
-      departureTravelMode: Yup.string(),
-      departureStation: Yup.string(),
     }),
     onSubmit: async (values, { setSubmitting }) => {
       setError("");
@@ -334,12 +340,18 @@ const AddTeam = () => {
           Math.floor(Number(values.coachTShirtQuantity) || 1),
         ),
         caretakers: (values.caretakers || [])
-          .map((item) => ({
-            name: toCapitalName(item?.name).trim(),
-            number: String(item?.number || "").trim(),
-          }))
-          .filter((item) => item.name || item.number),
-        ...travelPayloadFromValues(values),
+          .map((item) => {
+            const tShirtSize = String(item?.tShirtSize || "").trim();
+            return {
+              name: toCapitalName(item?.name).trim(),
+              number: String(item?.number || "").trim(),
+              tShirtSize,
+              tShirtQuantity: tShirtSize
+                ? Math.max(1, Math.floor(Number(item?.tShirtQuantity) || 1))
+                : 1,
+            };
+          })
+          .filter((item) => !isEmptyCaretaker(item)),
         players: selectedPlayers.map((player) => player.id),
         photo,
       };
@@ -425,12 +437,18 @@ const AddTeam = () => {
               Math.floor(Number(row?.coachTShirtQuantity) || 1),
             ),
             caretakers: Array.isArray(row?.caretakers)
-              ? row.caretakers.map((item) => ({
-                  name: toCapitalName(item?.name || ""),
-                  number: String(item?.number || ""),
-                }))
+              ? row.caretakers
+                  .map((item) => ({
+                    name: toCapitalName(item?.name || ""),
+                    number: String(item?.number || ""),
+                    tShirtSize: String(item?.tShirtSize || ""),
+                    tShirtQuantity: Math.max(
+                      1,
+                      Math.floor(Number(item?.tShirtQuantity) || 1),
+                    ),
+                  }))
+                  .filter((item) => !isEmptyCaretaker(item))
               : [],
-            ...travelFormValuesFromRow(row),
           },
         });
         setPhoto(nextPhoto);
@@ -938,7 +956,6 @@ const AddTeam = () => {
                       formik.errors.accommodation
                     }
                     noOptionsText="No accommodations. Add one from Teams > Accommodations."
-                    required
                   />
                   <CustomInput
                     label="Accommodation note"
@@ -1228,8 +1245,6 @@ const AddTeam = () => {
               />
             </div>
 
-            <TravelFieldsGrid formik={formik} disabled={formik.isSubmitting} />
-
             <div className="flex flex-col gap-3 rounded-2xl border border-line bg-surface-muted/60 p-3">
               <div className="flex items-center justify-between gap-2">
                 <p className="text-xl text-ink">Caretaker Info</p>
@@ -1238,8 +1253,12 @@ const AddTeam = () => {
                   aria-label="Add caretaker"
                   disabled={formik.isSubmitting}
                   onClick={() => {
+                    const rows = formik.values.caretakers || [];
+                    if (rows.length && isEmptyCaretaker(rows[rows.length - 1])) {
+                      return;
+                    }
                     formik.setFieldValue("caretakers", [
-                      ...(formik.values.caretakers || []),
+                      ...rows,
                       emptyCaretaker(),
                     ]);
                   }}
@@ -1256,6 +1275,12 @@ const AddTeam = () => {
                 const numberError =
                   formik.touched.caretakers?.[index]?.number &&
                   formik.errors.caretakers?.[index]?.number;
+                const sizeError =
+                  formik.touched.caretakers?.[index]?.tShirtSize &&
+                  formik.errors.caretakers?.[index]?.tShirtSize;
+                const quantityError =
+                  formik.touched.caretakers?.[index]?.tShirtQuantity &&
+                  formik.errors.caretakers?.[index]?.tShirtQuantity;
                 return (
                   <div key={index} className="flex items-start gap-2">
                     <div className="grid min-w-0 flex-1 gap-3 sm:grid-cols-2">
@@ -1272,7 +1297,6 @@ const AddTeam = () => {
                         onBlur={formik.handleBlur}
                         error={nameError}
                         helperText={nameError}
-                        required
                       />
                       <CustomInput
                         label="Caretaker number"
@@ -1293,7 +1317,68 @@ const AddTeam = () => {
                         onBlur={formik.handleBlur}
                         error={numberError}
                         helperText={numberError}
-                        required
+                      />
+                      <CustomSelect
+                        label="T-shirt size"
+                        name={`caretakers.${index}.tShirtSize`}
+                        value={caretaker.tShirtSize || ""}
+                        onChange={(event) => {
+                          const nextSize = event.target.value;
+                          formik.setFieldValue(
+                            `caretakers.${index}.tShirtSize`,
+                            nextSize,
+                          );
+                          if (!String(nextSize || "").trim()) {
+                            formik.setFieldValue(
+                              `caretakers.${index}.tShirtQuantity`,
+                              1,
+                            );
+                          }
+                        }}
+                        onBlur={formik.handleBlur}
+                        error={sizeError}
+                        helperText={sizeError}
+                        options={T_SHIRT_OPTIONS}
+                      />
+                      <CustomInput
+                        label="T-shirt Quantity"
+                        name={`caretakers.${index}.tShirtQuantity`}
+                        type="text"
+                        inputMode="numeric"
+                        value={caretaker.tShirtQuantity ?? 1}
+                        disabled={!String(caretaker.tShirtSize || "").trim()}
+                        onChange={(event) => {
+                          const digits = String(event.target.value || "").replace(
+                            /\D/g,
+                            "",
+                          );
+                          if (digits === "") {
+                            formik.setFieldValue(
+                              `caretakers.${index}.tShirtQuantity`,
+                              "",
+                            );
+                            return;
+                          }
+                          const next = Math.floor(Number(digits));
+                          formik.setFieldValue(
+                            `caretakers.${index}.tShirtQuantity`,
+                            Number.isFinite(next) ? Math.max(1, next) : 1,
+                          );
+                        }}
+                        onBlur={(event) => {
+                          formik.handleBlur(event);
+                          if (
+                            caretaker.tShirtQuantity === "" ||
+                            !Number.isFinite(Number(caretaker.tShirtQuantity))
+                          ) {
+                            formik.setFieldValue(
+                              `caretakers.${index}.tShirtQuantity`,
+                              1,
+                            );
+                          }
+                        }}
+                        error={quantityError}
+                        helperText={quantityError}
                       />
                     </div>
                     <button

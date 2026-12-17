@@ -9,6 +9,7 @@ import ForumOutlinedIcon from "@mui/icons-material/ForumOutlined";
 import PeopleAltOutlinedIcon from "@mui/icons-material/PeopleAltOutlined";
 import HistoryOutlinedIcon from "@mui/icons-material/HistoryOutlined";
 import HotelOutlinedIcon from "@mui/icons-material/HotelOutlined";
+import DirectionsBusOutlinedIcon from "@mui/icons-material/DirectionsBusOutlined";
 import EmojiEventsOutlinedIcon from "@mui/icons-material/EmojiEventsOutlined";
 import { PageShell } from "../../Component/layout";
 import { PageHeader, StatCard } from "../../Component/UI";
@@ -48,6 +49,7 @@ const Dashboard = () => {
     users: null,
     logs: null,
     sportsConvenors: null,
+    travel: null,
   });
   const [loading, setLoading] = useState(true);
 
@@ -66,6 +68,7 @@ const Dashboard = () => {
           users: null,
           logs: null,
           sportsConvenors: null,
+          travel: null,
         });
         setLoading(false);
         return undefined;
@@ -92,6 +95,7 @@ const Dashboard = () => {
           users: toCount(data.users),
           logs: toCount(data.logs),
           sportsConvenors: toCount(data.sportsConvenors),
+          travel: toCount(data.travel),
         });
       } catch {
         if (!cancelled) {
@@ -105,6 +109,7 @@ const Dashboard = () => {
             users: null,
             logs: null,
             sportsConvenors: null,
+            travel: null,
           });
         }
       } finally {
@@ -138,7 +143,7 @@ const Dashboard = () => {
         {
           title: "Members",
           value: formatCount(counts.sportsConvenors, loading),
-          icon: EmojiEventsOutlinedIcon,
+          icon: GroupsOutlinedIcon,
           onClick: () => navigate("/sports-convenors"),
         },
         {
@@ -166,15 +171,13 @@ const Dashboard = () => {
       });
     }
 
-    if (staff) {
-      cards.push({
-        title: "Meeting",
-        icon: ForumOutlinedIcon,
-        onClick: () => navigate("/meeting"),
-      });
-    }
-
     if (lodging) {
+      cards.push({
+        title: "Travel",
+        value: formatCount(counts.travel, loading),
+        icon: DirectionsBusOutlinedIcon,
+        onClick: () => navigate("/travel"),
+      });
       cards.push({
         title: "Visitors",
         value: formatCount(counts.visitors, loading),
@@ -192,6 +195,14 @@ const Dashboard = () => {
             value: formatCount(counts.visitorTypes.YUVASANGH, loading),
           },
         ],
+      });
+    }
+
+    if (staff) {
+      cards.push({
+        title: "Meeting",
+        icon: ForumOutlinedIcon,
+        onClick: () => navigate("/meeting"),
       });
     }
 
