@@ -29,6 +29,7 @@ import {
   buildUserRow,
   buildVisitorPdfSheets,
   buildVisitorRow,
+  sortVisitorsByArrivalAsc,
   buildTravelRow,
   recordsToSheets,
 } from "./exportRecords";
@@ -111,7 +112,7 @@ const EXPORT_MODULES = {
     maxRecords: 5000,
     columns: VISITOR_EXPORT_COLUMNS,
     buildRow: buildVisitorRow,
-    pdfHeader: "banner",
+    pdfHeader: "bar",
     excel: { sheetName: "Visitors", title: "Visitors Report" },
   },
   travel: {
@@ -121,7 +122,7 @@ const EXPORT_MODULES = {
     maxRecords: 5000,
     columns: TRAVEL_EXPORT_COLUMNS,
     buildRow: buildTravelRow,
-    pdfHeader: "banner",
+    pdfHeader: "bar",
     excel: { sheetName: "Travel", title: "Travel Report" },
   },
   meeting: {
@@ -241,7 +242,9 @@ export const runBulkExport = async ({
       throw new Error("The selected records could not be found. They may have been deleted.");
     }
   } else {
-    rows = await fetchAllPages(config.listFn, params, {
+    const listParams =
+      module === "visitors" ? { ...params, sortArrival: "asc" } : params;
+    rows = await fetchAllPages(config.listFn, listParams, {
       maxRecords,
       signal,
       onProgress: (done, total) => report("Fetching records", done, total),
@@ -251,6 +254,9 @@ export const runBulkExport = async ({
     }
   }
   throwIfAborted(signal);
+  if (module === "visitors") {
+    rows = sortVisitorsByArrivalAsc(rows);
+  }
 
   // 2. Build the file
   const generatedBy = user?.name || user?.userName || "Portal Staff";
@@ -365,7 +371,8 @@ export const runBulkExport = async ({
     const fileName = await exportSheetSectionsToPDF({
       sheets: buildVisitorPdfSheets(rows),
       subtitle: scopeLabel,
-      headerVariant: config.pdfHeader || "banner",
+      headerVariant: config.pdfHeader || "bar",
+      orientation: "landscape",
       fileBase,
       filtered,
       signal,
@@ -449,6 +456,7 @@ export const runBulkExport = async ({
       rows: mainSheet.rows,
       rowsPerPage: config.pdfRowsPerPage || 0,
       headerVariant: config.pdfHeader || "stadium",
+      orientation: module === "travel" ? "landscape" : "portrait",
       fileBase,
       filtered,
       generatedBy,

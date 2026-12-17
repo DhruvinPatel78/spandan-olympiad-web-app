@@ -68,6 +68,17 @@ export default function TravelMobileCard({
           <Field label={isDeparture ? "Departure Station" : "Arrival Station"}>
             {record?.station || "—"}
           </Field>
+          <Field label="No. of Members">
+            {record?.memberCount === 0 || record?.memberCount
+              ? record.memberCount
+              : "—"}
+          </Field>
+          <Field label="Contact Person Name">
+            {record?.contactPersonName || "—"}
+          </Field>
+          <Field label="Contact Person Number">
+            {record?.contactPersonNumber || "—"}
+          </Field>
           <Field label="Remarks">{record?.remarks || "—"}</Field>
         </div>
       </div>

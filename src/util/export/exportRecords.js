@@ -6,7 +6,11 @@ import {
   getRegionLabel,
 } from "../locationOptions";
 import { findPlayerIdByName } from "../teamCaptain";
-import { formatTravelTime } from "../travelUtils";
+import {
+  formatTravelTime,
+  toDateInputValue,
+  toTimeInputValue,
+} from "../travelUtils";
 
 /**
  * Single source of truth for the "details card" payload of every exportable module.
@@ -797,18 +801,32 @@ export const travelExportColumns = (tab = "arrival") =>
         { header: "#", key: "srNo", minWidth: 6, pdfWidth: 10 },
         { header: "Region", key: "region", minWidth: 22 },
         { header: "Mode of Travel", key: "modeOfTravel", minWidth: 18 },
-        { header: "Departure Date", key: "date", minWidth: 14 },
-        { header: "Departure Time", key: "time", minWidth: 12 },
+        { header: "Departure Date", key: "date", minWidth: 14, pdfWidth: 24 },
+        { header: "Departure Time", key: "time", minWidth: 12, pdfWidth: 22 },
         { header: "Departure Station", key: "station", minWidth: 16 },
+        { header: "No. of Members", key: "memberCount", minWidth: 12 },
+        { header: "Contact Person Name", key: "contactPersonName", minWidth: 20 },
+        {
+          header: "Contact Person Number",
+          key: "contactPersonNumber",
+          minWidth: 16,
+        },
         { header: "Remarks", key: "remarks", minWidth: 18 },
       ]
     : [
         { header: "#", key: "srNo", minWidth: 6, pdfWidth: 10 },
         { header: "Region", key: "region", minWidth: 22 },
         { header: "Mode of Travel", key: "modeOfTravel", minWidth: 18 },
-        { header: "Arrival Date", key: "date", minWidth: 14 },
-        { header: "Arrival Time", key: "time", minWidth: 12 },
+        { header: "Arrival Date", key: "date", minWidth: 14, pdfWidth: 24 },
+        { header: "Arrival Time", key: "time", minWidth: 12, pdfWidth: 22 },
         { header: "Arrival Station", key: "station", minWidth: 16 },
+        { header: "No. of Members", key: "memberCount", minWidth: 12 },
+        { header: "Contact Person Name", key: "contactPersonName", minWidth: 20 },
+        {
+          header: "Contact Person Number",
+          key: "contactPersonNumber",
+          minWidth: 16,
+        },
         { header: "Remarks", key: "remarks", minWidth: 18 },
       ];
 
@@ -821,6 +839,10 @@ export const buildTravelRow = (row, index) => ({
   date: formatTravelExportDate(row?.date),
   time: formatTravelTime(row?.time) || "—",
   station: row?.station || "—",
+  memberCount:
+    row?.memberCount === 0 || row?.memberCount ? row.memberCount : "—",
+  contactPersonName: row?.contactPersonName || "—",
+  contactPersonNumber: row?.contactPersonNumber || "—",
   remarks: row?.remarks || "—",
 });
 
@@ -830,6 +852,37 @@ const formatTravelDetails = ({ when, mode, station }) => {
   const parts = [when, mode, station].filter(Boolean);
   return parts.length ? parts.join("\n") : "—";
 };
+
+const visitorArrivalSeconds = (value) => {
+  const match = String(value || "")
+    .trim()
+    .match(/^\d{1,2}:\d{2}:(\d{2})/);
+  return match ? match[1] : "00";
+};
+
+const visitorArrivalSortKey = (visitor) => {
+  const date = toDateInputValue(visitor?.dateOfArrival);
+  if (!date) return "";
+  const time = toTimeInputValue(visitor?.timeOfArrival) || "00:00";
+  return `${date}T${time}:${visitorArrivalSeconds(visitor?.timeOfArrival)}`;
+};
+
+const compareRegisterId = (a, b) =>
+  String(a?.registerId || "").localeCompare(String(b?.registerId || ""), undefined, {
+    numeric: true,
+    sensitivity: "base",
+  });
+
+/** Visitor exports always follow arrival date, then arrival time, ascending. */
+export const sortVisitorsByArrivalAsc = (visitors = []) =>
+  [...visitors].sort((a, b) => {
+    const keyA = visitorArrivalSortKey(a);
+    const keyB = visitorArrivalSortKey(b);
+    if (!keyA && !keyB) return compareRegisterId(a, b);
+    if (!keyA) return 1;
+    if (!keyB) return -1;
+    return keyA.localeCompare(keyB) || compareRegisterId(a, b);
+  });
 
 export const buildVisitorRow = (visitor, index) => ({
   srNo: index + 1,
@@ -870,19 +923,19 @@ export const buildVisitorRow = (visitor, index) => ({
   }),
 });
 
-/** Visitor PDF only: no Member Type column; Register Id and City stay narrow. */
+/** Visitor PDF only: no Member Type column. Widths fill landscape A4. */
 export const VISITOR_PDF_COLUMNS = [
-  { header: "#", key: "srNo", minWidth: 6, pdfWidth: 8 },
-  { header: "Register Id", key: "registerId", minWidth: 12, pdfWidth: 14 },
-  { header: "Member Name", key: "memberName", minWidth: 28, pdfWidth: 44 },
-  { header: "Family Id", key: "familyId", minWidth: 12, pdfWidth: 14 },
-  { header: "Region", key: "region", minWidth: 10, pdfWidth: 12 },
-  { header: "City", key: "city", minWidth: 12, pdfWidth: 14 },
-  { header: "Mobile", key: "mobileNo", minWidth: 12, pdfWidth: 16 },
-  { header: "Designation", key: "membersDesignation", minWidth: 14, pdfWidth: 18 },
-  { header: "Accommodation", key: "accommodation", minWidth: 16, pdfWidth: 18 },
-  { header: "Arrival", key: "arrival", minWidth: 18, pdfWidth: 18 },
-  { header: "Departure", key: "departure", minWidth: 18, pdfWidth: 18 },
+  { header: "#", key: "srNo", minWidth: 6, pdfWidth: 10 },
+  { header: "Register Id", key: "registerId", minWidth: 12, pdfWidth: 18 },
+  { header: "Member Name", key: "memberName", minWidth: 28, pdfWidth: 48 },
+  { header: "Family Id", key: "familyId", minWidth: 12, pdfWidth: 18 },
+  { header: "Region", key: "region", minWidth: 16, pdfWidth: 36 },
+  { header: "City", key: "city", minWidth: 12, pdfWidth: 24 },
+  { header: "Mobile", key: "mobileNo", minWidth: 12, pdfWidth: 22 },
+  { header: "Designation", key: "membersDesignation", minWidth: 14, pdfWidth: 28 },
+  { header: "Accommodation", key: "accommodation", minWidth: 16, pdfWidth: 24 },
+  { header: "Arrival", key: "arrival", minWidth: 18, pdfWidth: 26 },
+  { header: "Departure", key: "departure", minWidth: 18, pdfWidth: 26 },
 ];
 
 const VISITOR_PDF_TITLES = [
@@ -891,30 +944,21 @@ const VISITOR_PDF_TITLES = [
   ["YUVASANGH", "ABKKP YUVASANGH"],
 ];
 
-/** First 3 letters of the region name, in capitals. */
-const regionInitials = (value) => {
-  const label = String(getRegionLabel(value) || "").trim();
-  const letters = label.replace(/[^A-Za-z]/g, "");
-  return letters.slice(0, 3).toUpperCase() || "—";
-};
-
 /** One PDF section per member type, each starting on its own page. */
 export const buildVisitorPdfSheets = (visitors = []) =>
   VISITOR_PDF_TITLES.map(([type, title]) => {
-    const group = visitors.filter(
-      (visitor) => String(visitor?.memberType || "").trim().toUpperCase() === type,
+    const group = sortVisitorsByArrivalAsc(
+      visitors.filter(
+        (visitor) => String(visitor?.memberType || "").trim().toUpperCase() === type,
+      ),
     );
     return {
       name: title,
       title,
-      keepEmpty: true,
       columns: VISITOR_PDF_COLUMNS,
-      rows: group.map((visitor, index) => ({
-        ...buildVisitorRow(visitor, index),
-        region: regionInitials(visitor?.regionName),
-      })),
+      rows: group.map((visitor, index) => buildVisitorRow(visitor, index)),
     };
-  });
+  }).filter((sheet) => sheet.rows.length);
 
 /** Meeting list export — same columns as the Meeting page (no check-in flag column). */
 export const MEETING_EXPORT_COLUMNS = [
