@@ -3,8 +3,10 @@ import { isIosDevice, isStandalonePwa } from "./pwaInstall";
 
 const KNOWN_IMAGE_FOLDERS = [
   "player_images",
+  "player_images_HD",
   "player_aadhaar",
   "team_images",
+  "team_images_HD",
   "spandan_images",
   "spandan_docs",
   "aadhar_docs",
