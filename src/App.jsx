@@ -29,6 +29,8 @@ const Events = lazy(() => import("./Pages/Events"));
 const EventForm = lazy(() => import("./Pages/Events/EventForm"));
 const Logs = lazy(() => import("./Pages/Logs"));
 const LogDetails = lazy(() => import("./Pages/Logs/Details"));
+const PublicMediaTeams = lazy(() => import("./Pages/PublicMedia"));
+const PublicMediaTeamPlayers = lazy(() => import("./Pages/PublicMedia/TeamPlayers"));
 
 const RootRedirect = () => {
   const { loggedIn } = useSelector((state) => state.auth);
@@ -65,6 +67,11 @@ function App() {
       <Suspense fallback={<PageLoader />}>
       <Routes>
         <Route path="/" element={<RootRedirect />} />
+        <Route path="/m/:token" element={<PublicMediaTeams />} />
+        <Route
+          path="/m/:token/teams/:teamId"
+          element={<PublicMediaTeamPlayers />}
+        />
         <Route path="/login" element={<Login />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route

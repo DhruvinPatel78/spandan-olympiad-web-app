@@ -38,4 +38,5 @@ export { default as EventCheckInModal } from "./EventCheckInModal";
 export { default as EventWinnerModal } from "./EventWinnerModal";
 export { default as EventDateWarningModal } from "./EventDateWarningModal";
 export { default as PhotoPreviewModal } from "./PhotoPreviewModal";
+export { default as MediaUploadModal } from "./MediaUploadModal";
 export { default as TravelFieldsGrid } from "./TravelFieldsGrid";

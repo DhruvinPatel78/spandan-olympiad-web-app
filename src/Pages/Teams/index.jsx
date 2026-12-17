@@ -9,6 +9,7 @@ import {
   CustomAutocomplete,
   DataTable,
   DetailModal,
+  MediaUploadModal,
   getDeleteDescription,
   PageHeader,
   PhotoPreviewModal,
@@ -106,6 +107,7 @@ const Teams = () => {
   const [sports, setSports] = useState([]);
   const [error, setError] = useState("");
   const [previewImage, setPreviewImage] = useState(null);
+  const [mediaOpen, setMediaOpen] = useState(false);
   const filtersRef = useRef(initialFilters);
     const {
         page,
@@ -772,14 +774,21 @@ const Teams = () => {
         title="Teams"
         description={`${total} total teams`}
         actions={
-          canAddTeam ? (
+          isAdmin || canAddTeam ? (
             <div className="flex flex-wrap gap-2">
-              <Button
-                icon={<AddIcon fontSize="small" />}
-                onClick={() => navigate("/teams/new")}
-              >
-                Add team
-              </Button>
+              {isAdmin ? (
+                <Button variant="secondary" onClick={() => setMediaOpen(true)}>
+                  Media Upload
+                </Button>
+              ) : null}
+              {canAddTeam ? (
+                <Button
+                  icon={<AddIcon fontSize="small" />}
+                  onClick={() => navigate("/teams/new")}
+                >
+                  Add team
+                </Button>
+              ) : null}
             </div>
           ) : undefined
         }
@@ -997,6 +1006,8 @@ const Teams = () => {
         image={previewImage}
         onClose={() => setPreviewImage(null)}
       />
+
+      <MediaUploadModal open={mediaOpen} onClose={() => setMediaOpen(false)} />
     </PageShell>
   );
 };
