@@ -20,42 +20,55 @@ export default function ExportProvider({ children }) {
 
   const [registration, setRegistrationState] = useState(null);
   const [job, setJob] = useState(null);
+  const [includeTeamPlayers, setIncludeTeamPlayers] = useState(true);
   const [notice, setNotice] = useState(null);
   const controllerRef = useRef(null);
   const lastProgressRef = useRef(0);
 
-  const setRegistration = useCallback((next) => setRegistrationState(next), []);
+  const setRegistration = useCallback((next) => {
+    setRegistrationState(next);
+    if (!next) setIncludeTeamPlayers(true);
+  }, []);
 
   const cancelExport = useCallback(() => {
     controllerRef.current?.abort();
   }, []);
 
-  const startExport = useCallback(async ({ registration: target, scope, format }) => {
-    if (controllerRef.current || !target) return;
-
-    const controller = new AbortController();
-    controllerRef.current = controller;
-    lastProgressRef.current = 0;
-    setNotice(null);
-    setJob({
-      module: target.module,
+  const startExport = useCallback(
+    async ({
+      registration: target,
       scope,
       format,
-      phase: "Starting",
-      done: 0,
-      total: 0,
-    });
+      includeTeamPlayers: includePlayersOverride,
+    }) => {
+      if (controllerRef.current || !target) return;
 
-    try {
-      const result = await runBulkExport({
+      const effectiveIncludePlayers =
+        includePlayersOverride ?? includeTeamPlayers;
+      const controller = new AbortController();
+      controllerRef.current = controller;
+      lastProgressRef.current = 0;
+      setNotice(null);
+      setJob({
         module: target.module,
         scope,
         format,
-        ids: target.selectedIds,
-        selectedRows: target.selectedRows,
-        params: target.params,
-        user: userRef.current,
-        signal: controller.signal,
+        phase: "Starting",
+        done: 0,
+        total: 0,
+      });
+
+      try {
+        const result = await runBulkExport({
+          module: target.module,
+          scope,
+          format,
+          ids: target.selectedIds,
+          selectedRows: target.selectedRows,
+          params: target.params,
+          user: userRef.current,
+          includeTeamPlayers: effectiveIncludePlayers,
+          signal: controller.signal,
         onProgress: (progress) => {
           const now = Date.now();
           const finished = progress.total > 0 && progress.done >= progress.total;
@@ -83,17 +96,27 @@ export default function ExportProvider({ children }) {
             "Could not generate the export file. Please try again.",
         });
       }
-    } finally {
-      controllerRef.current = null;
-      setJob(null);
-    }
-  }, []);
+      } finally {
+        controllerRef.current = null;
+        setJob(null);
+      }
+    },
+    [includeTeamPlayers],
+  );
 
   const actions = useMemo(
-    () => ({ setRegistration, startExport, cancelExport }),
+    () => ({
+      setRegistration,
+      setIncludeTeamPlayers,
+      startExport,
+      cancelExport,
+    }),
     [setRegistration, startExport, cancelExport],
   );
-  const state = useMemo(() => ({ registration, job }), [registration, job]);
+  const state = useMemo(
+    () => ({ registration, job, includeTeamPlayers }),
+    [registration, job, includeTeamPlayers],
+  );
 
   return (
     <ExportActionsContext.Provider value={actions}>
