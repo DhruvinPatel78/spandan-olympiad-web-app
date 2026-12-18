@@ -4,6 +4,7 @@ export const ROLE = {
   MANAGER: "manager",
   ACCOMMODATION_MANAGER: "accommodation_manager",
   SAMAJ: "samaj",
+  TRAVEL: "travel",
 };
 
 /** Roles selectable when creating/editing portal users. */
@@ -12,6 +13,7 @@ export const PORTAL_USER_ROLE_OPTIONS = [
   { value: ROLE.MANAGER, label: "Manager" },
   { value: ROLE.ACCOMMODATION_MANAGER, label: "Accommodation Manager" },
   { value: ROLE.SAMAJ, label: "Samaj" },
+  { value: ROLE.TRAVEL, label: "Travel" },
 ];
 
 export const normalizeRole = (role) => String(role || "").trim().toLowerCase();
@@ -24,6 +26,8 @@ export const isStaff = (role) => {
 };
 
 export const isSamaj = (role) => normalizeRole(role) === ROLE.SAMAJ;
+
+export const isTravel = (role) => normalizeRole(role) === ROLE.TRAVEL;
 
 /** Admin, manager, or accommodation manager. */
 export const canManageAccommodation = (role) => {
@@ -38,6 +42,10 @@ export const canManageAccommodation = (role) => {
 /** Accommodation roles plus Samaj (Visitors page only). */
 export const canAccessVisitors = (role) =>
   canManageAccommodation(role) || isSamaj(role);
+
+/** Accommodation roles plus Travel (Travel page only). */
+export const canAccessTravel = (role) =>
+  canManageAccommodation(role) || isTravel(role);
 
 export const roleLabel = (role) => {
   const value = normalizeRole(role);

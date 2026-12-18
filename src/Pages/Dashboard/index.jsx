@@ -16,6 +16,7 @@ import { PageShell } from "../../Component/layout";
 import { PageHeader, StatCard } from "../../Component/UI";
 import { getDashboardSummary } from "../../util/dashboardApi";
 import {
+  canAccessTravel,
   canAccessVisitors,
   canManageAccommodation,
   isAdmin as roleIsAdmin,
@@ -37,6 +38,7 @@ const Dashboard = () => {
   const lodging = canManageAccommodation(role);
   const visitorsOnly = roleIsSamaj(role);
   const visitorAccess = canAccessVisitors(role);
+  const travelAccess = canAccessTravel(role);
   const isAdmin = roleIsAdmin(role);
 
   const emptyVisitorTypes = {
@@ -63,7 +65,7 @@ const Dashboard = () => {
     let cancelled = false;
 
     const loadCounts = async () => {
-      if (!visitorAccess) {
+      if (!visitorAccess && !travelAccess) {
         setCounts({
           players: null,
           teams: null,
@@ -130,7 +132,7 @@ const Dashboard = () => {
     return () => {
       cancelled = true;
     };
-  }, [visitorAccess]);
+  }, [visitorAccess, travelAccess]);
 
   const summary = useMemo(() => {
     const cards = [];
@@ -186,7 +188,7 @@ const Dashboard = () => {
       });
     }
 
-    if (lodging) {
+    if (travelAccess) {
       cards.push({
         title: "Travel",
         value: formatCount(counts.travel, loading),
@@ -244,7 +246,7 @@ const Dashboard = () => {
     }
 
     return cards;
-  }, [counts, isAdmin, loading, lodging, navigate, staff, visitorAccess, visitorsOnly ]);
+  }, [counts, isAdmin, loading, lodging, navigate, staff, travelAccess, visitorAccess, visitorsOnly]);
 
   return (
     <PageShell>
