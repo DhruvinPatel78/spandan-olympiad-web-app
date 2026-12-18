@@ -20,6 +20,7 @@ import {
   TableActions,
   TshirtMobileCard,
 } from "../../Component/UI";
+import { StandaloneExportButton } from "../../Component/UI/ExportButton";
 import {
   addTshirt,
   deleteTshirts,
@@ -28,6 +29,7 @@ import {
 } from "../../util/tshirtApi";
 import { getRegionLabel, REGION_OPTIONS } from "../../util/locationOptions";
 import { isStaff } from "../../util/roles";
+import { useExportRegistration } from "../../util/export/exportContext";
 import usePagination, { getListSeed } from "../../util/usePagination";
 import useRowSelection from "../../util/useRowSelection";
 
@@ -107,6 +109,7 @@ const Tshirts = () => {
   const [q, setQ] = useState("");
   const [regions, setRegions] = useState([]);
   const [error, setError] = useState("");
+  const [appliedParams, setAppliedParams] = useState({});
   const {
     page,
     limit,
@@ -119,6 +122,13 @@ const Tshirts = () => {
     resetScroll,
   } = usePagination();
   const { selectedIds, setSelectedIds } = useRowSelection(rows);
+
+  useExportRegistration({
+    module: "tshirts",
+    selectedIds,
+    params: appliedParams,
+    total,
+  });
 
   const [formError, setFormError] = useState("");
   const [viewRow, setViewRow] = useState(null);
@@ -147,6 +157,7 @@ const Tshirts = () => {
           { setLoading },
         );
         if (result.aborted) return;
+        setAppliedParams(params);
         setRows(result.rows);
         setTotal(result.total);
       } catch (err) {
@@ -468,6 +479,22 @@ const Tshirts = () => {
       />
 
       <SearchToolbar
+        exportable
+        exportBefore={
+          <StandaloneExportButton
+            module="teamTshirts"
+            buttonLabel="Team Tshirts"
+            params={{
+              region: appliedParams.region,
+            }}
+            caption={
+              appliedParams.region
+                ? "Players, manager, coach & caretaker t-shirts for filtered regions"
+                : "Players, manager, coach & caretaker t-shirts for all teams"
+            }
+            className="max-md:w-full"
+          />
+        }
         mobileFilterModal
         activeFilterCount={regions.length}
         value={q}
