@@ -29,9 +29,27 @@ import {
 } from "../../util/tshirtApi";
 import { getRegionLabel, REGION_OPTIONS } from "../../util/locationOptions";
 import { isStaff } from "../../util/roles";
+import { formatTShirtLabel } from "../../util/export/exportRecords";
 import { useExportRegistration } from "../../util/export/exportContext";
 import usePagination, { getListSeed } from "../../util/usePagination";
 import useRowSelection from "../../util/useRowSelection";
+
+const TshirtSizeList = ({ entries }) => {
+  const list = normalizeTshirtEntries(entries);
+  if (!list.length) return "—";
+  return (
+    <div className="flex flex-wrap gap-2">
+      {list.map((entry, index) => (
+        <span
+          key={`${entry.tShirtSize}-${index}`}
+          className="inline-flex items-center rounded-lg border border-line bg-surface-muted px-2.5 py-1 text-sm font-semibold text-ink"
+        >
+          {formatTShirtLabel(entry.tShirtSize, entry.tShirtQuantity)}
+        </span>
+      ))}
+    </div>
+  );
+};
 
 const T_SHIRT_OPTIONS = [
   "XS",
@@ -411,56 +429,48 @@ const Tshirts = () => {
     },
   ];
 
+  const formatEntriesText = (entries) => {
+    const list = normalizeTshirtEntries(entries);
+    if (!list.length) return "—";
+    return list
+      .map((entry) => formatTShirtLabel(entry.tShirtSize, entry.tShirtQuantity))
+      .join(", ");
+  };
+
   const viewItems = viewRow
     ? [
         {
           label: "Region",
           value: getRegionLabel(viewRow.region) || viewRow.region,
+          fullWidth: true,
         },
-        ...(Array.isArray(viewRow.sponsorTshirts)
-          ? viewRow.sponsorTshirts
-          : []
-        ).flatMap((entry, index, list) => [
-          {
-            label:
-              list.length > 1
-                ? `Sponsor T-shirt ${index + 1} size`
-                : "Sponsor T-shirt size",
-            value: entry?.tShirtSize || "—",
-          },
-          {
-            label:
-              list.length > 1
-                ? `Sponsor T-shirt ${index + 1} Quantity`
-                : "Sponsor T-shirt Quantity",
-            value: entry?.tShirtSize
-              ? String(
-                  Math.max(1, Math.floor(Number(entry?.tShirtQuantity) || 1)),
-                )
-              : "—",
-          },
-        ]),
-        ...(Array.isArray(viewRow.extraTshirts) ? viewRow.extraTshirts : [])
-          .flatMap((entry, index, list) => [
-            {
-              label:
-                list.length > 1
-                  ? `Extra T-shirt ${index + 1} size`
-                  : "Extra T-shirt size",
-              value: entry?.tShirtSize || "—",
-            },
-            {
-              label:
-                list.length > 1
-                  ? `Extra T-shirt ${index + 1} Quantity`
-                  : "Extra T-shirt Quantity",
-              value: entry?.tShirtSize
-                ? String(
-                    Math.max(1, Math.floor(Number(entry?.tShirtQuantity) || 1)),
-                  )
-                : "—",
-            },
-          ]),
+        {
+          label: "Sponsor T-shirts",
+          value: <TshirtSizeList entries={viewRow.sponsorTshirts} />,
+          fullWidth: true,
+        },
+        {
+          label: "Extra T-shirts",
+          value: <TshirtSizeList entries={viewRow.extraTshirts} />,
+          fullWidth: true,
+        },
+      ]
+    : [];
+
+  const viewExportItems = viewRow
+    ? [
+        {
+          label: "Region",
+          value: getRegionLabel(viewRow.region) || viewRow.region,
+        },
+        {
+          label: "Sponsor T-shirts",
+          value: formatEntriesText(viewRow.sponsorTshirts),
+        },
+        {
+          label: "Extra T-shirts",
+          value: formatEntriesText(viewRow.extraTshirts),
+        },
       ]
     : [];
 
@@ -565,6 +575,7 @@ const Tshirts = () => {
             : "Tshirt details"
         }
         items={viewItems}
+        exportItems={viewExportItems}
       />
 
       <FormModal
