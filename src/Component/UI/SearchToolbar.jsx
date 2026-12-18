@@ -24,6 +24,8 @@ const SearchToolbar = ({
   activeFilterCount = 0,
   // Shows the Export button at the end of the card (page must call useExportRegistration).
   exportable = false,
+  // Optional controls rendered immediately before the main Export button.
+  exportBefore = null,
   children,
 }) => {
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -80,7 +82,12 @@ const SearchToolbar = ({
             />
           )}
           <FilterActions onSubmit={onApply} onReset={onReset} showReset />
-            {exportable ? <ExportButton className="max-md:w-full md:ml-auto" /> : null}
+          {exportable || exportBefore ? (
+            <div className="flex w-full flex-col gap-2 md:ml-auto md:w-auto md:flex-row md:items-center">
+              {exportBefore}
+              {exportable ? <ExportButton className="max-md:w-full" /> : null}
+            </div>
+          ) : null}
         </div>
 
       </div>

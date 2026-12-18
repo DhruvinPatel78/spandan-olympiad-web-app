@@ -7,11 +7,13 @@ import { listTeams } from "../teamApi";
 import { listUsers } from "../userApi";
 import { listVisitors } from "../visitorApi";
 import { listTravel } from "../travelApi";
+import { listTshirts } from "../tshirtApi";
 import {
   ACCOMMODATION_EXPORT_COLUMNS,
   ACCOMMODATION_TEAM_COLUMNS,
   ACCOMMODATION_VISITOR_COLUMNS,
   SPORTS_CONVENOR_EXPORT_COLUMNS,
+  TSHIRT_EXPORT_COLUMNS,
   TEAM_EXPORT_COLUMNS,
   USER_EXPORT_COLUMNS,
   TRAVEL_EXPORT_COLUMNS,
@@ -26,6 +28,9 @@ import {
   buildTeamSheets,
   buildTeamSportSections,
   buildSportsConvenorRow,
+  buildTshirtRow,
+  buildTeamTshirtSheets,
+  expandTeamsToTshirtRows,
   buildUserRow,
   buildVisitorPdfSheets,
   buildVisitorRow,
@@ -94,6 +99,27 @@ const EXPORT_MODULES = {
     buildRow: buildSportsConvenorRow,
     pdfHeader: "banner",
     excel: { sheetName: "Members", title: "Members Report" },
+  },
+  tshirts: {
+    label: "Tshirts",
+    kind: "table",
+    listFn: listTshirts,
+    maxRecords: 5000,
+    columns: TSHIRT_EXPORT_COLUMNS,
+    buildRow: buildTshirtRow,
+    pdfHeader: "bar",
+    pdfOrientation: "landscape",
+    excel: { sheetName: "Tshirts", title: "Tshirts Report" },
+  },
+  teamTshirts: {
+    label: "Team Tshirts",
+    kind: "sheets",
+    listFn: (params = {}) => listTeams({ ...params, includePlayers: 1 }),
+    maxRecords: 5000,
+    expandRows: expandTeamsToTshirtRows,
+    buildSheets: async (rows) => buildTeamTshirtSheets(rows),
+    pdfHeader: "bar",
+    pdfOrientation: "landscape",
   },
   users: {
     label: "Users",
@@ -256,6 +282,12 @@ export const runBulkExport = async ({
   throwIfAborted(signal);
   if (module === "visitors") {
     rows = sortVisitorsByArrivalAsc(rows);
+  }
+  if (typeof config.expandRows === "function") {
+    rows = config.expandRows(rows);
+    if (!rows.length) {
+      throw new Error(`There are no ${config.label.toLowerCase()} to export.`);
+    }
   }
 
   // 2. Build the file
@@ -440,6 +472,9 @@ export const runBulkExport = async ({
         sheets,
         subtitle: `${scopeLabel} • ${count} ${config.label}`,
         headerVariant: config.pdfHeader || "banner",
+        orientation:
+          config.pdfOrientation ||
+          (module === "travel" ? "landscape" : "portrait"),
         hideEventTitle: Boolean(config.hideEventTitle),
         fileBase,
         filtered,
@@ -456,7 +491,9 @@ export const runBulkExport = async ({
       rows: mainSheet.rows,
       rowsPerPage: config.pdfRowsPerPage || 0,
       headerVariant: config.pdfHeader || "stadium",
-      orientation: module === "travel" ? "landscape" : "portrait",
+      orientation:
+        config.pdfOrientation ||
+        (module === "travel" ? "landscape" : "portrait"),
       fileBase,
       filtered,
       generatedBy,

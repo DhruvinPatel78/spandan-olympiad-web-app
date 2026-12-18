@@ -1583,12 +1583,21 @@ const renderRowsTable = (
   const hasImageCol = columns.some((col) => col.type === "image");
 
   // Name column (first one after "#" / photo) is highlighted like the poster field labels.
+  // `pdfWidthPct` is a percent of the printable table width (sums should be 100).
+  const resolvePdfWidth = (col, fallback) => {
+    const pct = Number(col?.pdfWidthPct);
+    if (Number.isFinite(pct) && pct > 0) {
+      return Math.round((printableWidth * pct) / 100 * 100) / 100;
+    }
+    if (col?.pdfWidth) return col.pdfWidth;
+    return fallback;
+  };
   const columnStyles = {};
   columns.forEach((col, idx) => {
     if (col.key === "srNo") {
       // Wide enough for 2–3 digit serials without wrapping (e.g. 10 → "1\n0").
       columnStyles[idx] = {
-        cellWidth: col.pdfWidth || 10,
+        cellWidth: resolvePdfWidth(col, 10),
         halign: "center",
         overflow: "ellipsize",
       };
@@ -1596,12 +1605,13 @@ const renderRowsTable = (
     }
     if (col.type === "image") {
       columnStyles[idx] = {
-        cellWidth: col.pdfWidth || 14,
+        cellWidth: resolvePdfWidth(col, 14),
         halign: "center",
       };
       return;
     }
-    if (col.pdfWidth) columnStyles[idx] = { cellWidth: col.pdfWidth };
+    const width = resolvePdfWidth(col);
+    if (width) columnStyles[idx] = { cellWidth: width };
   });
   const nameIdx = columns.findIndex(
     (col) => col.key !== "srNo" && col.type !== "image",
@@ -2240,9 +2250,11 @@ export const exportSheetSectionsToPDF = async ({
     renderRowsTable(doc, {
       title: sectionTitle,
       // Meeting: right side = member count + Checked In / Not Checked In.
+      // Sheets may pass pillText to override the default member-count caption.
       pillText: hideEventTitle
         ? [memberCountText, section.statusLabel].filter(Boolean).join(" • ")
-        : [subtitle, `${count} ${count === 1 ? "member" : "members"}`]
+        : section.pillText ||
+          [subtitle, `${count} ${count === 1 ? "member" : "members"}`]
             .filter(Boolean)
             .join(" • "),
       columns: section.columns || [],

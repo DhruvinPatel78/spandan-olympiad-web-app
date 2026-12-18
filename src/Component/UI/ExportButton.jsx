@@ -20,6 +20,151 @@ const SectionTitle = ({ title, caption }) => (
   </div>
 );
 
+const exportButtonClass = (className = "") =>
+  `inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-line bg-white px-4 text-sm font-semibold text-primary transition-colors hover:border-primary hover:bg-primary-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25 md:h-10 ${className}`;
+
+const exportMenuSx = {
+  mt: 1,
+  "& .MuiPaper-root": {
+    borderRadius: "10px",
+    boxShadow: "0 8px 24px rgba(107, 26, 120, 0.12)",
+    minWidth: 260,
+    border: "1px solid #e8dde9",
+  },
+};
+
+/**
+ * Export control for a fixed module (does not use page registration).
+ * Used for secondary exports on a page, e.g. Team Tshirts on the Tshirts list.
+ */
+export function StandaloneExportButton({
+  module,
+  params = {},
+  total = null,
+  buttonLabel = "Export",
+  caption,
+  className = "",
+}) {
+  const { job } = useExportState();
+  const { startExport, cancelExport } = useExportActions();
+  const [anchorEl, setAnchorEl] = useState(null);
+
+  if (!isExportableModule(module)) return null;
+
+  const label = getExportModuleLabel(module);
+  const knownTotal = total == null ? null : Number(total) || 0;
+  const filtered = hasUserFilters(params);
+  const ownsJob = Boolean(job) && job.module === module;
+  const busy = ownsJob;
+  const percent =
+    busy && job?.total ? Math.min(100, Math.round((job.done / job.total) * 100)) : null;
+
+  const run = (format) => {
+    setAnchorEl(null);
+    startExport({
+      registration: {
+        module,
+        selectedIds: [],
+        selectedRows: [],
+        params,
+        total: knownTotal ?? 1,
+      },
+      scope: "all",
+      format,
+    });
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={(event) => setAnchorEl(event.currentTarget)}
+        disabled={Boolean(job) && !ownsJob}
+        aria-label={busy ? "Export in progress" : `Export ${label}`}
+        aria-haspopup="menu"
+        className={exportButtonClass(className)}
+      >
+        {busy ? (
+          <CircularProgress size={16} thickness={5} color="inherit" />
+        ) : (
+          <DownloadOutlinedIcon fontSize="small" />
+        )}
+        <span>
+          {busy
+            ? percent !== null
+              ? `${percent}%`
+              : "Exporting…"
+            : buttonLabel}
+        </span>
+        {!busy ? <KeyboardArrowDownIcon fontSize="small" className="-mr-1" /> : null}
+      </button>
+
+      <Menu
+        anchorEl={anchorEl}
+        open={Boolean(anchorEl)}
+        onClose={() => setAnchorEl(null)}
+        anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+        transformOrigin={{ vertical: "top", horizontal: "right" }}
+        sx={exportMenuSx}
+      >
+        {busy
+          ? [
+              <SectionTitle
+                key="progress"
+                title={`${job.phase}${job.total ? ` (${job.done}/${job.total})` : "…"}`}
+                caption={`All ${label} • ${job.format === "pdf" ? "PDF" : "Excel"}`}
+              />,
+              <Divider key="busy-divider" sx={{ my: 0.5 }} />,
+              <MenuItem
+                key="cancel"
+                onClick={() => {
+                  setAnchorEl(null);
+                  cancelExport();
+                }}
+                sx={{ minHeight: 42 }}
+              >
+                <ListItemIcon>
+                  <CancelOutlinedIcon fontSize="small" className="text-primary" />
+                </ListItemIcon>
+                <ListItemText
+                  primary="Cancel export"
+                  slotProps={{ primary: { fontSize: 14, fontWeight: 600 } }}
+                />
+              </MenuItem>,
+            ]
+          : [
+              <SectionTitle
+                key="selected-title"
+                title={`Export All${knownTotal ? ` (${knownTotal})` : ""}`}
+                caption={
+                  caption ||
+                  (filtered
+                    ? `All ${label.toLowerCase()} matching the current filters`
+                    : `All ${label.toLowerCase()} (no filters applied)`)
+                }
+              />,
+              ...FORMATS.map(({ id, label: formatLabel, Icon }) => (
+                <MenuItem
+                  key={id}
+                  disabled={knownTotal === 0}
+                  onClick={() => run(id)}
+                  sx={{ minHeight: 42, pl: 4 }}
+                >
+                  <ListItemIcon>
+                    <Icon fontSize="small" className="text-primary" />
+                  </ListItemIcon>
+                  <ListItemText
+                    primary={formatLabel}
+                    slotProps={{ primary: { fontSize: 14, fontWeight: 600 } }}
+                  />
+                </MenuItem>
+              )),
+            ]}
+      </Menu>
+    </>
+  );
+}
+
 /**
  * The Export control of a list page. It is rendered at the end of the page's filter
  * card (see `SearchToolbar`), is always enabled, and exports everything matching the
@@ -39,8 +184,10 @@ export default function ExportButton({ className = "" }) {
   const label = getExportModuleLabel(registration.module);
   const total = Number(registration.total) || 0;
   const filtered = hasUserFilters(registration.params);
-  const busy = Boolean(job);
-  const percent = job?.total ? Math.min(100, Math.round((job.done / job.total) * 100)) : null;
+  const ownsJob = Boolean(job) && job.module === registration.module;
+  const busy = ownsJob;
+  const percent =
+    busy && job?.total ? Math.min(100, Math.round((job.done / job.total) * 100)) : null;
 
   const run = (format) => {
     setAnchorEl(null);
@@ -52,9 +199,10 @@ export default function ExportButton({ className = "" }) {
       <button
         type="button"
         onClick={(event) => setAnchorEl(event.currentTarget)}
+        disabled={Boolean(job) && !ownsJob}
         aria-label={busy ? "Export in progress" : `Export ${label}`}
         aria-haspopup="menu"
-        className={`inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-line bg-white px-4 text-sm font-semibold text-primary transition-colors hover:border-primary hover:bg-primary-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25 md:h-10 ${className}`}
+        className={exportButtonClass(className)}
       >
         {busy ? <CircularProgress size={16} thickness={5} color="inherit" /> : <DownloadOutlinedIcon fontSize="small" />}
         <span>{busy ? (percent !== null ? `${percent}%` : "Exporting…") : "Export"}</span>
@@ -67,15 +215,7 @@ export default function ExportButton({ className = "" }) {
         onClose={() => setAnchorEl(null)}
         anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
         transformOrigin={{ vertical: "top", horizontal: "right" }}
-        sx={{
-          mt: 1,
-          "& .MuiPaper-root": {
-            borderRadius: "10px",
-            boxShadow: "0 8px 24px rgba(107, 26, 120, 0.12)",
-            minWidth: 260,
-            border: "1px solid #e8dde9",
-          },
-        }}
+        sx={exportMenuSx}
       >
         {busy
           ? [
