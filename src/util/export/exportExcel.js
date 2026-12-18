@@ -189,6 +189,10 @@ const buildDataSheet = ({
             const info = thumbMap.get(imageRefKey(row._imageRef));
             return info?.dataUrl ? "" : "—";
           }
+          if (c.blank) {
+            const value = row?.[c.key];
+            return value == null || value === "" ? "" : value;
+          }
           return row?.[c.key] ?? "—";
         });
       })

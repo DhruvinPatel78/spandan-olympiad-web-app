@@ -1561,10 +1561,13 @@ const renderRowsTable = (
     hideEventTitle = false,
     onPageDrawn,
     rowsPerPage = 0,
+    /** Shrink typography so the full table stays on one page (no overflow split). */
+    fitOnePage = false,
   },
 ) => {
   const margin = 8;
   const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
   const printableWidth = pageWidth - margin * 2;
   const useBanner = headerVariant === "banner";
   const useTitleBar = headerVariant === "bar";
@@ -1584,6 +1587,7 @@ const renderRowsTable = (
 
   // Name column (first one after "#" / photo) is highlighted like the poster field labels.
   // `pdfWidthPct` is a percent of the printable table width (sums should be 100).
+  // `fitContent` sizes a column to its longest cell/header text + 10px.
   const resolvePdfWidth = (col, fallback) => {
     const pct = Number(col?.pdfWidthPct);
     if (Number.isFinite(pct) && pct > 0) {
@@ -1592,6 +1596,56 @@ const renderRowsTable = (
     if (col?.pdfWidth) return col.pdfWidth;
     return fallback;
   };
+
+  // Size typography cleanly for A4 Portrait (194mm table width).
+  let bodyFontSize =
+    columns.length <= 6
+      ? 8.5
+      : columns.length <= 10
+        ? 7.2
+        : columns.length <= 12
+          ? 6.2
+          : 5.4;
+  let cellPadding =
+    columns.length <= 6
+      ? 2.6
+      : columns.length <= 10
+        ? 2.0
+        : columns.length <= 12
+          ? 1.5
+          : 1.2;
+
+  // Pack every row onto one page by shrinking font/padding (team roster pages).
+  if (fitOnePage && rows.length > 0) {
+    const availableH = Math.max(
+      48,
+      pageHeight - firstTop - STADIUM_BOTTOM_MARGIN - 1,
+    );
+    const estimate = (font, pad) => {
+      const headPad = Math.max(1, pad);
+      const headH = font + 0.5 + headPad * 2 + 2;
+      // Single-line ellipsized cells (see styles.overflow below).
+      const rowH = font * 0.45 + pad * 2 + 1.2;
+      return headH + rows.length * rowH;
+    };
+    while (
+      (bodyFontSize > 4.5 || cellPadding > 0.6) &&
+      estimate(bodyFontSize, cellPadding) > availableH
+    ) {
+      if (bodyFontSize > 4.5) bodyFontSize = Math.max(4.5, bodyFontSize - 0.35);
+      if (cellPadding > 0.6) cellPadding = Math.max(0.6, cellPadding - 0.18);
+      if (bodyFontSize <= 4.5 && cellPadding <= 0.6) break;
+    }
+  }
+
+  const headFontSize = Math.min(8.8, bodyFontSize + 0.5);
+  const PX_TO_MM = 25.4 / 96;
+  const FIT_CONTENT_PAD_MM = 10 * PX_TO_MM;
+
+  const nameIdx = columns.findIndex(
+    (col) => col.key !== "srNo" && col.type !== "image",
+  );
+
   const columnStyles = {};
   columns.forEach((col, idx) => {
     if (col.key === "srNo") {
@@ -1610,12 +1664,62 @@ const renderRowsTable = (
       };
       return;
     }
+    if (col.fitContent) {
+      const bold = idx === nameIdx;
+      doc.setFont("helvetica", bold ? "bold" : "normal");
+      doc.setFontSize(bodyFontSize);
+      let maxText = 0;
+      rows.forEach((row) => {
+        maxText = Math.max(
+          maxText,
+          doc.getTextWidth(String(row?.[col.key] ?? "")) || 0,
+        );
+      });
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(headFontSize);
+      maxText = Math.max(
+        maxText,
+        doc.getTextWidth(String(col.header || "")) || 0,
+      );
+      columnStyles[idx] = {
+        cellWidth:
+          Math.ceil((maxText + FIT_CONTENT_PAD_MM + cellPadding * 2) * 100) /
+          100,
+      };
+      return;
+    }
     const width = resolvePdfWidth(col);
     if (width) columnStyles[idx] = { cellWidth: width };
   });
-  const nameIdx = columns.findIndex(
-    (col) => col.key !== "srNo" && col.type !== "image",
+
+  // Give leftover table width to flexible columns so fitContent cols stay tight.
+  const assignedWidth = columns.reduce(
+    (sum, _col, idx) => sum + (Number(columnStyles[idx]?.cellWidth) || 0),
+    0,
   );
+  const flexIdxs = columns
+    .map((col, idx) =>
+      !col.fitContent &&
+      col.key !== "srNo" &&
+      col.type !== "image" &&
+      !col.pdfWidth &&
+      !col.pdfWidthPct
+        ? idx
+        : -1,
+    )
+    .filter((idx) => idx >= 0);
+  const leftover = printableWidth - assignedWidth;
+  if (flexIdxs.length && leftover > 0.5) {
+    const each = Math.floor((leftover / flexIdxs.length) * 100) / 100;
+    flexIdxs.forEach((idx) => {
+      columnStyles[idx] = {
+        ...columnStyles[idx],
+        cellWidth: Math.max(8, each),
+        halign: "center",
+      };
+    });
+  }
+
   if (nameIdx >= 0) {
     columnStyles[nameIdx] = {
       ...columnStyles[nameIdx],
@@ -1624,30 +1728,14 @@ const renderRowsTable = (
     };
   }
 
-  // Size typography cleanly for A4 Portrait (194mm table width).
-  const bodyFontSize =
-    columns.length <= 6
-      ? 8.5
-      : columns.length <= 10
-        ? 7.2
-        : columns.length <= 12
-          ? 6.2
-          : 5.4;
-  const cellPadding =
-    columns.length <= 6
-      ? 2.6
-      : columns.length <= 10
-        ? 2.0
-        : columns.length <= 12
-          ? 1.5
-          : 1.2;
-
   const rowChunks =
-    rowsPerPage > 0
-      ? Array.from({ length: Math.ceil(rows.length / rowsPerPage) }, (_, i) =>
-          rows.slice(i * rowsPerPage, (i + 1) * rowsPerPage),
-        )
-      : [rows];
+    fitOnePage
+      ? [rows]
+      : rowsPerPage > 0
+        ? Array.from({ length: Math.ceil(rows.length / rowsPerPage) }, (_, i) =>
+            rows.slice(i * rowsPerPage, (i + 1) * rowsPerPage),
+          )
+        : [rows];
   const minCellHeight = hasImageCol
     ? rowsPerPage > 0 && rowsPerPage <= 10
       ? 20.5
@@ -1678,17 +1766,25 @@ const renderRowsTable = (
             const info = thumbMap.get(imageRefKey(row[col.key]));
             return info?.dataUrl ? "" : "—";
           }
+          if (col.blank) {
+            const value = row[col.key];
+            return value == null || value === "" ? "" : String(value);
+          }
           return String(row[col.key] ?? "—") || "—";
         }),
       ),
       showHead: "everyPage",
       rowPageBreak: "avoid",
+      // Keep the whole roster on this page when fitOnePage is set.
+      ...(fitOnePage ? { pageBreak: "avoid" } : {}),
       theme: "grid",
       ...(useTitleBar ? OUTLINE_TABLE_STYLES : STADIUM_TABLE_STYLES),
       styles: {
         ...(useTitleBar ? OUTLINE_TABLE_STYLES.styles : STADIUM_TABLE_STYLES.styles),
         fontSize: bodyFontSize,
         cellPadding,
+        // Single-line cells keep row heights predictable for one-page fit.
+        ...(fitOnePage ? { overflow: "ellipsize" } : {}),
         ...(minCellHeight ? { minCellHeight } : {}),
       },
       headStyles: {
@@ -1696,7 +1792,7 @@ const renderRowsTable = (
           ? OUTLINE_TABLE_STYLES.headStyles
           : STADIUM_TABLE_STYLES.headStyles),
         fontSize: Math.min(8.8, bodyFontSize + 0.5),
-        cellPadding: Math.max(1.2, cellPadding),
+        cellPadding: Math.max(fitOnePage ? 0.9 : 1.2, cellPadding),
       },
       columnStyles,
       didDrawCell: (data) => {
@@ -2227,20 +2323,27 @@ export const exportSheetSectionsToPDF = async ({
   if (!sections.length) throw new Error("There are no records to export.");
   throwIfAborted(signal);
 
-  const landscape = String(orientation).toLowerCase() === "landscape";
+  const resolveOrientation = (section) => {
+    const value = String(section?.orientation || orientation || "portrait").toLowerCase();
+    return value === "landscape" ? "landscape" : "portrait";
+  };
+
   const [logoDataUrl, bannerDataUrl] = await Promise.all([
     headerVariant === "bar" ? Promise.resolve(null) : loadLogoDataUrl(),
     headerVariant === "banner" ? loadHeaderBannerDataUrl() : Promise.resolve(null),
   ]);
   throwIfAborted(signal);
 
-  const doc = landscape ? newLandscapeDoc() : newPortraitDoc();
+  const firstOrientation = resolveOrientation(sections[0]);
+  const doc =
+    firstOrientation === "landscape" ? newLandscapeDoc() : newPortraitDoc();
   const emptyThumbs = new Map();
 
   for (let i = 0; i < sections.length; i += 1) {
     throwIfAborted(signal);
     const section = sections[i];
-    if (i > 0) doc.addPage("a4", landscape ? "landscape" : "portrait");
+    const pageOrientation = resolveOrientation(section);
+    if (i > 0) doc.addPage("a4", pageOrientation);
     const count = section.rows.length;
     // Meeting: center the location title; other sheet exports keep section title.
     const sectionTitle = hideEventTitle
@@ -2264,6 +2367,7 @@ export const exportSheetSectionsToPDF = async ({
       bannerDataUrl,
       headerVariant,
       hideEventTitle,
+      fitOnePage: Boolean(section.fitOnePage),
     });
     if (typeof onProgress === "function") onProgress(i + 1, sections.length);
   }
