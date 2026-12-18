@@ -63,9 +63,16 @@ const emptyForm = {
   caretakers: [],
 };
 
+const GENDER_OPTIONS = [
+  { value: "male", label: "Male" },
+  { value: "female", label: "Female" },
+  { value: "other", label: "Other" },
+];
+
 const emptyCaretaker = () => ({
   name: "",
   number: "",
+  gender: "",
   tShirtSize: "",
   tShirtQuantity: 1,
 });
@@ -262,6 +269,10 @@ const AddTeam = () => {
               return !number || /^\d{10}$/.test(number);
             },
           ),
+          gender: Yup.string().oneOf(
+            ["", "male", "female", "other"],
+            "Select a valid gender",
+          ),
           tShirtSize: Yup.string(),
           tShirtQuantity: Yup.number()
             .transform((value, original) =>
@@ -345,9 +356,15 @@ const AddTeam = () => {
         caretakers: (values.caretakers || [])
           .map((item) => {
             const tShirtSize = String(item?.tShirtSize || "").trim();
+            const gender = String(item?.gender || "")
+              .trim()
+              .toLowerCase();
             return {
               name: toCapitalName(item?.name).trim(),
               number: String(item?.number || "").trim(),
+              gender: ["male", "female", "other"].includes(gender)
+                ? gender
+                : "",
               tShirtSize,
               tShirtQuantity: tShirtSize
                 ? Math.max(1, Math.floor(Number(item?.tShirtQuantity) || 1))
@@ -455,6 +472,9 @@ const AddTeam = () => {
                   .map((item) => ({
                     name: toCapitalName(item?.name || ""),
                     number: String(item?.number || ""),
+                    gender: String(item?.gender || "")
+                      .trim()
+                      .toLowerCase(),
                     tShirtSize: String(item?.tShirtSize || ""),
                     tShirtQuantity: Math.max(
                       1,
@@ -1314,6 +1334,9 @@ const AddTeam = () => {
                 const numberError =
                   formik.touched.caretakers?.[index]?.number &&
                   formik.errors.caretakers?.[index]?.number;
+                const genderError =
+                  formik.touched.caretakers?.[index]?.gender &&
+                  formik.errors.caretakers?.[index]?.gender;
                 const sizeError =
                   formik.touched.caretakers?.[index]?.tShirtSize &&
                   formik.errors.caretakers?.[index]?.tShirtSize;
@@ -1356,6 +1379,17 @@ const AddTeam = () => {
                         onBlur={formik.handleBlur}
                         error={numberError}
                         helperText={numberError}
+                      />
+                      <CustomSelect
+                        label="Gender"
+                        name={`caretakers.${index}.gender`}
+                        value={caretaker.gender || ""}
+                        onChange={formik.handleChange}
+                        onBlur={formik.handleBlur}
+                        error={genderError}
+                        helperText={genderError}
+                        options={GENDER_OPTIONS}
+                        placeholder="Select gender"
                       />
                       <CustomSelect
                         label="T-shirt size"

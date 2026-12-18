@@ -666,6 +666,13 @@ const Teams = () => {
             {
               label:
                 list.length > 1
+                  ? `Caretaker ${index + 1} gender`
+                  : "Caretaker gender",
+              value: toPascalCase(caretaker?.gender) || "—",
+            },
+            {
+              label:
+                list.length > 1
                   ? `Caretaker ${index + 1} T-shirt size`
                   : "Caretaker T-shirt size",
               value: caretaker?.tShirtSize || "—",

@@ -51,7 +51,11 @@ import {
 import usePagination, { getListSeed } from "../../util/usePagination";
 import useRowSelection from "../../util/useRowSelection";
 import { useExportRegistration } from "../../util/export/exportContext";
-import { canManageAccommodation, isStaff as roleIsStaff } from "../../util/roles";
+import {
+  canAccessVisitors,
+  isSamaj as roleIsSamaj,
+  isStaff as roleIsStaff,
+} from "../../util/roles";
 import {
   TRAVEL_MODE_OPTIONS,
   emptyTravelFormValues,
@@ -137,6 +141,10 @@ const MEMBER_TYPE_OPTIONS = [
   { value: "YUVASANGH", label: "YUVASANGH" },
 ];
 
+const SAMAJ_MEMBER_TYPE_OPTIONS = MEMBER_TYPE_OPTIONS.filter(
+  (option) => option.value !== "YUVASANGH",
+);
+
 const emptyForm = {
   registerId: "",
   memberType: "",
@@ -178,9 +186,13 @@ const Visitors = ({ variant = "visitors" } = {}) => {
   const { user: currentUser } = useSelector((state) => state.auth);
   const role = String(currentUser?.role || "").toLowerCase();
   const isAdmin = !isMeeting && role === "admin";
-  const isStaff = !isMeeting && canManageAccommodation(role);
-  const canAddVisitor = canManageAccommodation(role);
+  const isSamajUser = roleIsSamaj(role);
+  const isStaff = !isMeeting && canAccessVisitors(role);
+  const canAddVisitor = canAccessVisitors(role);
   const canImport = !isMeeting && roleIsStaff(role);
+  const memberTypeOptions = isSamajUser
+    ? SAMAJ_MEMBER_TYPE_OPTIONS
+    : MEMBER_TYPE_OPTIONS;
 
   const listSeed = getListSeed(listVisitors);
   const [rows, setRows] = useState(listSeed.rows);
@@ -1176,7 +1188,7 @@ const Visitors = ({ variant = "visitors" } = {}) => {
               label="Member Type"
               placeholder="All member types"
               value={filters.memberTypes}
-              options={MEMBER_TYPE_OPTIONS}
+              options={memberTypeOptions}
               onChange={handleMemberTypeFilter}
             />
           </>
@@ -1199,7 +1211,7 @@ const Visitors = ({ variant = "visitors" } = {}) => {
               label="Member Type"
               placeholder="All member types"
               value={filters.memberTypes || []}
-              options={MEMBER_TYPE_OPTIONS}
+              options={memberTypeOptions}
               onChange={handleMemberTypeFilter}
             />
             <CustomAutocomplete
@@ -1474,7 +1486,7 @@ const Visitors = ({ variant = "visitors" } = {}) => {
                   value={formik.values.memberType}
                   onChange={formik.handleChange}
                   onBlur={formik.handleBlur}
-                  options={MEMBER_TYPE_OPTIONS}
+                  options={memberTypeOptions}
                   placeholder="Select member type"
                   required
                   error={formik.touched.memberType && formik.errors.memberType}

@@ -70,7 +70,15 @@ export default function StatCard({
           </div>
         </div>
         {items.length ? (
-          <div className="grid grid-cols-3 gap-2 border-t border-line pt-3 md:gap-3">
+          <div
+            className={`grid gap-2 border-t border-line pt-3 md:gap-3 ${
+              items.length === 1
+                ? "grid-cols-1"
+                : items.length === 2
+                  ? "grid-cols-2"
+                  : "grid-cols-3"
+            }`}
+          >
             {items.map((item) => (
               <div
                 key={item.label}

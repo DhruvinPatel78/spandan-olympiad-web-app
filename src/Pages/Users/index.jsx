@@ -34,6 +34,10 @@ import {
   roleLabel,
 } from "../../util/roles";
 
+const PORTAL_USER_TYPES = PORTAL_USER_ROLE_OPTIONS.map(
+  (option) => option.value,
+);
+
 const buildAutoUserName = (firstName = "", lastName = "") => {
   const first = String(firstName || "").trim();
   const last = String(lastName || "").trim();
@@ -176,7 +180,7 @@ const Users = () => {
           .required("Required"),
         city: Yup.string().required("Required"),
         userType: Yup.string()
-          .oneOf(["admin", "manager", "accommodation_manager"])
+          .oneOf(PORTAL_USER_TYPES, "Select a valid user type")
           .required("Required"),
         password: editingRow
           ? Yup.string().test(
@@ -186,7 +190,7 @@ const Users = () => {
             )
           : Yup.string().min(6, "Min 6 characters").required("Required"),
       }),
-    [editingRow],
+    [editingRow, PORTAL_USER_TYPES],
   );
 
   const formik = useFormik({
