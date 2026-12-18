@@ -52,5 +52,12 @@ export const uploadPublicPlayerPhoto = async (
   return response.data;
 };
 
+export const deletePublicPlayerPhoto = async (token, teamId, playerId) => {
+  const response = await publicClient.delete(
+    `/region-media/public/${token}/teams/${teamId}/players/${playerId}/photo`,
+  );
+  return response.data;
+};
+
 export const regionMediaUrl = (token) =>
   `${window.location.origin}/m/${token}`;
