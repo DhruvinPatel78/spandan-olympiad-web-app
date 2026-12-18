@@ -12,7 +12,7 @@ export default function ImageCropModal({
   aspect = 1,
   cropShape = "rect",
   confirmLabel = "Use photo",
-  quality = 0.92,
+  quality = 1,
   onCancel,
   onConfirm,
   onRetake,

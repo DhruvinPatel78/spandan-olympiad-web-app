@@ -29,7 +29,7 @@ export async function getCroppedImageFile(
   {
     rotation = 0,
     mimeType = "image/jpeg",
-    quality = 0.92,
+    quality = 1,
   } = {},
 ) {
   const image = await createImage(imageSrc);
