@@ -770,15 +770,67 @@ export const buildTshirtRow = (row, index) => ({
   extraQty: sumTshirtEntries(row?.extraTshirts) || "—",
 });
 
+/** Flatten sponsor + extra entries into size/qty rows for region summary. */
+export const expandTshirtRecordsToSizeRows = (records = []) => {
+  const rows = [];
+  (Array.isArray(records) ? records : []).forEach((record) => {
+    const region = getRegionLabel(record?.region) || record?.region || "—";
+    const pushEntries = (list) => {
+      (Array.isArray(list) ? list : []).forEach((item) => {
+        const size = String(item?.tShirtSize || "").trim();
+        if (!size) return;
+        rows.push({
+          region,
+          tShirtSize: size,
+          tShirtQuantity: Math.max(
+            1,
+            Math.floor(Number(item?.tShirtQuantity) || 1),
+          ),
+        });
+      });
+    };
+    pushEntries(record?.sponsorTshirts);
+    pushEntries(record?.extraTshirts);
+  });
+  return rows;
+};
+
+export const buildTshirtSheets = (records = []) => {
+  const detailRows = (Array.isArray(records) ? records : []).map((row, index) =>
+    buildTshirtRow(row, index),
+  );
+  const detailSheet = {
+    name: "Tshirts",
+    title: "Tshirts Report",
+    columns: TSHIRT_EXPORT_COLUMNS,
+    rows: detailRows,
+    pillText: `${detailRows.length} ${
+      detailRows.length === 1 ? "record" : "records"
+    }`,
+  };
+  const summary = buildRegionSizeSummarySheet(
+    expandTshirtRecordsToSizeRows(records),
+    { title: "TSHIRT SUMMARY BY REGION" },
+  );
+  if (summary.rows.length) return [summary, detailSheet];
+  return [detailSheet];
+};
+
 /** Roster t-shirt report: one row per player / manager / coach / caretaker. */
+/** Per-team page columns (region + team name live in the page title). */
 export const TEAM_TSHIRT_EXPORT_COLUMNS = [
-  { header: "Sr No.", key: "srNo", minWidth: 6, pdfWidthPct: 5 },
-  { header: "Region", key: "region", minWidth: 22, pdfWidthPct: 22 },
-  { header: "Team Name", key: "teamName", minWidth: 20, pdfWidthPct: 20 },
-  { header: "Name", key: "name", minWidth: 20, pdfWidthPct: 21 },
+  { header: "Sr No.", key: "srNo", minWidth: 8, pdfWidthPct: 8 },
+  { header: "Name", key: "name", minWidth: 28, pdfWidthPct: 36 },
   { header: "Role", key: "role", minWidth: 12, pdfWidthPct: 12 },
   { header: "T-shirt size", key: "tShirtSize", minWidth: 12, pdfWidthPct: 12 },
-  { header: "Quantity", key: "tShirtQuantity", minWidth: 10, pdfWidthPct: 8 },
+  { header: "Quantity", key: "tShirtQuantity", minWidth: 10, pdfWidthPct: 9 },
+  {
+    header: "Remarks",
+    key: "remarks",
+    minWidth: 14,
+    pdfWidthPct: 23,
+    blank: true,
+  },
 ];
 
 const pushTeamTshirtPerson = (rows, { region, teamName, role, name, size, quantity }) => {
@@ -851,13 +903,34 @@ export const expandTeamsToTshirtRows = (teams = []) => {
 
 export const buildTeamTshirtRow = (row, index) => ({
   srNo: index + 1,
-  region: row?.region || "—",
-  teamName: row?.teamName || "—",
-  role: row?.role || "—",
   name: row?.name || "—",
+  role: row?.role || "—",
   tShirtSize: row?.tShirtSize || "—",
   tShirtQuantity: row?.tShirtQuantity ?? "—",
+  remarks: "",
 });
+
+const uniqueExcelSheetName = (base, used) => {
+  const clean =
+    String(base || "Team")
+      .replace(/[\\/?*[\]:]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 31) || "Team";
+  if (!used.has(clean.toLowerCase())) {
+    used.add(clean.toLowerCase());
+    return clean;
+  }
+  for (let i = 2; i < 1000; i += 1) {
+    const suffix = ` ${i}`;
+    const next = `${clean.slice(0, Math.max(1, 31 - suffix.length))}${suffix}`;
+    if (!used.has(next.toLowerCase())) {
+      used.add(next.toLowerCase());
+      return next;
+    }
+  }
+  return clean;
+};
 
 const TSHIRT_SIZE_ORDER = [
   "XS",
@@ -889,14 +962,18 @@ const sortTshirtSizes = (sizes = []) => {
   });
 };
 
-/** Region × size pivot + final Total row for Team Tshirts exports.
+/** Region × size pivot + final Total row.
  * Size columns are only sizes that appear with quantity > 0 in the data.
+ * Expects rows shaped like `{ region, tShirtSize, tShirtQuantity }`.
  */
-export const buildTeamTshirtSummarySheet = (personRows = []) => {
+export const buildRegionSizeSummarySheet = (
+  sizeRows = [],
+  { title = "TSHIRT SUMMARY BY REGION" } = {},
+) => {
   const byRegion = new Map();
   const sizeTotals = new Map();
 
-  (Array.isArray(personRows) ? personRows : []).forEach((row) => {
+  (Array.isArray(sizeRows) ? sizeRows : []).forEach((row) => {
     const size = String(row?.tShirtSize || "")
       .trim()
       .toUpperCase();
@@ -916,38 +993,53 @@ export const buildTeamTshirtSummarySheet = (personRows = []) => {
       .filter(([, qty]) => qty > 0)
       .map(([size]) => size),
   );
+
+  const regionNames = [...byRegion.keys()].sort((a, b) =>
+    a.localeCompare(b, undefined, { sensitivity: "base" }),
+  );
+
+  const maxRegionChars = Math.max(
+    "Region".length,
+    "Total".length,
+    ...regionNames.map((name) => String(name).length),
+    6,
+  );
+  const regionExcelWidth = Math.max(12, maxRegionChars + 2);
+
   if (!sizes.length) {
     return {
       name: "Summary",
-      title: "TEAM TSHIRT SUMMARY BY REGION",
+      title,
       pillText: "No tshirt sizes",
       columns: [
-        { header: "Region", key: "region", minWidth: 28, pdfWidthPct: 70 },
-        { header: "Total", key: "total", minWidth: 10, pdfWidthPct: 30 },
+        {
+          header: "Region",
+          key: "region",
+          minWidth: regionExcelWidth,
+          fitContent: true,
+        },
+        { header: "Total", key: "total", minWidth: 10, pdfWidth: 14 },
       ],
       rows: [],
     };
   }
 
-  const sizeShare = Math.floor(62 / sizes.length);
-  const usedBySizes = sizeShare * sizes.length;
-  const regionPct = Math.max(18, 100 - usedBySizes - 10);
-  const totalPct = Math.max(8, 100 - regionPct - usedBySizes);
-
+  // Region width is measured from text at PDF render time (longest name + 10px).
+  // Size columns share whatever space remains.
   const columns = [
-    { header: "Region", key: "region", minWidth: 28, pdfWidthPct: regionPct },
+    {
+      header: "Region",
+      key: "region",
+      minWidth: regionExcelWidth,
+      fitContent: true,
+    },
     ...sizes.map((size) => ({
       header: size,
       key: `size_${size}`,
       minWidth: 8,
-      pdfWidthPct: sizeShare,
     })),
-    { header: "Total", key: "total", minWidth: 10, pdfWidthPct: totalPct },
+    { header: "Total", key: "total", minWidth: 10, pdfWidth: 14 },
   ];
-
-  const regionNames = [...byRegion.keys()].sort((a, b) =>
-    a.localeCompare(b, undefined, { sensitivity: "base" }),
-  );
 
   const rows = regionNames.map((region) => {
     const regionSizes = byRegion.get(region) || new Map();
@@ -974,7 +1066,7 @@ export const buildTeamTshirtSummarySheet = (personRows = []) => {
 
   return {
     name: "Summary",
-    title: "TEAM TSHIRT SUMMARY BY REGION",
+    title,
     pillText: `${regionNames.length} ${
       regionNames.length === 1 ? "region" : "regions"
     } • ${grandTotal} tshirts`,
@@ -983,22 +1075,65 @@ export const buildTeamTshirtSummarySheet = (personRows = []) => {
   };
 };
 
-export const buildTeamTshirtSheets = (personRows = []) => {
-  const detailRows = (Array.isArray(personRows) ? personRows : []).map(
-    (row, index) => buildTeamTshirtRow(row, index),
+export const buildTeamTshirtSummarySheet = (personRows = []) =>
+  buildRegionSizeSummarySheet(personRows, {
+    title: "TEAM TSHIRT SUMMARY BY REGION",
+  });
+
+/** Summary first, then one page/sheet per team, grouped by region. */
+export const buildTeamTshirtSheets = (teams = []) => {
+  const list = Array.isArray(teams) ? teams : [];
+  const allPersonRows = expandTeamsToTshirtRows(list);
+  const sheets = [];
+
+  const summary = buildTeamTshirtSummarySheet(allPersonRows);
+  if (summary.rows.length) {
+    sheets.push({ ...summary, orientation: "landscape" });
+  }
+
+  const byRegion = new Map();
+  list.forEach((team) => {
+    const region = getRegionLabel(team?.region) || team?.region || "—";
+    if (!byRegion.has(region)) byRegion.set(region, []);
+    byRegion.get(region).push(team);
+  });
+
+  const regionNames = [...byRegion.keys()].sort((a, b) =>
+    a.localeCompare(b, undefined, { sensitivity: "base" }),
   );
-  const detailSheet = {
-    name: "Team Tshirts",
-    title: "Team Tshirts Report",
-    columns: TEAM_TSHIRT_EXPORT_COLUMNS,
-    rows: detailRows,
-    pillText: `${detailRows.length} ${
-      detailRows.length === 1 ? "record" : "records"
-    }`,
-  };
-  const summary = buildTeamTshirtSummarySheet(personRows);
-  if (summary.rows.length) return [summary, detailSheet];
-  return [detailSheet];
+  const usedSheetNames = new Set(
+    sheets.map((sheet) => String(sheet.name || "").toLowerCase()),
+  );
+
+  regionNames.forEach((region) => {
+    const regionTeams = [...(byRegion.get(region) || [])].sort((a, b) =>
+      String(a?.teamName || "").localeCompare(String(b?.teamName || ""), undefined, {
+        sensitivity: "base",
+      }),
+    );
+    const teamCount = regionTeams.length;
+    regionTeams.forEach((team, index) => {
+      const teamName = String(team?.teamName || "").trim() || "Team";
+      const personRows = expandTeamsToTshirtRows([team]).map((row, rowIndex) =>
+        buildTeamTshirtRow(row, rowIndex),
+      );
+      if (!personRows.length) return;
+      const regionCode = getRegionCode(team?.region) || region;
+      sheets.push({
+        name: uniqueExcelSheetName(`${regionCode} ${teamName}`, usedSheetNames),
+        title: teamName,
+        pillText: `${region} • Team ${index + 1} of ${teamCount} • ${
+          personRows.length
+        } ${personRows.length === 1 ? "record" : "records"}`,
+        columns: TEAM_TSHIRT_EXPORT_COLUMNS,
+        rows: personRows,
+        fitOnePage: true,
+        orientation: "portrait",
+      });
+    });
+  });
+
+  return sheets;
 };
 
 export const USER_EXPORT_COLUMNS = [
