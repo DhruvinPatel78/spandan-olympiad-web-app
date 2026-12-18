@@ -16,8 +16,10 @@ import { PageShell } from "../../Component/layout";
 import { PageHeader, StatCard } from "../../Component/UI";
 import { getDashboardSummary } from "../../util/dashboardApi";
 import {
+  canAccessVisitors,
   canManageAccommodation,
   isAdmin as roleIsAdmin,
+  isSamaj as roleIsSamaj,
   isStaff,
 } from "../../util/roles";
 
@@ -33,6 +35,8 @@ const Dashboard = () => {
   const role = user?.role;
   const staff = isStaff(role);
   const lodging = canManageAccommodation(role);
+  const visitorsOnly = roleIsSamaj(role);
+  const visitorAccess = canAccessVisitors(role);
   const isAdmin = roleIsAdmin(role);
 
   const emptyVisitorTypes = {
@@ -59,7 +63,7 @@ const Dashboard = () => {
     let cancelled = false;
 
     const loadCounts = async () => {
-      if (!lodging && !staff) {
+      if (!visitorAccess) {
         setCounts({
           players: null,
           teams: null,
@@ -126,7 +130,7 @@ const Dashboard = () => {
     return () => {
       cancelled = true;
     };
-  }, [lodging, staff]);
+  }, [visitorAccess]);
 
   const summary = useMemo(() => {
     const cards = [];
@@ -189,23 +193,29 @@ const Dashboard = () => {
         icon: DirectionsBusOutlinedIcon,
         onClick: () => navigate("/travel"),
       });
+    }
+
+    if (visitorAccess) {
+      const visitorBreakdown = [
+        { label: "Samaj", value: formatCount(counts.visitorTypes.SAMAJ, loading) },
+        {
+          label: "Mahila",
+          value: formatCount(counts.visitorTypes.MAHILASANGH, loading),
+        },
+      ];
+      if (!visitorsOnly) {
+        visitorBreakdown.push({
+          label: "Yuvasangh",
+          value: formatCount(counts.visitorTypes.YUVASANGH, loading),
+        });
+      }
       cards.push({
         title: "Visitors",
         value: formatCount(counts.visitors, loading),
         icon: VisibilityOutlinedIcon,
         onClick: () => navigate("/visitors"),
         wide: true,
-        breakdown: [
-          { label: "Samaj", value: formatCount(counts.visitorTypes.SAMAJ, loading) },
-          {
-            label: "Mahila",
-            value: formatCount(counts.visitorTypes.MAHILASANGH, loading),
-          },
-          {
-            label: "Yuvasangh",
-            value: formatCount(counts.visitorTypes.YUVASANGH, loading),
-          },
-        ],
+        breakdown: visitorBreakdown,
       });
     }
 
@@ -234,7 +244,7 @@ const Dashboard = () => {
     }
 
     return cards;
-  }, [counts, isAdmin, loading, lodging, navigate, staff]);
+  }, [counts, isAdmin, loading, lodging, navigate, staff, visitorAccess, visitorsOnly ]);
 
   return (
     <PageShell>
