@@ -1,6 +1,7 @@
 export const TRAVEL_MODE_OPTIONS = [
   "By Air/Flights",
   "By Private Bus",
+  "By Gov/Luxury Bus",
   "By Private Car",
   "By Trains/Rail",
 ].map((mode) => ({ value: mode, label: mode, name: mode }));
