@@ -18,6 +18,7 @@ import {
   TRAVEL_EXPORT_COLUMNS,
   travelExportColumns,
   VISITOR_EXPORT_COLUMNS,
+  visitorExportColumns,
   buildAccommodationReport,
   buildAccommodationSheets,
   buildEventScheduleSections,
@@ -33,6 +34,7 @@ import {
   buildVisitorPdfSheets,
   buildVisitorRow,
   sortVisitorsByArrivalAsc,
+  sortVisitorsByDepartureAsc,
   buildTravelRow,
   recordsToSheets,
 } from "./exportRecords";
@@ -272,8 +274,19 @@ export const runBulkExport = async ({
       throw new Error("The selected records could not be found. They may have been deleted.");
     }
   } else {
+    const visitorTravelTab =
+      module === "visitors" &&
+      ["arrival", "departure"].includes(
+        String(params?.travel || "").toLowerCase(),
+      )
+        ? String(params.travel).toLowerCase()
+        : "";
     const listParams =
-      module === "visitors" ? { ...params, sortArrival: "asc" } : params;
+      module === "visitors"
+        ? visitorTravelTab
+          ? { ...params, travel: visitorTravelTab, sortTravel: "asc" }
+          : { ...params, sortArrival: "asc" }
+        : params;
     rows = await fetchAllPages(config.listFn, listParams, {
       maxRecords,
       signal,
@@ -284,8 +297,16 @@ export const runBulkExport = async ({
     }
   }
   throwIfAborted(signal);
+  const visitorTravelTab =
+    module === "visitors" &&
+    ["arrival", "departure"].includes(String(params?.travel || "").toLowerCase())
+      ? String(params.travel).toLowerCase()
+      : "";
   if (module === "visitors") {
-    rows = sortVisitorsByArrivalAsc(rows);
+    rows =
+      visitorTravelTab === "departure"
+        ? sortVisitorsByDepartureAsc(rows)
+        : sortVisitorsByArrivalAsc(rows);
   }
   if (typeof config.expandRows === "function") {
     rows = config.expandRows(rows);
@@ -408,7 +429,7 @@ export const runBulkExport = async ({
   if (isPdf && module === "visitors") {
     const { exportSheetSectionsToPDF } = await import("./exportPDF");
     const fileName = await exportSheetSectionsToPDF({
-      sheets: buildVisitorPdfSheets(rows),
+      sheets: buildVisitorPdfSheets(rows, visitorTravelTab),
       subtitle: scopeLabel,
       headerVariant: config.pdfHeader || "bar",
       orientation: "landscape",
@@ -463,7 +484,9 @@ export const runBulkExport = async ({
         columns:
           module === "travel"
             ? travelExportColumns(travelTab)
-            : config.columns,
+            : module === "visitors"
+              ? visitorExportColumns(visitorTravelTab)
+              : config.columns,
         rows: rows.map((row, index) => config.buildRow(row, index)),
         centerCols: [0],
       },

@@ -39,9 +39,9 @@ export const canManageAccommodation = (role) => {
   );
 };
 
-/** Accommodation roles plus Samaj (Visitors page only). */
+/** Accommodation roles plus Samaj and Travel. */
 export const canAccessVisitors = (role) =>
-  canManageAccommodation(role) || isSamaj(role);
+  canManageAccommodation(role) || isSamaj(role) || isTravel(role);
 
 /** Accommodation roles plus Travel (Travel page only). */
 export const canAccessTravel = (role) =>

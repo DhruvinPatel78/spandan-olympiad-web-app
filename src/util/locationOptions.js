@@ -175,6 +175,30 @@ export const getRegionLabel = (code) =>
 export const getRegionCode = (code) =>
   getRegion(code)?.code || String(code || "").trim();
 
+/** Region short name from a code or a stored full region label. */
+export const getRegionShortName = (value) => {
+  const text = String(value || "").trim();
+  if (!text) return "";
+  const direct = getRegion(text);
+  if (direct?.code) return direct.code;
+  const byLabel = Object.values(REGION_DATA).find(
+    (region) => String(region.label).toLowerCase() === text.toLowerCase(),
+  );
+  if (byLabel?.code) return byLabel.code;
+  const byNamePart = Object.values(REGION_DATA).find((region) => {
+    const namePart = String(region.label)
+      .split(" - ")
+      .slice(1)
+      .join(" - ")
+      .trim()
+      .toLowerCase();
+    return namePart && namePart === text.toLowerCase();
+  });
+  if (byNamePart?.code) return byNamePart.code;
+  const prefix = text.split(" - ")[0].trim().toUpperCase();
+  return REGION_DATA[prefix]?.code || text;
+};
+
 export const getCouncil = (name) => {
   const key = String(name || "").trim().toUpperCase();
   return COUNCIL_DATA[key] || null;
