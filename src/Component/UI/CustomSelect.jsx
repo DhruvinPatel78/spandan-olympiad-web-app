@@ -1,5 +1,7 @@
 import { MenuItem, TextField } from "@mui/material";
 
+const ACTION_VALUE = "__custom_select_action__";
+
 const CustomSelect = ({
   label,
   name,
@@ -12,13 +14,21 @@ const CustomSelect = ({
   disabled = false,
   required = false,
   placeholder = "Select",
+  actionLabel,
+  onAction,
 }) => (
   <TextField
     select
     label={label}
     name={name}
     value={value ?? ""}
-    onChange={onChange}
+    onChange={(event) => {
+      if (onAction && event.target.value === ACTION_VALUE) {
+        onAction();
+        return;
+      }
+      onChange?.(event);
+    }}
     onBlur={onBlur}
     error={Boolean(error)}
     helperText={helperText === undefined ? " " : helperText || undefined}
@@ -36,7 +46,7 @@ const CustomSelect = ({
           },
         },
         renderValue: (selected) => {
-          if (!selected) {
+          if (!selected || selected === ACTION_VALUE) {
             return <span className="text-ink-muted">{placeholder}</span>;
           }
           const selectedId = String(selected);
@@ -56,6 +66,11 @@ const CustomSelect = ({
         {opt.label}
       </MenuItem>
     ))}
+    {onAction && actionLabel ? (
+      <MenuItem value={ACTION_VALUE} sx={{ fontWeight: 600, color: "primary.main" }}>
+        {actionLabel}
+      </MenuItem>
+    ) : null}
   </TextField>
 );
 

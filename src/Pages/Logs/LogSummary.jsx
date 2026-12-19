@@ -10,6 +10,7 @@ export const ENTITY_PATHS = {
   visitor: () => "/visitors",
   sportsConvenor: () => "/sports-convenors",
   travel: () => "/travel",
+  travelLocation: () => "/travel",
   tshirt: () => "/tshirts",
 };
 
