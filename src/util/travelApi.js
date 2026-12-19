@@ -35,3 +35,9 @@ export const deleteTravel = async (ids) => {
   const response = await axios.delete("/travel/delete", { data: { ids } });
   return response.data;
 };
+
+export const setTravelPickedUp = async (id, pickedUp) => {
+  bustTravelCaches();
+  const response = await axios.patch(`/travel/picked-up/${id}`, { pickedUp });
+  return response.data;
+};

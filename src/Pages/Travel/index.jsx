@@ -18,6 +18,7 @@ import {
   PageHeader,
   SearchToolbar,
   TableActions,
+  TravelContactPersons,
   TravelLocationsModal,
   TravelMobileCard,
 } from "../../Component/UI";
@@ -25,6 +26,7 @@ import {
   addTravel,
   deleteTravel,
   listTravel,
+  setTravelPickedUp,
   updateTravel,
 } from "../../util/travelApi";
 import {
@@ -45,7 +47,7 @@ import {
   toDateInputValue,
   toTimeInputValue,
 } from "../../util/travelUtils";
-import { canManageAccommodation } from "../../util/roles";
+import { canManageAccommodation, isTravel } from "../../util/roles";
 
 const TRAVEL_TABS = [
   { id: "arrival", label: "Arrival" },
@@ -75,6 +77,8 @@ const emptyForm = {
   memberCount: "",
   contactPersonName: "",
   contactPersonNumber: "",
+  contactPerson2Name: "",
+  contactPerson2Number: "",
   remarks: "",
 };
 
@@ -85,11 +89,52 @@ const formatTravelDate = (value) => {
   return `${iso[3]}-${iso[2]}-${iso[1]}`;
 };
 
+const renderContactPerson = (name, number) => {
+  const contactName = String(name || "").trim();
+  const contactNumber = String(number || "").trim();
+  if (!contactName && !contactNumber) return "—";
+  return (
+    <div>
+      <div>{contactName || "—"}</div>
+      {contactNumber ? (
+        <div className="text-xs text-ink-muted">{contactNumber}</div>
+      ) : null}
+    </div>
+  );
+};
+
+const renderPickedUpStatus = (pickedUp) => (
+  <span
+    className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${
+      pickedUp ? "bg-green-50 text-green-700" : "bg-primary-soft text-ink-muted"
+    }`}
+  >
+    {pickedUp ? "Picked Up" : "Not picked up"}
+  </span>
+);
+
+const PickedUpActionButton = ({ pickedUp, disabled, onClick }) => (
+  <button
+    type="button"
+    disabled={disabled}
+    onClick={onClick}
+    className={`inline-flex h-8 shrink-0 items-center justify-center whitespace-nowrap rounded-lg border px-2.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-50 ${
+      pickedUp
+        ? "border-red-200 bg-white text-error hover:bg-red-50"
+        : "border-primary bg-primary text-white hover:bg-primary-hover"
+    }`}
+  >
+    {pickedUp ? "Undo Picked Up" : "Picked Up"}
+  </button>
+);
+
 const Travel = () => {
   const { user: currentUser } = useSelector((state) => state.auth);
   const role = String(currentUser?.role || "").toLowerCase();
   const isAdmin = role === "admin";
+  const isTravelUser = isTravel(role);
   const canManage = canManageAccommodation(role);
+  const canMarkPickedUp = isTravelUser || isAdmin;
 
   const [tab, setTab] = useState("arrival");
   const tabRef = useRef("arrival");
@@ -115,6 +160,8 @@ const Travel = () => {
   const [formDirection, setFormDirection] = useState("arrival");
   const [formError, setFormError] = useState("");
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [undoPickedUpTarget, setUndoPickedUpTarget] = useState(null);
+  const [pickedUpBusyId, setPickedUpBusyId] = useState("");
   const [locationsOpen, setLocationsOpen] = useState(false);
   const [locations, setLocations] = useState([]);
   const [addLocationOpen, setAddLocationOpen] = useState(false);
@@ -265,6 +312,13 @@ const Travel = () => {
           message: "Enter a valid 10-digit mobile number",
           excludeEmptyString: true,
         }),
+      contactPerson2Name: Yup.string().trim(),
+      contactPerson2Number: Yup.string()
+        .trim()
+        .matches(/^\d{10}$/, {
+          message: "Enter a valid 10-digit mobile number",
+          excludeEmptyString: true,
+        }),
       remarks: Yup.string().trim(),
     }),
     onSubmit: async (values, { setSubmitting }) => {
@@ -282,6 +336,8 @@ const Travel = () => {
             : Number(values.memberCount),
         contactPersonName: values.contactPersonName.trim(),
         contactPersonNumber: values.contactPersonNumber.trim(),
+        contactPerson2Name: values.contactPerson2Name.trim(),
+        contactPerson2Number: values.contactPerson2Number.trim(),
         remarks: values.remarks.trim(),
       };
       try {
@@ -399,6 +455,8 @@ const Travel = () => {
         memberCount: row.memberCount === 0 || row.memberCount ? String(row.memberCount) : "",
         contactPersonName: row.contactPersonName || "",
         contactPersonNumber: row.contactPersonNumber || "",
+        contactPerson2Name: row.contactPerson2Name || "",
+        contactPerson2Number: row.contactPerson2Number || "",
         remarks: row.remarks || "",
       },
     });
@@ -421,6 +479,53 @@ const Travel = () => {
     }
   };
 
+  const applyPickedUp = (id, pickedUp) => {
+    setRows((current) =>
+      current.map((row) =>
+        String(row.id) === String(id) ? { ...row, pickedUp } : row,
+      ),
+    );
+    setViewRow((current) =>
+      current && String(current.id) === String(id)
+        ? { ...current, pickedUp }
+        : current,
+    );
+  };
+
+  const handlePickedUp = async (row) => {
+    if (!canMarkPickedUp || !row?.id || row.direction === "departure") return;
+    setError("");
+    setPickedUpBusyId(String(row.id));
+    try {
+      await setTravelPickedUp(row.id, true);
+      applyPickedUp(row.id, true);
+    } catch (err) {
+      setError(
+        err.response?.data?.message || "Could not mark travel record as picked up.",
+      );
+    } finally {
+      setPickedUpBusyId("");
+    }
+  };
+
+  const handleUndoPickedUp = async () => {
+    if (!canMarkPickedUp || !undoPickedUpTarget?.id) return;
+    setError("");
+    setPickedUpBusyId(String(undoPickedUpTarget.id));
+    try {
+      await setTravelPickedUp(undoPickedUpTarget.id, false);
+      applyPickedUp(undoPickedUpTarget.id, false);
+      setUndoPickedUpTarget(null);
+    } catch (err) {
+      setError(
+        err.response?.data?.message || "Could not reset picked up status.",
+      );
+      setUndoPickedUpTarget(null);
+    } finally {
+      setPickedUpBusyId("");
+    }
+  };
+
   const columns = useMemo(
     () => [
       {
@@ -429,6 +534,16 @@ const Travel = () => {
         cardTitle: true,
         render: (row) => getRegionLabel(row.region) || row.region || "—",
       },
+      ...(!isDeparture
+        ? [
+            {
+              key: "pickedUp",
+              label: "Picked Up",
+              nowrap: true,
+              render: (row) => renderPickedUpStatus(Boolean(row.pickedUp)),
+            },
+          ]
+        : []),
       {
         key: "modeOfTravel",
         label: "Mode of Travel",
@@ -460,37 +575,77 @@ const Travel = () => {
           row.memberCount === 0 || row.memberCount ? row.memberCount : "—",
       },
       {
-        key: "contactPersonName",
-        label: "Contact Person Name",
-        render: (row) => row.contactPersonName || "—",
+        key: "contactPerson1",
+        label: "Contact Person 1",
+        render: (row) =>
+          renderContactPerson(row.contactPersonName, row.contactPersonNumber),
       },
       {
-        key: "contactPersonNumber",
-        label: "Contact Person Number",
-        render: (row) => row.contactPersonNumber || "—",
+        key: "contactPerson2",
+        label: "Contact Person 2",
+        render: (row) =>
+          renderContactPerson(row.contactPerson2Name, row.contactPerson2Number),
       },
       {
         key: "remarks",
         label: "Remarks",
         render: (row) => row.remarks || "—",
       },
-      {
-        key: "action",
-        label: "Action",
-        align: "right",
-        cardRole: "action",
-        render: (row) => (
-          <TableActions
-            onView={() => setViewRow(row)}
-            onEdit={isAdmin ? () => openEdit(row) : undefined}
-            onDelete={isAdmin ? () => setDeleteTarget(row) : undefined}
-          />
-        ),
-      },
+      ...(isTravelUser && isDeparture
+        ? []
+        : [
+            {
+              key: "action",
+              label: "Action",
+              align: "right",
+              minWidth: canMarkPickedUp && !isDeparture ? 220 : undefined,
+              cardRole: "action",
+              render: (row) =>
+                isTravelUser ? (
+                  <PickedUpActionButton
+                    pickedUp={Boolean(row.pickedUp)}
+                    disabled={pickedUpBusyId === String(row.id)}
+                    onClick={() =>
+                      row.pickedUp
+                        ? setUndoPickedUpTarget(row)
+                        : handlePickedUp(row)
+                    }
+                  />
+                ) : (
+                  <div className="inline-flex items-center justify-end gap-2">
+                    {canMarkPickedUp && !isDeparture ? (
+                      <PickedUpActionButton
+                        pickedUp={Boolean(row.pickedUp)}
+                        disabled={pickedUpBusyId === String(row.id)}
+                        onClick={() =>
+                          row.pickedUp
+                            ? setUndoPickedUpTarget(row)
+                            : handlePickedUp(row)
+                        }
+                      />
+                    ) : null}
+                    <TableActions
+                      onView={() => setViewRow(row)}
+                      onEdit={isAdmin ? () => openEdit(row) : undefined}
+                      onDelete={isAdmin ? () => setDeleteTarget(row) : undefined}
+                    />
+                  </div>
+                ),
+            },
+          ]),
     ],
-    // openEdit closes over current list/form state.
+    // openEdit and picked-up handlers close over current list/form state.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [dateLabel, isAdmin, stationLabel, timeLabel],
+    [
+      canMarkPickedUp,
+      dateLabel,
+      isAdmin,
+      isDeparture,
+      isTravelUser,
+      pickedUpBusyId,
+      stationLabel,
+      timeLabel,
+    ],
   );
 
   const viewItems = viewRow
@@ -510,13 +665,18 @@ const Travel = () => {
               ? viewRow.memberCount
               : "—",
         },
+        ...(viewRow.direction !== "departure"
+          ? [
+              {
+                label: "Picked Up",
+                value: viewRow.pickedUp ? "Yes" : "No",
+              },
+            ]
+          : []),
         {
-          label: "Contact Person Name",
-          value: viewRow.contactPersonName || "—",
-        },
-        {
-          label: "Contact Person Number",
-          value: viewRow.contactPersonNumber || "—",
+          label: "Contact Persons",
+          fullWidth: true,
+          value: <TravelContactPersons record={viewRow} />,
         },
         { label: "Remarks", value: viewRow.remarks || "—" },
       ]
@@ -529,14 +689,16 @@ const Travel = () => {
         description={`${total} ${isDeparture ? "departure" : "arrival"} records`}
         actions={
           <div className="flex w-full flex-col gap-2 md:w-auto md:flex-row md:flex-wrap">
-            <Button
-              variant="secondary"
-              icon={<PlaceOutlinedIcon fontSize="small" />}
-              onClick={() => setLocationsOpen(true)}
-              className="w-full md:w-auto"
-            >
-              Locations
-            </Button>
+            {isAdmin ? (
+              <Button
+                variant="secondary"
+                icon={<PlaceOutlinedIcon fontSize="small" />}
+                onClick={() => setLocationsOpen(true)}
+                className="w-full md:w-auto"
+              >
+                Locations
+              </Button>
+            ) : null}
             {canManage ? (
               <div className="grid w-full grid-cols-2 gap-2 md:flex md:w-auto">
                 <Button
@@ -674,11 +836,15 @@ const Travel = () => {
                 record={row}
                 tab={tab}
                 isAdmin={isAdmin}
+                canMarkPickedUp={canMarkPickedUp}
+                pickedUpBusy={pickedUpBusyId === String(row.id)}
                 selected={Boolean(selection?.selected)}
                 onToggleSelect={selection?.toggle}
-                onView={() => setViewRow(row)}
+                onView={isTravelUser ? undefined : () => setViewRow(row)}
                 onEdit={() => openEdit(row)}
                 onDelete={() => setDeleteTarget(row)}
+                onPickedUp={() => handlePickedUp(row)}
+                onUndoPickedUp={() => setUndoPickedUpTarget(row)}
               />
             )}
             pagination={{
@@ -832,7 +998,7 @@ const Travel = () => {
           />
           <div className="grid gap-3 sm:grid-cols-2">
             <CustomInput
-              label="Contact Person Name"
+              label="Contact 1 Name"
               name="contactPersonName"
               value={formik.values.contactPersonName}
               onChange={formik.handleChange}
@@ -847,7 +1013,7 @@ const Travel = () => {
               }
             />
             <CustomInput
-              label="Contact Person Number"
+              label="Contact 1 Number"
               name="contactPersonNumber"
               value={formik.values.contactPersonNumber}
               onChange={formik.handleChange}
@@ -859,6 +1025,37 @@ const Travel = () => {
               helperText={
                 formik.touched.contactPersonNumber &&
                 formik.errors.contactPersonNumber
+              }
+              inputMode="numeric"
+            />
+            <CustomInput
+              label="Contact 2 Name"
+              name="contactPerson2Name"
+              value={formik.values.contactPerson2Name}
+              onChange={formik.handleChange}
+              onBlur={formik.handleBlur}
+              error={
+                formik.touched.contactPerson2Name &&
+                formik.errors.contactPerson2Name
+              }
+              helperText={
+                formik.touched.contactPerson2Name &&
+                formik.errors.contactPerson2Name
+              }
+            />
+            <CustomInput
+              label="Contact 2 Number"
+              name="contactPerson2Number"
+              value={formik.values.contactPerson2Number}
+              onChange={formik.handleChange}
+              onBlur={formik.handleBlur}
+              error={
+                formik.touched.contactPerson2Number &&
+                formik.errors.contactPerson2Number
+              }
+              helperText={
+                formik.touched.contactPerson2Number &&
+                formik.errors.contactPerson2Number
               }
               inputMode="numeric"
             />
@@ -921,12 +1118,14 @@ const Travel = () => {
         </form>
       </FormModal>
 
-      <TravelLocationsModal
-        open={locationsOpen}
-        onClose={() => setLocationsOpen(false)}
-        isAdmin={isAdmin}
-        onChanged={loadLocations}
-      />
+      {isAdmin ? (
+        <TravelLocationsModal
+          open={locationsOpen}
+          onClose={() => setLocationsOpen(false)}
+          isAdmin
+          onChanged={loadLocations}
+        />
+      ) : null}
 
       <ConfirmModal
         open={Boolean(deleteTarget)}
@@ -940,6 +1139,20 @@ const Travel = () => {
         )}
         onClose={() => setDeleteTarget(null)}
         onConfirm={handleDelete}
+      />
+
+      <ConfirmModal
+        open={Boolean(undoPickedUpTarget)}
+        title="Undo Picked Up?"
+        description={
+          undoPickedUpTarget
+            ? `Reset picked up for "${getRegionLabel(undoPickedUpTarget.region) || undoPickedUpTarget.region || "this arrival"}"? Members will no longer be marked as picked up.`
+            : "Reset picked up for this arrival?"
+        }
+        confirmText="Undo Picked Up"
+        confirmVariant="danger"
+        onClose={() => setUndoPickedUpTarget(null)}
+        onConfirm={handleUndoPickedUp}
       />
     </PageShell>
   );
