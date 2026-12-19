@@ -227,7 +227,7 @@ const AddTeam = () => {
       accommodationNote: Yup.string(),
       region: Yup.string().required("Required"),
       council: Yup.string().required("Required"),
-      contactPersonName: Yup.string().required("Required"),
+      contactPersonName: Yup.string(),
       contactPersonNumber: Yup.string()
         .matches(/^\d{10}$/, "Enter a valid 10-digit mobile number")
         .required("Required"),
@@ -1108,7 +1108,6 @@ const AddTeam = () => {
                   formik.touched.contactPersonName &&
                   formik.errors.contactPersonName
                 }
-                required
               />
               <CustomInput
                 label="Manager number"
