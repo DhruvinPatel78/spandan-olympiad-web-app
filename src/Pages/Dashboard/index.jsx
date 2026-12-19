@@ -20,7 +20,9 @@ import {
   canAccessVisitors,
   canManageAccommodation,
   isAdmin as roleIsAdmin,
+  isSamaj as roleIsSamaj,
   isStaff,
+  isTravel as roleIsTravel,
 } from "../../util/roles";
 
 const formatCount = (value, loading) => {
@@ -32,19 +34,27 @@ const formatCount = (value, loading) => {
 const Dashboard = () => {
   const navigate = useNavigate();
   const { user } = useSelector((state) => state.auth);
-  const role = user?.role;
+  const role = user?.role || user?.userType;
   const staff = isStaff(role);
   const lodging = canManageAccommodation(role);
+  const visitorsOnly = roleIsSamaj(role);
+  const hideVisitorBreakdown = roleIsTravel(role);
   const visitorAccess = canAccessVisitors(role);
   const travelAccess = canAccessTravel(role);
   const isAdmin = roleIsAdmin(role);
 
+  const emptyVisitorTypes = {
+    SAMAJ: null,
+    MAHILASANGH: null,
+    YUVASANGH: null,
+  };
   const [counts, setCounts] = useState({
     players: null,
     teams: null,
     events: null,
     accommodations: null,
     visitors: null,
+    visitorTypes: emptyVisitorTypes,
     users: null,
     logs: null,
     sportsConvenors: null,
@@ -64,6 +74,7 @@ const Dashboard = () => {
           events: null,
           accommodations: null,
           visitors: null,
+          visitorTypes: emptyVisitorTypes,
           users: null,
           logs: null,
           sportsConvenors: null,
@@ -80,12 +91,18 @@ const Dashboard = () => {
         const data = res?.data || {};
         const toCount = (value) =>
           value === null || value === undefined ? null : Number(value) || 0;
+        const types = data.visitorTypes || {};
         setCounts({
           players: toCount(data.players),
           teams: toCount(data.teams),
           events: toCount(data.events),
           accommodations: toCount(data.accommodations),
           visitors: toCount(data.visitors),
+          visitorTypes: {
+            SAMAJ: toCount(types.SAMAJ),
+            MAHILASANGH: toCount(types.MAHILASANGH),
+            YUVASANGH: toCount(types.YUVASANGH),
+          },
           users: toCount(data.users),
           logs: toCount(data.logs),
           sportsConvenors: toCount(data.sportsConvenors),
@@ -100,6 +117,7 @@ const Dashboard = () => {
             events: null,
             accommodations: null,
             visitors: null,
+            visitorTypes: emptyVisitorTypes,
             users: null,
             logs: null,
             sportsConvenors: null,
@@ -182,11 +200,29 @@ const Dashboard = () => {
     }
 
     if (visitorAccess) {
+      const visitorTypes = counts.visitorTypes || {};
+      const visitorBreakdown = hideVisitorBreakdown
+        ? undefined
+        : [
+            { label: "Samaj", value: formatCount(visitorTypes.SAMAJ, loading) },
+            {
+              label: "Mahila",
+              value: formatCount(visitorTypes.MAHILASANGH, loading),
+            },
+          ];
+      if (visitorBreakdown && !visitorsOnly) {
+        visitorBreakdown.push({
+          label: "Yuvasangh",
+          value: formatCount(visitorTypes.YUVASANGH, loading),
+        });
+      }
       cards.push({
         title: "Visitors",
         value: formatCount(counts.visitors, loading),
         icon: VisibilityOutlinedIcon,
         onClick: () => navigate("/visitors"),
+        wide: Boolean(visitorBreakdown?.length),
+        breakdown: visitorBreakdown,
       });
     }
 
@@ -215,7 +251,18 @@ const Dashboard = () => {
     }
 
     return cards;
-  }, [counts, isAdmin, loading, lodging, navigate, staff, travelAccess, visitorAccess]);
+  }, [
+    counts,
+    isAdmin,
+    loading,
+    lodging,
+    navigate,
+    staff,
+    travelAccess,
+    visitorAccess,
+    visitorsOnly,
+    hideVisitorBreakdown,
+  ]);
 
   return (
     <PageShell>
@@ -228,6 +275,8 @@ const Dashboard = () => {
             value={card.value}
             icon={card.icon}
             onClick={card.onClick}
+            breakdown={card.breakdown}
+            className={card.wide ? "col-span-2 xl:col-span-3" : ""}
           />
         ))}
       </div>
