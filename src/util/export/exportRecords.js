@@ -1163,6 +1163,7 @@ export const VISITOR_EXPORT_COLUMNS = [
   { header: "Mobile", key: "mobileNo", minWidth: 12, pdfWidth: 14 },
   { header: "Designation", key: "membersDesignation", minWidth: 14 },
   { header: "Accommodation", key: "accommodation", minWidth: 18 },
+  { header: "Picked Up", key: "pickedUp", minWidth: 12, pdfWidth: 14 },
   { header: "Arrival Mode of Travel", key: "modeOfTravel", minWidth: 18 },
   { header: "Arrival date", key: "dateOfArrival", minWidth: 14 },
   { header: "Arrival time", key: "timeOfArrival", minWidth: 12 },
@@ -1186,15 +1187,22 @@ export const travelExportColumns = (tab = "arrival") =>
     ? [
         { header: "#", key: "srNo", minWidth: 6, pdfWidth: 10 },
         { header: "Region", key: "region", minWidth: 22 },
+        { header: "Picked Up", key: "pickedUp", minWidth: 12, pdfWidth: 14 },
         { header: "Mode of Travel", key: "modeOfTravel", minWidth: 18 },
         { header: "Departure Date", key: "date", minWidth: 14, pdfWidth: 24 },
         { header: "Departure Time", key: "time", minWidth: 12, pdfWidth: 22 },
         { header: "Departure Station", key: "station", minWidth: 16 },
         { header: "No. of Members", key: "memberCount", minWidth: 12 },
-        { header: "Contact Person Name", key: "contactPersonName", minWidth: 20 },
+        { header: "Contact 1 Name", key: "contactPersonName", minWidth: 20 },
         {
-          header: "Contact Person Number",
+          header: "Contact 1 Number",
           key: "contactPersonNumber",
+          minWidth: 16,
+        },
+        { header: "Contact 2 Name", key: "contactPerson2Name", minWidth: 20 },
+        {
+          header: "Contact 2 Number",
+          key: "contactPerson2Number",
           minWidth: 16,
         },
         { header: "Remarks", key: "remarks", minWidth: 18 },
@@ -1202,15 +1210,22 @@ export const travelExportColumns = (tab = "arrival") =>
     : [
         { header: "#", key: "srNo", minWidth: 6, pdfWidth: 10 },
         { header: "Region", key: "region", minWidth: 22 },
+        { header: "Picked Up", key: "pickedUp", minWidth: 12, pdfWidth: 14 },
         { header: "Mode of Travel", key: "modeOfTravel", minWidth: 18 },
         { header: "Arrival Date", key: "date", minWidth: 14, pdfWidth: 24 },
         { header: "Arrival Time", key: "time", minWidth: 12, pdfWidth: 22 },
         { header: "Arrival Station", key: "station", minWidth: 16 },
         { header: "No. of Members", key: "memberCount", minWidth: 12 },
-        { header: "Contact Person Name", key: "contactPersonName", minWidth: 20 },
+        { header: "Contact 1 Name", key: "contactPersonName", minWidth: 20 },
         {
-          header: "Contact Person Number",
+          header: "Contact 1 Number",
           key: "contactPersonNumber",
+          minWidth: 16,
+        },
+        { header: "Contact 2 Name", key: "contactPerson2Name", minWidth: 20 },
+        {
+          header: "Contact 2 Number",
+          key: "contactPerson2Number",
           minWidth: 16,
         },
         { header: "Remarks", key: "remarks", minWidth: 18 },
@@ -1221,6 +1236,7 @@ export const TRAVEL_EXPORT_COLUMNS = travelExportColumns("arrival");
 export const buildTravelRow = (row, index) => ({
   srNo: index + 1,
   region: getRegionLabel(row?.region) || row?.region || "—",
+  pickedUp: row?.pickedUp ? "Yes" : "No",
   modeOfTravel: row?.modeOfTravel || "—",
   date: formatTravelExportDate(row?.date),
   time: formatTravelTime(row?.time) || "—",
@@ -1229,6 +1245,8 @@ export const buildTravelRow = (row, index) => ({
     row?.memberCount === 0 || row?.memberCount ? row.memberCount : "—",
   contactPersonName: row?.contactPersonName || "—",
   contactPersonNumber: row?.contactPersonNumber || "—",
+  contactPerson2Name: row?.contactPerson2Name || "—",
+  contactPerson2Number: row?.contactPerson2Number || "—",
   remarks: row?.remarks || "—",
 });
 
@@ -1253,6 +1271,13 @@ const visitorArrivalSortKey = (visitor) => {
   return `${date}T${time}:${visitorArrivalSeconds(visitor?.timeOfArrival)}`;
 };
 
+const visitorDepartureSortKey = (visitor) => {
+  const date = toDateInputValue(visitor?.dateOfDeparture);
+  if (!date) return "";
+  const time = toTimeInputValue(visitor?.timeOfDeparture) || "00:00";
+  return `${date}T${time}:${visitorArrivalSeconds(visitor?.timeOfDeparture)}`;
+};
+
 const compareRegisterId = (a, b) =>
   String(a?.registerId || "").localeCompare(String(b?.registerId || ""), undefined, {
     numeric: true,
@@ -1270,6 +1295,51 @@ export const sortVisitorsByArrivalAsc = (visitors = []) =>
     return keyA.localeCompare(keyB) || compareRegisterId(a, b);
   });
 
+export const sortVisitorsByDepartureAsc = (visitors = []) =>
+  [...visitors].sort((a, b) => {
+    const keyA = visitorDepartureSortKey(a);
+    const keyB = visitorDepartureSortKey(b);
+    if (!keyA && !keyB) return compareRegisterId(a, b);
+    if (!keyA) return 1;
+    if (!keyB) return -1;
+    return keyA.localeCompare(keyB) || compareRegisterId(a, b);
+  });
+
+const visitorTravelTab = (tab = "") => {
+  const value = String(tab || "").toLowerCase();
+  return value === "arrival" || value === "departure" ? value : "";
+};
+
+export const visitorExportColumns = (tab = "") => {
+  const travelTab = visitorTravelTab(tab);
+  if (!travelTab) return VISITOR_EXPORT_COLUMNS;
+  const hidden =
+    travelTab === "departure"
+      ? new Set([
+          "modeOfTravel",
+          "dateOfArrival",
+          "timeOfArrival",
+          "arrivalStation",
+        ])
+      : new Set([
+          "departureTravelMode",
+          "dateOfDeparture",
+          "timeOfDeparture",
+          "departureStation",
+        ]);
+  return VISITOR_EXPORT_COLUMNS.filter((column) => !hidden.has(column.key));
+};
+
+export const visitorPdfColumns = (tab = "") => {
+  const travelTab = visitorTravelTab(tab);
+  if (!travelTab) return VISITOR_PDF_COLUMNS;
+  return VISITOR_PDF_COLUMNS.filter((column) =>
+    travelTab === "departure"
+      ? column.key !== "arrival"
+      : column.key !== "departure",
+  );
+};
+
 export const buildVisitorRow = (visitor, index) => ({
   srNo: index + 1,
   registerId: visitor?.registerId || "—",
@@ -1285,6 +1355,7 @@ export const buildVisitorRow = (visitor, index) => ({
         .filter(Boolean)
         .join(" — ") || "Yes"
     : "No",
+  pickedUp: visitor?.arrivalPickedUp ? "Yes" : "No",
   modeOfTravel: visitor?.modeOfTravel || "—",
   dateOfArrival: visitor?.dateOfArrival || "—",
   timeOfArrival: visitor?.timeOfArrival || "—",
@@ -1320,6 +1391,7 @@ export const VISITOR_PDF_COLUMNS = [
   { header: "Mobile", key: "mobileNo", minWidth: 12, pdfWidth: 22 },
   { header: "Designation", key: "membersDesignation", minWidth: 14, pdfWidth: 24 },
   { header: "Accommodation", key: "accommodation", minWidth: 16, pdfWidth: 24 },
+  { header: "Picked Up", key: "pickedUp", minWidth: 12, pdfWidth: 16 },
   { header: "Arrival", key: "arrival", minWidth: 18, pdfWidth: 26 },
   { header: "Departure", key: "departure", minWidth: 18, pdfWidth: 26 },
   { header: "Remarks", key: "remarks", minWidth: 18, pdfWidth: 20 },
@@ -1332,9 +1404,15 @@ const VISITOR_PDF_TITLES = [
 ];
 
 /** One PDF section per member type, each starting on its own page. */
-export const buildVisitorPdfSheets = (visitors = []) =>
-  VISITOR_PDF_TITLES.map(([type, title]) => {
-    const group = sortVisitorsByArrivalAsc(
+export const buildVisitorPdfSheets = (visitors = [], tab = "") => {
+  const travelTab = visitorTravelTab(tab);
+  const sortVisitors =
+    travelTab === "departure"
+      ? sortVisitorsByDepartureAsc
+      : sortVisitorsByArrivalAsc;
+  const columns = visitorPdfColumns(travelTab);
+  return VISITOR_PDF_TITLES.map(([type, title]) => {
+    const group = sortVisitors(
       visitors.filter(
         (visitor) => String(visitor?.memberType || "").trim().toUpperCase() === type,
       ),
@@ -1342,10 +1420,11 @@ export const buildVisitorPdfSheets = (visitors = []) =>
     return {
       name: title,
       title,
-      columns: VISITOR_PDF_COLUMNS,
+      columns,
       rows: group.map((visitor, index) => buildVisitorRow(visitor, index)),
     };
   }).filter((sheet) => sheet.rows.length);
+};
 
 /** Meeting list export — same columns as the Meeting page (no check-in flag column). */
 export const MEETING_EXPORT_COLUMNS = [

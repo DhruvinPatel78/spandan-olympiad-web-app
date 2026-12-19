@@ -158,7 +158,15 @@ function App() {
         <Route
           path="/visitors"
           element={
-            <PrivateRoute roles={["admin", "manager", "accommodation_manager", "samaj"]}>
+            <PrivateRoute
+              roles={[
+                "admin",
+                "manager",
+                "accommodation_manager",
+                "samaj",
+                "travel",
+              ]}
+            >
               <Visitors />
             </PrivateRoute>
           }

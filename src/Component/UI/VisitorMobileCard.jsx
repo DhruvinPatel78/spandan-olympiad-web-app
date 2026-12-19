@@ -4,19 +4,18 @@ import DeleteOutlineOutlinedIcon from "@mui/icons-material/DeleteOutlineOutlined
 import HotelOutlinedIcon from "@mui/icons-material/HotelOutlined";
 import HowToRegOutlinedIcon from "@mui/icons-material/HowToRegOutlined";
 import PersonOffOutlinedIcon from "@mui/icons-material/PersonOffOutlined";
+import UndoOutlinedIcon from "@mui/icons-material/UndoOutlined";
+import CallOutlinedIcon from "@mui/icons-material/CallOutlined";
+import PlaceOutlinedIcon from "@mui/icons-material/PlaceOutlined";
 import SelectionCheckbox from "./SelectionCheckbox";
-import { getRegionLabel } from "../../util/locationOptions";
+import { getRegionLabel, getRegionShortName } from "../../util/locationOptions";
+import { formatTravelTime } from "../../util/travelUtils";
 
-const Field = ({ label, children }) => (
-  <div className="flex items-start justify-between gap-3 text-sm">
-    <span className="shrink-0 text-ink-muted">{label}</span>
-    <span className="min-w-0 break-words text-right text-ink">{children}</span>
-  </div>
-);
-
-const travelSummary = ({ when, mode, station }) => {
-  const parts = [when, mode, station].filter(Boolean);
-  return parts.length ? parts.join(" · ") : "—";
+const formatVisitorDate = (value) => {
+  const text = String(value || "").trim();
+  const iso = text.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!iso) return text;
+  return `${iso[3]}-${iso[2]}-${iso[1]}`;
 };
 
 const ActionButton = ({
@@ -46,18 +45,76 @@ const ActionButton = ({
   );
 };
 
+export const VisitorPhoneLink = ({ number, name = "visitor" }) => {
+  const phone = String(number || "").trim();
+  if (!phone) return null;
+  return (
+    <a
+      href={`tel:${phone}`}
+      aria-label={`Call ${name}`}
+      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary"
+      onClick={(event) => event.stopPropagation()}
+    >
+      <CallOutlinedIcon sx={{ fontSize: 16 }} />
+    </a>
+  );
+};
+
+const InfoTile = ({ label, value }) => (
+  <div className="min-w-0 rounded-xl bg-primary-soft/50 px-2.5 py-2">
+    <div className="text-[11px] font-semibold text-ink-muted">{label}</div>
+    <div className="mt-1 break-words text-[13px] font-semibold leading-snug text-ink">
+      {value || "—"}
+    </div>
+  </div>
+);
+
+const TravelBlock = ({ label, date, time, mode, station }) => {
+  const when = [formatVisitorDate(date), formatTravelTime(time)]
+    .filter(Boolean)
+    .join(" · ");
+  const details = [mode, station].filter(Boolean).join(" · ");
+  if (!when && !details) {
+    return (
+      <div className="rounded-xl border border-line px-2.5 py-2">
+        <div className="text-[11px] font-semibold text-ink-muted">{label}</div>
+        <div className="mt-1 text-sm font-semibold text-ink">—</div>
+      </div>
+    );
+  }
+  return (
+    <div className="rounded-xl border border-line px-2.5 py-2">
+      <div className="text-[11px] font-semibold text-ink-muted">{label}</div>
+      {when ? (
+        <div className="mt-1 text-sm font-semibold text-ink">{when}</div>
+      ) : null}
+      {details ? (
+        <div className="mt-0.5 flex items-start gap-1 text-[13px] text-ink-muted">
+          <PlaceOutlinedIcon sx={{ fontSize: 14 }} className="mt-0.5 shrink-0" />
+          <span className="min-w-0 break-words">{details}</span>
+        </div>
+      ) : null}
+    </div>
+  );
+};
+
 export default function VisitorMobileCard({
   visitor,
   variant = "visitors",
-  travelTab = "arrival",
+  travelTab = "",
   isAdmin = false,
   canManage = false,
+  canMarkPickedUp = false,
+  shortRegion = false,
+  pickedUpBusy = false,
   selected = false,
   onToggleSelect,
   onView,
   onEdit,
   onDelete,
   onAccommodation,
+  onPickedUp,
+  onUndoPickedUp,
   onCheckIn,
   onCheckOut,
 }) {
@@ -65,16 +122,12 @@ export default function VisitorMobileCard({
   const isTravel = variant === "travel";
   const name = visitor?.memberName || "Visitor";
   const selectable = typeof onToggleSelect === "function";
-  const region = getRegionLabel(visitor?.regionName) || "—";
+  const region = shortRegion
+    ? getRegionShortName(visitor?.regionName) || "—"
+    : getRegionLabel(visitor?.regionName) || visitor?.regionName || "—";
   const checkedIn = Boolean(visitor?.checkedIn);
-
-  const arrivalWhen = [visitor?.dateOfArrival, visitor?.timeOfArrival]
-    .filter(Boolean)
-    .join(" ");
-  const departureWhen = [visitor?.dateOfDeparture, visitor?.timeOfDeparture]
-    .filter(Boolean)
-    .join(" ");
-
+  const pickedUp = Boolean(visitor?.arrivalPickedUp);
+  const phone = String(visitor?.mobileNo || "").trim();
   const accommodationLabel = visitor?.hasAccommodation
     ? [visitor?.accommodation?.name || "Yes", visitor?.accommodationNote]
         .filter(Boolean)
@@ -96,6 +149,25 @@ export default function VisitorMobileCard({
         icon={HotelOutlinedIcon}
         onClick={onAccommodation}
       />
+    ) : null,
+    canMarkPickedUp ? (
+      pickedUp ? (
+        <ActionButton
+          key="undo-picked-up"
+          label="Undo Picked Up"
+          icon={UndoOutlinedIcon}
+          onClick={pickedUpBusy ? undefined : onUndoPickedUp}
+          variant="danger"
+        />
+      ) : (
+        <ActionButton
+          key="picked-up"
+          label="Picked Up"
+          icon={HowToRegOutlinedIcon}
+          onClick={pickedUpBusy ? undefined : onPickedUp}
+          variant="primary"
+        />
+      )
     ) : null,
     isAdmin ? (
       <ActionButton
@@ -211,48 +283,68 @@ export default function VisitorMobileCard({
             <p className="mt-1 line-clamp-2 text-[13px] text-ink-muted">
               {visitor?.membersDesignation || "—"}
             </p>
+            {!isMeeting && visitor?.memberType ? (
+              <span className="mt-1.5 inline-flex max-w-full rounded-full bg-primary-soft px-2 py-0.5 text-[11px] font-semibold leading-none text-primary">
+                <span className="truncate">{visitor.memberType}</span>
+              </span>
+            ) : null}
+            {canMarkPickedUp ? (
+              <span
+                className={`mt-1.5 ml-1.5 inline-flex max-w-full rounded-full px-2 py-0.5 text-[11px] font-semibold leading-none ${
+                  pickedUp
+                    ? "bg-green-50 text-green-700"
+                    : "bg-primary-soft/60 text-ink-muted"
+                }`}
+              >
+                {pickedUp ? "Picked Up" : "Not picked up"}
+              </span>
+            ) : null}
           </div>
         </div>
 
-        <div className="mt-2.5 space-y-1.5">
-          {isMeeting ? (
-            <>
-              <Field label="Mobile">{visitor?.mobileNo || "—"}</Field>
-              <Field label="Region">{region}</Field>
-              <Field label="City">{visitor?.city || "—"}</Field>
-            </>
-          ) : (
-            <>
-              <Field label="Member Type">{visitor?.memberType || "—"}</Field>
-              <Field label="Mobile">{visitor?.mobileNo || "—"}</Field>
-              <Field label="Region">{region}</Field>
-              {isTravel ? null : (
-                <>
-                  <Field label="City">{visitor?.city || "—"}</Field>
-                  <Field label="Accommodation">{accommodationLabel}</Field>
-                </>
-              )}
-              {isTravel && travelTab === "departure" ? null : (
-                <Field label="Arrival">
-                  {travelSummary({
-                    when: arrivalWhen,
-                    mode: visitor?.modeOfTravel,
-                    station: visitor?.arrivalStation,
-                  })}
-                </Field>
-              )}
-              {isTravel && travelTab !== "departure" ? null : (
-                <Field label="Departure">
-                  {travelSummary({
-                    when: departureWhen,
-                    mode: visitor?.departureTravelMode,
-                    station: visitor?.departureStation,
-                  })}
-                </Field>
-              )}
-            </>
-          )}
+        <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-line px-2.5 py-2">
+          <div className="min-w-0">
+            <div className="text-[11px] font-semibold text-ink-muted">Mobile</div>
+            <div className="mt-0.5 break-words text-sm font-semibold text-ink">
+              {phone || "—"}
+            </div>
+          </div>
+          <VisitorPhoneLink number={phone} name={name} />
         </div>
+
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          <InfoTile label="Region" value={region} />
+          <InfoTile label="City" value={visitor?.city || "—"} />
+        </div>
+
+        {!isMeeting && !isTravel ? (
+          <div className="mt-2">
+            <InfoTile label="Accommodation" value={accommodationLabel} />
+          </div>
+        ) : null}
+
+        {!isMeeting ? (
+          <div className="mt-2 grid gap-2">
+            {travelTab === "departure" ? null : (
+              <TravelBlock
+                label="Arrival"
+                date={visitor?.dateOfArrival}
+                time={visitor?.timeOfArrival}
+                mode={visitor?.modeOfTravel}
+                station={visitor?.arrivalStation}
+              />
+            )}
+            {travelTab === "arrival" ? null : (
+              <TravelBlock
+                label="Departure"
+                date={visitor?.dateOfDeparture}
+                time={visitor?.timeOfDeparture}
+                mode={visitor?.departureTravelMode}
+                station={visitor?.departureStation}
+              />
+            )}
+          </div>
+        ) : null}
       </div>
 
       <div

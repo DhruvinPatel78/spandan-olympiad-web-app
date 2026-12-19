@@ -29,6 +29,7 @@ import {
   TravelFieldsGrid,
   VisitorAccommodationModal,
   VisitorMobileCard,
+  VisitorPhoneLink,
 } from "../../Component/UI";
 import {
   addVisitor,
@@ -38,6 +39,7 @@ import {
   deleteVisitors,
   getNextVisitorRegisterId,
   listVisitors,
+  setVisitorPickedUp,
   updateVisitor,
 } from "../../util/visitorApi";
 import { getAllMeetingLocations } from "../../util/meetingLocationApi";
@@ -47,6 +49,7 @@ import {
   REGION_DATA,
   REGION_OPTIONS,
   getRegionLabel,
+  getRegionShortName,
 } from "../../util/locationOptions";
 import usePagination, { getListSeed } from "../../util/usePagination";
 import useRowSelection from "../../util/useRowSelection";
@@ -55,6 +58,7 @@ import {
   canAccessVisitors,
   isSamaj as roleIsSamaj,
   isStaff as roleIsStaff,
+  isTravel as roleIsTravel,
 } from "../../util/roles";
 import {
   TRAVEL_MODE_OPTIONS,
@@ -93,6 +97,13 @@ const toRegionOptionValue = (regionName = "") => {
   return text;
 };
 
+const regionOptionsWithShortNames = (options = []) =>
+  options.map((option) => {
+    const shortName = getRegionShortName(option.value || option.label);
+    if (!shortName) return option;
+    return { ...option, label: shortName, name: shortName };
+  });
+
 const emptyVisitorFilters = {
   regions: [],
   memberTypes: [],
@@ -110,13 +121,43 @@ const visitorFiltersEmpty = (value = emptyVisitorFilters) =>
   !value.dateOfArrival &&
   !value.dateOfDeparture;
 
-const visitorFilterCount = (value = emptyVisitorFilters) =>
+const visitorFilterCount = (value = emptyVisitorFilters, travelTab = "") =>
   (value.regions?.length || 0) +
   (value.memberTypes?.length || 0) +
-  (value.modeOfTravel?.length || 0) +
-  (value.departureTravelMode?.length || 0) +
-  (value.dateOfArrival ? 1 : 0) +
-  (value.dateOfDeparture ? 1 : 0);
+  (travelTab === "departure" ? 0 : value.modeOfTravel?.length || 0) +
+  (travelTab === "arrival" ? 0 : value.departureTravelMode?.length || 0) +
+  (travelTab === "departure" ? 0 : value.dateOfArrival ? 1 : 0) +
+  (travelTab === "arrival" ? 0 : value.dateOfDeparture ? 1 : 0);
+
+const VISITOR_TRAVEL_TABS = [
+  { id: "arrival", label: "Arrival" },
+  { id: "departure", label: "Departure" },
+];
+
+const renderPickedUpStatus = (pickedUp) => (
+  <span
+    className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${
+      pickedUp ? "bg-green-50 text-green-700" : "bg-primary-soft text-ink-muted"
+    }`}
+  >
+    {pickedUp ? "Picked Up" : "Not picked up"}
+  </span>
+);
+
+const PickedUpActionButton = ({ pickedUp, disabled, onClick }) => (
+  <button
+    type="button"
+    disabled={disabled}
+    onClick={onClick}
+    className={`inline-flex h-8 shrink-0 items-center justify-center whitespace-nowrap rounded-lg border px-2.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-50 ${
+      pickedUp
+        ? "border-red-200 bg-white text-error hover:bg-red-50"
+        : "border-primary bg-primary text-white hover:bg-primary-hover"
+    }`}
+  >
+    {pickedUp ? "Undo Picked Up" : "Picked Up"}
+  </button>
+);
 
 /** Expand region codes into code + label aliases for free-text regionName matching. */
 const regionQueryValues = (codes = []) => {
@@ -188,21 +229,29 @@ const Visitors = ({ variant = "visitors" } = {}) => {
   const isAdmin = !isMeeting && role === "admin";
   const isSamajUser = roleIsSamaj(role);
   const isStaff = !isMeeting && canAccessVisitors(role);
+  const isTravelUser = !isMeeting && roleIsTravel(role);
+  const canSetAccommodation = isStaff && !isTravelUser;
   const canAddVisitor = canAccessVisitors(role);
   const canImport = !isMeeting && roleIsStaff(role);
+  const travelTabs = !isMeeting && roleIsTravel(role);
   const memberTypeOptions = isSamajUser
     ? SAMAJ_MEMBER_TYPE_OPTIONS
     : MEMBER_TYPE_OPTIONS;
 
-  const listSeed = getListSeed(listVisitors);
+  const [tab, setTab] = useState("arrival");
+  const tabRef = useRef("arrival");
+  const listSeed = getListSeed(
+    listVisitors,
+    travelTabs ? { travel: "arrival", sortTravel: "asc" } : {},
+  );
   const [rows, setRows] = useState(listSeed.rows);
   const [total, setTotal] = useState(listSeed.total);
   const [loading, setLoading] = useState(!listSeed.hit);
   const [q, setQ] = useState("");
   const [filters, setFilters] = useState(emptyVisitorFilters);
   const filtersRef = useRef(emptyVisitorFilters);
-  const [arrivalSort, setArrivalSort] = useState("");
-  const arrivalSortRef = useRef("");
+  const [arrivalSort, setArrivalSort] = useState(travelTabs ? "asc" : "");
+  const arrivalSortRef = useRef(travelTabs ? "asc" : "");
   const [error, setError] = useState("");
   const [appliedParams, setAppliedParams] = useState({});
   const [viewRow, setViewRow] = useState(null);
@@ -214,6 +263,8 @@ const Visitors = ({ variant = "visitors" } = {}) => {
   const [accommodations, setAccommodations] = useState([]);
   const [otherMemberDraft, setOtherMemberDraft] = useState("");
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [undoPickedUpTarget, setUndoPickedUpTarget] = useState(null);
+  const [pickedUpBusyId, setPickedUpBusyId] = useState("");
   const [checkInTarget, setCheckInTarget] = useState(null);
   const [meetingLocations, setMeetingLocations] = useState([]);
   const [meetingLocationsOpen, setMeetingLocationsOpen] = useState(false);
@@ -287,20 +338,30 @@ const Visitors = ({ variant = "visitors" } = {}) => {
             ? applied.memberTypes.join(",")
             : undefined,
           modeOfTravel:
-            !isMeeting && applied.modeOfTravel?.length
+            !isMeeting &&
+            (!travelTabs || tabRef.current === "arrival") &&
+            applied.modeOfTravel?.length
               ? applied.modeOfTravel.join(",")
               : undefined,
           departureTravelMode:
-            !isMeeting && applied.departureTravelMode?.length
+            !isMeeting &&
+            (!travelTabs || tabRef.current === "departure") &&
+            applied.departureTravelMode?.length
               ? applied.departureTravelMode.join(",")
               : undefined,
-          dateOfArrival: !isMeeting
-            ? applied.dateOfArrival || undefined
-            : undefined,
-          dateOfDeparture: !isMeeting
-            ? applied.dateOfDeparture || undefined
-            : undefined,
-          sortArrival: arrivalSortRef.current || undefined,
+          dateOfArrival:
+            !isMeeting && (!travelTabs || tabRef.current === "arrival")
+              ? applied.dateOfArrival || undefined
+              : undefined,
+          dateOfDeparture:
+            !isMeeting && (!travelTabs || tabRef.current === "departure")
+              ? applied.dateOfDeparture || undefined
+              : undefined,
+          sortArrival: travelTabs
+            ? undefined
+            : arrivalSortRef.current || undefined,
+          travel: travelTabs ? tabRef.current : undefined,
+          sortTravel: travelTabs ? "asc" : undefined,
           meetingLocation,
         };
         const result = await loadPage(
@@ -320,7 +381,7 @@ const Visitors = ({ variant = "visitors" } = {}) => {
         setTotal(0);
       }
     },
-    [isMeeting, limitRef, loadPage, pageRef],
+    [isMeeting, limitRef, loadPage, pageRef, travelTabs],
   );
 
   useEffect(() => {
@@ -406,6 +467,18 @@ const Visitors = ({ variant = "visitors" } = {}) => {
     loadVisitors("", emptyVisitorFilters, 1);
   };
 
+  const handleTabChange = (nextTab) => {
+    if (!travelTabs || nextTab === tabRef.current) return;
+    tabRef.current = nextTab;
+    setTab(nextTab);
+    filtersRef.current = emptyVisitorFilters;
+    setFilters(emptyVisitorFilters);
+    setQ("");
+    clearSelection();
+    resetScroll();
+    loadVisitors("", emptyVisitorFilters, 1);
+  };
+
   const commitVisitorFilters = (previous, next) => {
     filtersRef.current = next;
     setFilters(next);
@@ -439,7 +512,55 @@ const Visitors = ({ variant = "visitors" } = {}) => {
     commitVisitorFilters(previous, { ...previous, [key]: value });
   };
 
+  const applyPickedUp = (id, pickedUp) => {
+    setRows((current) =>
+      current.map((row) =>
+        String(row.id) === String(id) ? { ...row, arrivalPickedUp: pickedUp } : row,
+      ),
+    );
+    setViewRow((current) =>
+      current && String(current.id) === String(id)
+        ? { ...current, arrivalPickedUp: pickedUp }
+        : current,
+    );
+  };
+
+  const handlePickedUp = async (row) => {
+    if (!isTravelUser || tabRef.current !== "arrival" || !row?.id) return;
+    setError("");
+    setPickedUpBusyId(String(row.id));
+    try {
+      await setVisitorPickedUp(row.id, true);
+      applyPickedUp(row.id, true);
+    } catch (err) {
+      setError(
+        err.response?.data?.message || "Could not mark visitor as picked up.",
+      );
+    } finally {
+      setPickedUpBusyId("");
+    }
+  };
+
+  const handleUndoPickedUp = async () => {
+    if (!isTravelUser || !undoPickedUpTarget?.id) return;
+    setError("");
+    setPickedUpBusyId(String(undoPickedUpTarget.id));
+    try {
+      await setVisitorPickedUp(undoPickedUpTarget.id, false);
+      applyPickedUp(undoPickedUpTarget.id, false);
+      setUndoPickedUpTarget(null);
+    } catch (err) {
+      setError(
+        err.response?.data?.message || "Could not reset picked up status.",
+      );
+      setUndoPickedUpTarget(null);
+    } finally {
+      setPickedUpBusyId("");
+    }
+  };
+
   const toggleArrivalSort = () => {
+    if (travelTabs) return;
     const next = arrivalSortRef.current === "asc" ? "desc" : "asc";
     arrivalSortRef.current = next;
     setArrivalSort(next);
@@ -480,11 +601,11 @@ const Visitors = ({ variant = "visitors" } = {}) => {
     ) {
       list.unshift({ value: current, label: current, name: current });
     }
-    return list;
-  }, [editingRow?.regionName, formMode]);
+    return isTravelUser ? regionOptionsWithShortNames(list) : list;
+  }, [editingRow?.regionName, formMode, isTravelUser]);
 
   useEffect(() => {
-    if (!formOpen) return undefined;
+    if (!formOpen || isTravelUser) return undefined;
     let cancelled = false;
     const load = async () => {
       try {
@@ -500,7 +621,7 @@ const Visitors = ({ variant = "visitors" } = {}) => {
     return () => {
       cancelled = true;
     };
-  }, [formOpen]);
+  }, [formOpen, isTravelUser]);
 
   const openCreate = async () => {
     if (!canAddVisitor) return;
@@ -570,13 +691,17 @@ const Visitors = ({ variant = "visitors" } = {}) => {
             : undefined,
         ...travelPayloadFromValues(values),
         remarks: values.remarks.trim(),
-        hasAccommodation: Boolean(values.hasAccommodation),
-        accommodation: values.hasAccommodation
-          ? values.accommodation || null
-          : null,
-        accommodationNote: values.hasAccommodation
-          ? values.accommodationNote.trim()
-          : "",
+        hasAccommodation: isTravelUser
+          ? false
+          : Boolean(values.hasAccommodation),
+        accommodation:
+          !isTravelUser && values.hasAccommodation
+            ? values.accommodation || null
+            : null,
+        accommodationNote:
+          !isTravelUser && values.hasAccommodation
+            ? values.accommodationNote.trim()
+            : "",
       };
       try {
         if (formMode === "create") {
@@ -823,7 +948,10 @@ const Visitors = ({ variant = "visitors" } = {}) => {
         {
           key: "regionName",
           label: "Region",
-          render: (row) => getRegionLabel(row.regionName) || "—",
+          render: (row) =>
+            (isTravelUser
+              ? getRegionShortName(row.regionName)
+              : getRegionLabel(row.regionName)) || "—",
         },
         {
           key: "memberName",
@@ -893,7 +1021,10 @@ const Visitors = ({ variant = "visitors" } = {}) => {
         {
           key: "regionName",
           label: "Region",
-          render: (row) => getRegionLabel(row.regionName) || "—",
+          render: (row) =>
+            (isTravelUser
+              ? getRegionShortName(row.regionName)
+              : getRegionLabel(row.regionName)) || "—",
         },
         {
           key: "city",
@@ -910,6 +1041,17 @@ const Visitors = ({ variant = "visitors" } = {}) => {
           label: "Designation",
           render: (row) => row.membersDesignation || "—",
         },
+        ...(travelTabs && tab === "arrival"
+          ? [
+              {
+                key: "arrivalPickedUp",
+                label: "Picked Up",
+                nowrap: true,
+                render: (row) =>
+                  renderPickedUpStatus(Boolean(row.arrivalPickedUp)),
+              },
+            ]
+          : []),
         {
           key: "accommodation",
           label: "Accommodation",
@@ -932,9 +1074,9 @@ const Visitors = ({ variant = "visitors" } = {}) => {
         {
           key: "dateOfArrival",
           label: "Arrival",
-          sortable: true,
-          sortDirection: arrivalSort,
-          onSort: toggleArrivalSort,
+          sortable: !travelTabs,
+          sortDirection: travelTabs ? "asc" : arrivalSort,
+          onSort: travelTabs ? undefined : toggleArrivalSort,
           render: (row) => {
             const when = [row.dateOfArrival, row.timeOfArrival]
               .filter(Boolean)
@@ -963,6 +1105,7 @@ const Visitors = ({ variant = "visitors" } = {}) => {
         {
           key: "dateOfDeparture",
           label: "Departure",
+          sortable: false,
           render: (row) => {
             const when = [row.dateOfDeparture, row.timeOfDeparture]
               .filter(Boolean)
@@ -993,17 +1136,36 @@ const Visitors = ({ variant = "visitors" } = {}) => {
           align: "right",
           cardRole: "action",
           render: (row) => (
-            <TableActions
-              onView={() => setViewRow(row)}
-              onAccommodation={
-                isStaff ? () => setAccommodationTargets([row]) : undefined
-              }
-              onEdit={isAdmin ? () => openEdit(row) : undefined}
-              onDelete={isAdmin ? () => setDeleteTarget(row) : undefined}
-            />
+            <div className="inline-flex items-center justify-end gap-2">
+              {isTravelUser && tab === "arrival" ? (
+                <PickedUpActionButton
+                  pickedUp={Boolean(row.arrivalPickedUp)}
+                  disabled={pickedUpBusyId === String(row.id)}
+                  onClick={() =>
+                    row.arrivalPickedUp
+                      ? setUndoPickedUpTarget(row)
+                      : handlePickedUp(row)
+                  }
+                />
+              ) : null}
+              <TableActions
+                onView={() => setViewRow(row)}
+                onAccommodation={
+                  canSetAccommodation
+                    ? () => setAccommodationTargets([row])
+                    : undefined
+                }
+                onEdit={isAdmin ? () => openEdit(row) : undefined}
+                onDelete={isAdmin ? () => setDeleteTarget(row) : undefined}
+              />
+            </div>
           ),
         },
-      ];
+      ].filter((column) => {
+        if (!travelTabs) return true;
+        if (tab === "departure") return column.key !== "dateOfArrival";
+        return column.key !== "dateOfDeparture";
+      });
 
   const viewItems = viewRow
     ? [
@@ -1011,9 +1173,27 @@ const Visitors = ({ variant = "visitors" } = {}) => {
         { label: "Member Type", value: viewRow.memberType },
         { label: "Family Id", value: viewRow.familyId },
         { label: "Member name", value: viewRow.memberName },
-        { label: "Region", value: getRegionLabel(viewRow.regionName) },
+        {
+          label: "Region",
+          value: isTravelUser
+            ? getRegionShortName(viewRow.regionName)
+            : getRegionLabel(viewRow.regionName),
+        },
         { label: "City", value: viewRow.city },
-        { label: "Mobile", value: viewRow.mobileNo },
+        {
+          label: "Mobile",
+          value: viewRow.mobileNo ? (
+            <span className="inline-flex items-center gap-1.5">
+              <span>{viewRow.mobileNo}</span>
+              <VisitorPhoneLink
+                number={viewRow.mobileNo}
+                name={viewRow.memberName || "visitor"}
+              />
+            </span>
+          ) : (
+            "—"
+          ),
+        },
         { label: "Designation", value: viewRow.membersDesignation },
         {
           label: "Checked in",
@@ -1029,6 +1209,14 @@ const Visitors = ({ variant = "visitors" } = {}) => {
         { label: "Time of arrival", value: viewRow.timeOfArrival },
         { label: "Arrival Mode of Travel", value: viewRow.modeOfTravel },
         { label: "Arrival station", value: viewRow.arrivalStation },
+        ...(travelTabs
+          ? [
+              {
+                label: "Picked Up",
+                value: viewRow.arrivalPickedUp ? "Yes" : "No",
+              },
+            ]
+          : []),
         { label: "Date of departure", value: viewRow.dateOfDeparture },
         { label: "Time of departure", value: viewRow.timeOfDeparture },
         { label: "Departure travel mode", value: viewRow.departureTravelMode },
@@ -1063,7 +1251,11 @@ const Visitors = ({ variant = "visitors" } = {}) => {
     <PageShell>
       <PageHeader
         title={isMeeting ? "Meeting" : "Visitors"}
-        description={`${total} total visitors`}
+        description={
+          travelTabs
+            ? `${total} ${tab === "departure" ? "departure" : "arrival"} visitors`
+            : `${total} total visitors`
+        }
         actions={
           isMeeting ? (
             <div className="flex flex-wrap gap-2">
@@ -1148,9 +1340,40 @@ const Visitors = ({ variant = "visitors" } = {}) => {
         </div>
       ) : null}
 
+      {travelTabs ? (
+        <div
+          className="mb-4 grid w-full grid-cols-2 overflow-hidden rounded-xl border border-line bg-white"
+          role="tablist"
+          aria-label="Visitor travel sections"
+        >
+          {VISITOR_TRAVEL_TABS.map((item) => {
+            const selected = tab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                onClick={() => handleTabChange(item.id)}
+                className={`min-h-11 px-3 py-2.5 text-sm font-semibold transition ${
+                  selected
+                    ? "bg-primary text-white"
+                    : "bg-white text-ink-muted hover:bg-primary-soft hover:text-primary"
+                }`}
+              >
+                {item.label}
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+
       <SearchToolbar
         mobileFilterModal
-        activeFilterCount={visitorFilterCount(filters)}
+        activeFilterCount={visitorFilterCount(
+          filters,
+          travelTabs ? tab : "",
+        )}
         exportable
         value={q}
         onChange={(e) => {
@@ -1201,7 +1424,11 @@ const Visitors = ({ variant = "visitors" } = {}) => {
               label="Region"
               placeholder="All regions"
               value={filters.regions}
-              options={REGION_OPTIONS}
+              options={
+                isTravelUser
+                  ? regionOptionsWithShortNames(REGION_OPTIONS)
+                  : REGION_OPTIONS
+              }
               onChange={handleRegionFilter}
             />
             <CustomAutocomplete
@@ -1214,44 +1441,52 @@ const Visitors = ({ variant = "visitors" } = {}) => {
               options={memberTypeOptions}
               onChange={handleMemberTypeFilter}
             />
-            <CustomAutocomplete
-              multiple
-              selectOnlyOnMobile
-              size="small"
-              label="Arrival Mode of Travel"
-              placeholder="All modes"
-              value={filters.modeOfTravel}
-              options={TRAVEL_MODE_OPTIONS}
-              onChange={handleTravelModeFilter}
-            />
-            <CustomAutocomplete
-              multiple
-              selectOnlyOnMobile
-              size="small"
-              label="Departure Mode of Travel"
-              placeholder="All modes"
-              value={filters.departureTravelMode}
-              options={TRAVEL_MODE_OPTIONS}
-              onChange={handleDepartureTravelModeFilter}
-            />
-            <CustomInput
-              label="Date Of Arrival"
-              name="dateOfArrival"
-              type="date"
-              value={filters.dateOfArrival}
-              onChange={(event) =>
-                handleDateFilter("dateOfArrival", event.target.value)
-              }
-            />
-            <CustomInput
-              label="Date Of Departure"
-              name="dateOfDeparture"
-              type="date"
-              value={filters.dateOfDeparture}
-              onChange={(event) =>
-                handleDateFilter("dateOfDeparture", event.target.value)
-              }
-            />
+            {!travelTabs || tab === "arrival" ? (
+              <CustomAutocomplete
+                multiple
+                selectOnlyOnMobile
+                size="small"
+                label="Arrival Mode of Travel"
+                placeholder="All modes"
+                value={filters.modeOfTravel}
+                options={TRAVEL_MODE_OPTIONS}
+                onChange={handleTravelModeFilter}
+              />
+            ) : null}
+            {!travelTabs || tab === "departure" ? (
+              <CustomAutocomplete
+                multiple
+                selectOnlyOnMobile
+                size="small"
+                label="Departure Mode of Travel"
+                placeholder="All modes"
+                value={filters.departureTravelMode}
+                options={TRAVEL_MODE_OPTIONS}
+                onChange={handleDepartureTravelModeFilter}
+              />
+            ) : null}
+            {!travelTabs || tab === "arrival" ? (
+              <CustomInput
+                label="Date Of Arrival"
+                name="dateOfArrival"
+                type="date"
+                value={filters.dateOfArrival}
+                onChange={(event) =>
+                  handleDateFilter("dateOfArrival", event.target.value)
+                }
+              />
+            ) : null}
+            {!travelTabs || tab === "departure" ? (
+              <CustomInput
+                label="Date Of Departure"
+                name="dateOfDeparture"
+                type="date"
+                value={filters.dateOfDeparture}
+                onChange={(event) =>
+                  handleDateFilter("dateOfDeparture", event.target.value)
+                }
+              />
+            ) : null}
           </div>
         )}
       </SearchToolbar>
@@ -1263,7 +1498,11 @@ const Visitors = ({ variant = "visitors" } = {}) => {
         rows={rows}
         loading={loading}
         loadingText="Loading visitors..."
-        emptyText="No visitors found."
+        emptyText={
+          travelTabs
+            ? `No ${tab === "departure" ? "departure" : "arrival"} visitors found.`
+            : "No visitors found."
+        }
         getRowClassName={
           isMeeting
             ? (row) =>
@@ -1298,14 +1537,24 @@ const Visitors = ({ variant = "visitors" } = {}) => {
           <VisitorMobileCard
             visitor={row}
             variant={isMeeting ? "meeting" : "visitors"}
+            travelTab={travelTabs ? tab : ""}
             isAdmin={isAdmin}
-            canManage={isStaff}
+            canManage={canSetAccommodation}
+            canMarkPickedUp={isTravelUser && tab === "arrival"}
+            shortRegion={isTravelUser}
+            pickedUpBusy={pickedUpBusyId === String(row.id)}
             selected={Boolean(selection?.selected)}
             onToggleSelect={selection?.toggle}
             onView={() => setViewRow(row)}
             onEdit={() => openEdit(row)}
             onDelete={() => setDeleteTarget(row)}
-            onAccommodation={() => setAccommodationTargets([row])}
+            onAccommodation={
+              canSetAccommodation
+                ? () => setAccommodationTargets([row])
+                : undefined
+            }
+            onPickedUp={() => handlePickedUp(row)}
+            onUndoPickedUp={() => setUndoPickedUpTarget(row)}
             onCheckIn={() => requestCheckIn({ visitor: row, checkedIn: true })}
             onCheckOut={() =>
               requestCheckIn({ visitor: row, checkedIn: false })
@@ -1344,7 +1593,7 @@ const Visitors = ({ variant = "visitors" } = {}) => {
             </>
           ) : (
             <>
-              {isStaff ? (
+              {canSetAccommodation ? (
                 <button
                   type="button"
                   onClick={() => {
@@ -1614,6 +1863,7 @@ const Visitors = ({ variant = "visitors" } = {}) => {
             </div>
           </TravelFieldsGrid>
 
+          {isTravelUser ? null : (
           <div className="flex flex-col gap-3 rounded-2xl border border-line bg-surface-muted/60 p-3">
             <label className="inline-flex items-center gap-2 text-sm text-ink">
               <Switch
@@ -1671,6 +1921,7 @@ const Visitors = ({ variant = "visitors" } = {}) => {
               </div>
             ) : null}
           </div>
+          )}
         </form>
       </FormModal>
 
@@ -1725,6 +1976,20 @@ const Visitors = ({ variant = "visitors" } = {}) => {
         onClose={() => setMeetingLocationsOpen(false)}
         canManage={isMeeting}
         onChanged={loadMeetingLocations}
+      />
+
+      <ConfirmModal
+        open={Boolean(undoPickedUpTarget)}
+        title="Undo Picked Up?"
+        description={
+          undoPickedUpTarget
+            ? `Reset picked up for "${undoPickedUpTarget.memberName || "this visitor"}"? They will no longer be marked as picked up.`
+            : "Reset picked up for this visitor?"
+        }
+        confirmText="Undo Picked Up"
+        confirmVariant="danger"
+        onClose={() => setUndoPickedUpTarget(null)}
+        onConfirm={handleUndoPickedUp}
       />
 
       <ConfirmModal

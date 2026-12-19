@@ -85,6 +85,12 @@ export const checkInVisitors = async (
   return response.data;
 };
 
+export const setVisitorPickedUp = async (id, pickedUp) => {
+  bustVisitorCaches();
+  const response = await axios.patch(`/visitor/picked-up/${id}`, { pickedUp });
+  return response.data;
+};
+
 export const setVisitorAccommodation = async (id, payload) => {
   bustVisitorCaches();
   const response = await axios.patch(`/visitor/accommodation/${id}`, payload);
