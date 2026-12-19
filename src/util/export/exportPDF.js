@@ -11,6 +11,7 @@ import {
   loadHeaderBannerDataUrl,
   loadLogoDataUrl,
   preloadThumbnails,
+  withRemarksColumn,
 } from "./exportHelpers";
 import { throwIfAborted } from "./exportService";
 import { getCouncilLabel, getRegionCode, getRegionLabel } from "../locationOptions";
@@ -1583,7 +1584,8 @@ const renderRowsTable = (
     : useBanner
       ? bannerTops.full
       : STADIUM_COMPACT_TOP;
-  const hasImageCol = columns.some((col) => col.type === "image");
+  const activeColumns = withRemarksColumn(columns);
+  const hasImageCol = activeColumns.some((col) => col.type === "image");
 
   // Name column (first one after "#" / photo) is highlighted like the poster field labels.
   // `pdfWidthPct` is a percent of the printable table width (sums should be 100).
@@ -1647,7 +1649,7 @@ const renderRowsTable = (
   );
 
   const columnStyles = {};
-  columns.forEach((col, idx) => {
+  activeColumns.forEach((col, idx) => {
     if (col.key === "srNo") {
       // Wide enough for 2–3 digit serials without wrapping (e.g. 10 → "1\n0").
       columnStyles[idx] = {
@@ -1759,9 +1761,9 @@ const renderRowsTable = (
         bottom: STADIUM_BOTTOM_MARGIN,
       },
       tableWidth: printableWidth,
-      head: [columns.map((col) => col.header)],
+      head: [activeColumns.map((col) => col.header)],
       body: chunkRows.map((row) =>
-        columns.map((col) => {
+        activeColumns.map((col) => {
           if (col.type === "image") {
             const info = thumbMap.get(imageRefKey(row[col.key]));
             return info?.dataUrl ? "" : "—";
@@ -1797,7 +1799,7 @@ const renderRowsTable = (
       columnStyles,
       didDrawCell: (data) => {
         if (data.section !== "body") return;
-        const col = columns[data.column.index];
+        const col = activeColumns[data.column.index];
         if (col?.type !== "image") return;
         const row = chunkRows[data.row.index];
         const info = thumbMap.get(imageRefKey(row?.[col.key]));
@@ -1919,6 +1921,11 @@ const renderTeamListTable = (
         rowSpan: 2,
         styles: { halign: "center", valign: "middle" },
       },
+      {
+        content: "Remarks",
+        rowSpan: 2,
+        styles: { halign: "center", valign: "middle" },
+      },
     ],
     [
       { content: "Name", styles: { halign: "center" } },
@@ -1945,6 +1952,7 @@ const renderTeamListTable = (
       teamPersonCell(row.sportsConvenorName, row.sportsConvenorNumber),
       teamListText(row.totalPlayers),
       stay.length ? stay.join("\n") : "—",
+      "",
     ];
   });
 
@@ -1983,19 +1991,20 @@ const renderTeamListTable = (
       0: { cellWidth: 7, halign: "center" },
       1: { cellWidth: 14, halign: "center" },
       2: {
-        cellWidth: 38,
+        cellWidth: 34,
         fontStyle: "bold",
         textColor: PDF_COLORS.primaryDark,
       },
       3: { cellWidth: 12, halign: "center" },
-      4: { cellWidth: 50 },
-      5: { cellWidth: 32 },
+      4: { cellWidth: 42 },
+      5: { cellWidth: 28 },
       6: { cellWidth: 13, halign: "center" },
-      7: { cellWidth: 30 },
+      7: { cellWidth: 27 },
       8: { cellWidth: 13, halign: "center" },
-      9: { cellWidth: 32 },
+      9: { cellWidth: 28 },
       10: { cellWidth: 11, halign: "center" },
-      11: { cellWidth: 29 },
+      11: { cellWidth: 26 },
+      12: { cellWidth: 26 },
     },
     didDrawCell: (data) => {
       if (data.section !== "body" || data.column.index !== 1) return;
@@ -2390,6 +2399,7 @@ export const exportTeamSectionsToPDF = async ({
   columns = [],
   fileBase = "Teams",
   filtered = false,
+  includePlayers = true,
   onProgress,
   signal,
 }) => {
@@ -2401,11 +2411,13 @@ export const exportTeamSectionsToPDF = async ({
     (section.rows || []).forEach((row) => {
       if (row.__photo) allRefs.push(row.__photo);
     });
-    (section.records || []).forEach((rec) => {
-      (rec.meta?.players || []).forEach((player) => {
-        if (player?.photo) allRefs.push(player.photo);
+    if (includePlayers) {
+      (section.records || []).forEach((rec) => {
+        (rec.meta?.players || []).forEach((player) => {
+          if (player?.photo) allRefs.push(player.photo);
+        });
       });
-    });
+    }
   });
 
   const [logoDataUrl, bannerDataUrl, thumbMap] = await Promise.all([
@@ -2445,6 +2457,11 @@ export const exportTeamSectionsToPDF = async ({
       bannerDataUrl,
       onPageDrawn: (pageNo) => listPages.add(pageNo),
     });
+
+    if (!includePlayers) {
+      if (typeof onProgress === "function") onProgress(sIdx + 1, sections.length);
+      continue;
+    }
 
     for (let tIdx = 0; tIdx < section.records.length; tIdx += 1) {
       throwIfAborted(signal);
@@ -2486,6 +2503,8 @@ export const exportAccommodationReportToPDF = async ({
   visitorColumns = [],
   sections = [],
   subtitle = "",
+  headerVariant = "banner",
+  orientation = "portrait",
   fileBase = "Accommodations",
   filtered = false,
   onProgress,
@@ -2494,13 +2513,14 @@ export const exportAccommodationReportToPDF = async ({
   if (!listRows.length) throw new Error("There are no accommodations to export.");
   throwIfAborted(signal);
 
+  const landscape = String(orientation).toLowerCase() === "landscape";
   const [logoDataUrl, bannerDataUrl] = await Promise.all([
-    loadLogoDataUrl(),
-    loadHeaderBannerDataUrl(),
+    headerVariant === "bar" ? Promise.resolve(null) : loadLogoDataUrl(),
+    headerVariant === "banner" ? loadHeaderBannerDataUrl() : Promise.resolve(null),
   ]);
   throwIfAborted(signal);
 
-  const doc = newPortraitDoc();
+  const doc = landscape ? newLandscapeDoc() : newPortraitDoc();
   const emptyThumbs = new Map();
 
   renderRowsTable(doc, {
@@ -2511,7 +2531,7 @@ export const exportAccommodationReportToPDF = async ({
     thumbMap: emptyThumbs,
     logoDataUrl,
     bannerDataUrl,
-    headerVariant: "banner",
+    headerVariant,
   });
 
   for (let i = 0; i < sections.length; i += 1) {
@@ -2526,7 +2546,7 @@ export const exportAccommodationReportToPDF = async ({
       : count === 1
         ? "Team"
         : "Teams";
-    doc.addPage();
+    doc.addPage("a4", landscape ? "landscape" : "portrait");
     renderRowsTable(doc, {
       title: isVisitors ? "Accommodation Visitors" : "Accommodation Teams",
       pillText: [
@@ -2540,12 +2560,13 @@ export const exportAccommodationReportToPDF = async ({
       thumbMap: emptyThumbs,
       logoDataUrl,
       bannerDataUrl,
-      headerVariant: "banner",
+      headerVariant,
     });
     if (typeof onProgress === "function") onProgress(i + 1, sections.length);
   }
 
-  drawStadiumFooters(doc);
+  if (headerVariant === "bar") drawOutlineFooters(doc);
+  else drawStadiumFooters(doc);
 
   const fileName = buildFileName(fileBase, "pdf", filtered);
   doc.save(fileName);

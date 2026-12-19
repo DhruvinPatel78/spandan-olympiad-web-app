@@ -5,6 +5,8 @@ import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
 import PictureAsPdfOutlinedIcon from "@mui/icons-material/PictureAsPdfOutlined";
 import TableChartOutlinedIcon from "@mui/icons-material/TableChartOutlined";
 import CancelOutlinedIcon from "@mui/icons-material/CancelOutlined";
+import RadioButtonCheckedIcon from "@mui/icons-material/RadioButtonChecked";
+import RadioButtonUncheckedIcon from "@mui/icons-material/RadioButtonUnchecked";
 import { getExportModuleLabel, hasUserFilters, isExportableModule } from "../../util/export/bulkExport";
 import { useExportActions, useExportState } from "../../util/export/exportContext";
 
@@ -165,6 +167,11 @@ export function StandaloneExportButton({
   );
 }
 
+const TEAM_PLAYER_OPTIONS = [
+  { value: true, label: "With team player" },
+  { value: false, label: "Without team player" },
+];
+
 /**
  * The Export control of a list page. It is rendered at the end of the page's filter
  * card (see `SearchToolbar`), is always enabled, and exports everything matching the
@@ -175,12 +182,13 @@ export function StandaloneExportButton({
  * registration the button renders nothing.
  */
 export default function ExportButton({ className = "" }) {
-  const { registration, job } = useExportState();
-  const { startExport, cancelExport } = useExportActions();
+  const { registration, job, includeTeamPlayers } = useExportState();
+  const { setIncludeTeamPlayers, startExport, cancelExport } = useExportActions();
   const [anchorEl, setAnchorEl] = useState(null);
 
   if (!registration || !isExportableModule(registration.module)) return null;
 
+  const isTeams = registration.module === "teams";
   const label = getExportModuleLabel(registration.module);
   const total = Number(registration.total) || 0;
   const filtered = hasUserFilters(registration.params);
@@ -191,7 +199,12 @@ export default function ExportButton({ className = "" }) {
 
   const run = (format) => {
     setAnchorEl(null);
-    startExport({ registration, scope: "all", format });
+    startExport({
+      registration,
+      scope: "all",
+      format,
+      includeTeamPlayers: isTeams ? includeTeamPlayers : true,
+    });
   };
 
   return (
@@ -242,6 +255,44 @@ export default function ExportButton({ className = "" }) {
               </MenuItem>,
             ]
           : [
+              ...(isTeams
+                ? [
+                    <SectionTitle
+                      key="team-player-option-title"
+                      title="Team Export Option"
+                      caption="Choose whether to include team players"
+                    />,
+                    ...TEAM_PLAYER_OPTIONS.map((option) => {
+                      const selected = includeTeamPlayers === option.value;
+                      return (
+                        <MenuItem
+                          key={option.label}
+                          selected={selected}
+                          onClick={() => setIncludeTeamPlayers(option.value)}
+                          sx={{ minHeight: 40, pl: 4 }}
+                        >
+                          <ListItemIcon>
+                            {selected ? (
+                              <RadioButtonCheckedIcon fontSize="small" className="text-primary" />
+                            ) : (
+                              <RadioButtonUncheckedIcon fontSize="small" className="text-ink-muted" />
+                            )}
+                          </ListItemIcon>
+                          <ListItemText
+                            primary={option.label}
+                            slotProps={{
+                              primary: {
+                                fontSize: 14,
+                                fontWeight: selected ? 600 : 500,
+                              },
+                            }}
+                          />
+                        </MenuItem>
+                      );
+                    }),
+                    <Divider key="team-option-divider" sx={{ my: 0.5 }} />,
+                  ]
+                : []),
               <SectionTitle
                 key="selected-title"
                 title={`Export All${total ? ` (${total})` : ""}`}
@@ -276,12 +327,13 @@ export default function ExportButton({ className = "" }) {
  * it shows the progress and a Cancel button instead.
  */
 export function SelectionExportButtons() {
-  const { registration, job } = useExportState();
-  const { startExport, cancelExport } = useExportActions();
+  const { registration, job, includeTeamPlayers } = useExportState();
+  const { setIncludeTeamPlayers, startExport, cancelExport } = useExportActions();
 
   if (!registration || !isExportableModule(registration.module)) return null;
   if (registration.selectedIds.length === 0) return null;
 
+  const isTeams = registration.module === "teams";
   const buttonClass =
     "inline-flex h-9 items-center gap-1.5 rounded-lg border border-line bg-white px-3 text-xs font-semibold text-primary transition-colors hover:border-primary hover:bg-primary-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25 disabled:cursor-not-allowed disabled:opacity-50";
 
@@ -303,12 +355,45 @@ export function SelectionExportButtons() {
   }
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2">
+      {isTeams ? (
+        <div
+          className="inline-flex h-9 items-center rounded-lg border border-line bg-surface-muted p-0.5"
+          role="group"
+          aria-label="Team export player option"
+        >
+          {TEAM_PLAYER_OPTIONS.map((option) => {
+            const selected = includeTeamPlayers === option.value;
+            return (
+              <button
+                key={option.label}
+                type="button"
+                aria-pressed={selected}
+                onClick={() => setIncludeTeamPlayers(option.value)}
+                className={`h-8 rounded-md px-2.5 text-xs font-semibold transition-colors ${
+                  selected
+                    ? "bg-primary text-white shadow-xs"
+                    : "text-ink-muted hover:text-primary"
+                }`}
+              >
+                {option.label}
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
       {FORMATS.map(({ id, label, Icon }) => (
         <button
           key={id}
           type="button"
-          onClick={() => startExport({ registration, scope: "selected", format: id })}
+          onClick={() =>
+            startExport({
+              registration,
+              scope: "selected",
+              format: id,
+              includeTeamPlayers: isTeams ? includeTeamPlayers : true,
+            })
+          }
           className={buttonClass}
         >
           <Icon sx={{ fontSize: 16 }} />

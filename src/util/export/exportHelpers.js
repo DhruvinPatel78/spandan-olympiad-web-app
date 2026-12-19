@@ -23,6 +23,20 @@ export const buildFileName = (moduleKey, extension, filtered = false) => {
   return `${EXPORT_BRAND.filePrefix}_${label}${scope}_${stamp}.${extension}`;
 };
 
+export const withRemarksColumn = (columns = []) => {
+  if (!columns.length) return columns;
+  const isKeyValue =
+    columns.length === 2 &&
+    columns[0]?.key === "field" &&
+    columns[1]?.key === "value";
+  if (isKeyValue) return columns;
+  const hasRemarks = columns.some(
+    (col) => String(col?.header || "").trim().toLowerCase() === "remarks",
+  );
+  if (hasRemarks) return columns;
+  return [...columns, { header: "Remarks", key: "__remarks", minWidth: 18 }];
+};
+
 let cachedLogoDataUrl = null;
 let cachedHeaderBannerDataUrl = null;
 

@@ -8,6 +8,7 @@ import { createContext, useContext, useEffect } from "react";
  */
 export const ExportActionsContext = createContext({
   setRegistration: () => {},
+  setIncludeTeamPlayers: () => {},
   startExport: async () => {},
   cancelExport: () => {},
 });
@@ -15,6 +16,7 @@ export const ExportActionsContext = createContext({
 export const ExportStateContext = createContext({
   registration: null,
   job: null,
+  includeTeamPlayers: true,
 });
 
 export const useExportActions = () => useContext(ExportActionsContext);

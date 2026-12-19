@@ -707,13 +707,6 @@ export const buildEventSheets = (events = []) => {
 
 /* ----------------------- tabular modules (users, etc.) --------------------- */
 
-const formatDateOnly = (value) => {
-  if (!value) return "—";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "—";
-  return date.toLocaleString();
-};
-
 export const SPORTS_CONVENOR_EXPORT_COLUMNS = [
   { header: "#", key: "srNo", minWidth: 6, pdfWidth: 10 },
   { header: "Region", key: "region", minWidth: 28 },
@@ -1144,8 +1137,6 @@ export const USER_EXPORT_COLUMNS = [
   { header: "City", key: "city", minWidth: 14 },
   { header: "User Type", key: "userType", minWidth: 12 },
   { header: "Status", key: "status", minWidth: 11 },
-  { header: "Allowed", key: "allowed", minWidth: 10 },
-  { header: "Created", key: "createdAt", minWidth: 20 },
 ];
 
 /** Passwords/tokens are never part of a user row (the API strips them as well). */
@@ -1158,8 +1149,6 @@ export const buildUserRow = (user, index) => ({
   city: user?.city || "—",
   userType: toPascalCase(user?.userType || user?.role) || "—",
   status: user?.active === false ? "Inactive" : "Active",
-  allowed: user?.allowed === false ? "No" : "Yes",
-  createdAt: formatDateOnly(user?.createdAt),
 });
 
 /** Visitors list export — matches the Visitors page columns. */
@@ -1324,15 +1313,16 @@ export const buildVisitorRow = (visitor, index) => ({
 export const VISITOR_PDF_COLUMNS = [
   { header: "#", key: "srNo", minWidth: 6, pdfWidth: 10 },
   { header: "Register Id", key: "registerId", minWidth: 12, pdfWidth: 18 },
-  { header: "Member Name", key: "memberName", minWidth: 28, pdfWidth: 48 },
+  { header: "Member Name", key: "memberName", minWidth: 28, pdfWidth: 40 },
   { header: "Family Id", key: "familyId", minWidth: 12, pdfWidth: 18 },
-  { header: "Region", key: "region", minWidth: 16, pdfWidth: 36 },
-  { header: "City", key: "city", minWidth: 12, pdfWidth: 24 },
+  { header: "Region", key: "region", minWidth: 16, pdfWidth: 30 },
+  { header: "City", key: "city", minWidth: 12, pdfWidth: 22 },
   { header: "Mobile", key: "mobileNo", minWidth: 12, pdfWidth: 22 },
-  { header: "Designation", key: "membersDesignation", minWidth: 14, pdfWidth: 28 },
+  { header: "Designation", key: "membersDesignation", minWidth: 14, pdfWidth: 24 },
   { header: "Accommodation", key: "accommodation", minWidth: 16, pdfWidth: 24 },
   { header: "Arrival", key: "arrival", minWidth: 18, pdfWidth: 26 },
   { header: "Departure", key: "departure", minWidth: 18, pdfWidth: 26 },
+  { header: "Remarks", key: "remarks", minWidth: 18, pdfWidth: 20 },
 ];
 
 const VISITOR_PDF_TITLES = [
@@ -1835,21 +1825,27 @@ const buildTeamListRow = (team, index) => {
  * Builds sport-grouped Teams data used by both PDF (per-sport Teams table followed
  * by each particular team's Players poster) and Excel (per-sport Teams + Players tabs).
  */
-export const buildTeamSportSections = (teams = []) =>
+export const buildTeamSportSections = (
+  teams = [],
+  { includePlayers = true } = {},
+) =>
   groupTeamsBySport(teams).map(({ sportName, teams: sportTeams }) => ({
     sportName,
     teams: sportTeams,
-    records: sportTeams.map(buildTeamRecord),
+    records: includePlayers ? sportTeams.map(buildTeamRecord) : [],
     rows: sportTeams.map(buildTeamListRow),
   }));
 
 /**
  * Builds the Teams Excel workbook sheets divided by sport:
- * for each sport, first `<Sport> - Teams` list, then one sheet tab per team
- * listing that team's players (matching the PDF structure).
+ * for each sport, first `<Sport> - Teams` list, then (when `includePlayers` is true)
+ * one sheet tab per team listing that team's players (matching the PDF structure).
  */
-export const buildTeamSheets = (teams = []) => {
-  const sections = buildTeamSportSections(teams);
+export const buildTeamSheets = (
+  teams = [],
+  { includePlayers = true } = {},
+) => {
+  const sections = buildTeamSportSections(teams, { includePlayers });
   const sheets = [];
 
   sections.forEach(({ sportName, records, rows }) => {
@@ -1861,6 +1857,8 @@ export const buildTeamSheets = (teams = []) => {
       rows,
       centerCols: [0, 17],
     });
+
+    if (!includePlayers) return;
 
     records.forEach((record) => {
       const table = (record.extraTables || []).find(
