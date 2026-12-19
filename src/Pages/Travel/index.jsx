@@ -3,6 +3,7 @@ import { useSelector } from "react-redux";
 import { useFormik } from "formik";
 import * as Yup from "yup";
 import AddIcon from "@mui/icons-material/Add";
+import PlaceOutlinedIcon from "@mui/icons-material/PlaceOutlined";
 import { PageShell } from "../../Component/layout";
 import {
   Button,
@@ -17,6 +18,7 @@ import {
   PageHeader,
   SearchToolbar,
   TableActions,
+  TravelLocationsModal,
   TravelMobileCard,
 } from "../../Component/UI";
 import {
@@ -25,6 +27,10 @@ import {
   listTravel,
   updateTravel,
 } from "../../util/travelApi";
+import {
+  addTravelLocation,
+  getAllTravelLocations,
+} from "../../util/travelLocationApi";
 import { REGION_OPTIONS, getRegionLabel } from "../../util/locationOptions";
 
 const TRAVEL_REGION_OPTIONS = REGION_OPTIONS.filter(
@@ -109,6 +115,12 @@ const Travel = () => {
   const [formDirection, setFormDirection] = useState("arrival");
   const [formError, setFormError] = useState("");
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [locationsOpen, setLocationsOpen] = useState(false);
+  const [locations, setLocations] = useState([]);
+  const [addLocationOpen, setAddLocationOpen] = useState(false);
+  const [addLocationName, setAddLocationName] = useState("");
+  const [addLocationError, setAddLocationError] = useState("");
+  const [addLocationSaving, setAddLocationSaving] = useState(false);
   const {
     page,
     limit,
@@ -187,6 +199,20 @@ const Travel = () => {
   useEffect(() => {
     loadRecords();
   }, [loadRecords]);
+
+  const loadLocations = useCallback(async () => {
+    try {
+      const res = await getAllTravelLocations();
+      const list = Array.isArray(res) ? res : res?.data || [];
+      setLocations(list);
+    } catch {
+      setLocations([]);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadLocations();
+  }, [loadLocations]);
 
   const resetList = () => {
     setQ("");
@@ -280,10 +306,74 @@ const Travel = () => {
     },
   });
 
+  const locationOptions = useMemo(() => {
+    const options = locations
+      .map((item) => String(item?.locationName || "").trim())
+      .filter(Boolean)
+      .map((name) => ({ value: name, label: name }));
+    const current = String(formik.values.station || "").trim();
+    if (
+      current &&
+      !options.some(
+        (option) => option.value.toLowerCase() === current.toLowerCase(),
+      )
+    ) {
+      options.unshift({ value: current, label: current });
+    }
+    return options;
+  }, [formik.values.station, locations]);
+
+  const closeAddLocation = () => {
+    if (addLocationSaving) return;
+    setAddLocationOpen(false);
+    setAddLocationName("");
+    setAddLocationError("");
+  };
+
+  const openAddLocation = () => {
+    if (!isAdmin) return;
+    setAddLocationName("");
+    setAddLocationError("");
+    setAddLocationOpen(true);
+  };
+
+  const saveNewLocation = async (event) => {
+    event.preventDefault();
+    if (!isAdmin || addLocationSaving) return;
+    const locationName = addLocationName.trim();
+    if (!locationName) {
+      setAddLocationError("Required");
+      return;
+    }
+    setAddLocationSaving(true);
+    setAddLocationError("");
+    try {
+      const created = await addTravelLocation({ locationName });
+      const savedName =
+        String(created?.data?.locationName || locationName).trim() ||
+        locationName;
+      await loadLocations();
+      formik.setFieldValue("station", savedName);
+      formik.setFieldTouched("station", true, false);
+      setAddLocationOpen(false);
+      setAddLocationName("");
+      setAddLocationError("");
+    } catch (err) {
+      setAddLocationError(
+        err.response?.data?.message || "Could not save location.",
+      );
+    } finally {
+      setAddLocationSaving(false);
+    }
+  };
+
   const closeForm = () => {
     setFormOpen(false);
     setEditingRow(null);
     setFormError("");
+    setAddLocationOpen(false);
+    setAddLocationName("");
+    setAddLocationError("");
     formik.resetForm({ values: emptyForm });
   };
 
@@ -438,22 +528,34 @@ const Travel = () => {
         title="Travel"
         description={`${total} ${isDeparture ? "departure" : "arrival"} records`}
         actions={
-          canManage ? (
-            <div className="flex flex-wrap gap-2">
-              <Button
-                icon={<AddIcon fontSize="small" />}
-                onClick={() => openCreate("arrival")}
-              >
-                Add arrival
-              </Button>
-              <Button
-                icon={<AddIcon fontSize="small" />}
-                onClick={() => openCreate("departure")}
-              >
-                Add departure
-              </Button>
-            </div>
-          ) : null
+          <div className="flex w-full flex-col gap-2 md:w-auto md:flex-row md:flex-wrap">
+            <Button
+              variant="secondary"
+              icon={<PlaceOutlinedIcon fontSize="small" />}
+              onClick={() => setLocationsOpen(true)}
+              className="w-full md:w-auto"
+            >
+              Locations
+            </Button>
+            {canManage ? (
+              <div className="grid w-full grid-cols-2 gap-2 md:flex md:w-auto">
+                <Button
+                  icon={<AddIcon fontSize="small" />}
+                  onClick={() => openCreate("arrival")}
+                  className="w-full md:w-auto"
+                >
+                  Add arrival
+                </Button>
+                <Button
+                  icon={<AddIcon fontSize="small" />}
+                  onClick={() => openCreate("departure")}
+                  className="w-full md:w-auto"
+                >
+                  Add departure
+                </Button>
+              </div>
+            ) : null}
+          </div>
         }
       />
 
@@ -703,7 +805,7 @@ const Travel = () => {
               required
             />
           </div>
-          <CustomInput
+          <CustomSelect
             label={formStationLabel}
             name="station"
             value={formik.values.station}
@@ -711,6 +813,10 @@ const Travel = () => {
             onBlur={formik.handleBlur}
             error={formik.touched.station && formik.errors.station}
             helperText={formik.touched.station && formik.errors.station}
+            options={locationOptions}
+            placeholder="Select location"
+            actionLabel={isAdmin ? "Add new location" : undefined}
+            onAction={isAdmin ? openAddLocation : undefined}
           />
           <CustomInput
             label="No. of Members"
@@ -768,6 +874,59 @@ const Travel = () => {
           />
         </form>
       </FormModal>
+
+      <FormModal
+        open={addLocationOpen}
+        onClose={closeAddLocation}
+        title="Add location"
+        maxWidth="420px"
+        fullScreenOnMobile
+        footer={
+          <>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={closeAddLocation}
+              disabled={addLocationSaving}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              form="travel-dropdown-location-form"
+              loading={addLocationSaving}
+            >
+              Save location
+            </Button>
+          </>
+        }
+      >
+        <form
+          id="travel-dropdown-location-form"
+          onSubmit={saveNewLocation}
+          className="flex flex-col gap-3"
+        >
+          <CustomInput
+            label="Location name"
+            name="locationName"
+            value={addLocationName}
+            onChange={(event) => {
+              setAddLocationName(event.target.value);
+              if (addLocationError) setAddLocationError("");
+            }}
+            error={Boolean(addLocationError)}
+            helperText={addLocationError || " "}
+            required
+          />
+        </form>
+      </FormModal>
+
+      <TravelLocationsModal
+        open={locationsOpen}
+        onClose={() => setLocationsOpen(false)}
+        isAdmin={isAdmin}
+        onChanged={loadLocations}
+      />
 
       <ConfirmModal
         open={Boolean(deleteTarget)}

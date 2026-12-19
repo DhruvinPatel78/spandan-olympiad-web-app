@@ -36,6 +36,7 @@ export { default as TeamAccommodationModal } from "./TeamAccommodationModal";
 export { default as VisitorAccommodationModal } from "./VisitorAccommodationModal";
 export { default as SportsModal } from "./SportsModal";
 export { default as MeetingLocationsModal } from "./MeetingLocationsModal";
+export { default as TravelLocationsModal } from "./TravelLocationsModal";
 export { default as EventCheckInModal } from "./EventCheckInModal";
 export { default as EventWinnerModal } from "./EventWinnerModal";
 export { default as EventDateWarningModal } from "./EventDateWarningModal";
