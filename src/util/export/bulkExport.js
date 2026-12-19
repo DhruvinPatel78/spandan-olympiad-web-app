@@ -77,8 +77,10 @@ const EXPORT_MODULES = {
     // Team list is light by default; exports need full player docs.
     listFn: (params = {}) => listTeams({ ...params, includePlayers: 1 }),
     maxRecords: 5000,
-    buildSections: async (rows) => buildTeamSportSections(rows),
-    buildSheets: async (rows) => buildTeamSheets(rows),
+    buildSections: async (rows, { includeTeamPlayers = true } = {}) =>
+      buildTeamSportSections(rows, { includePlayers: includeTeamPlayers }),
+    buildSheets: async (rows, { includeTeamPlayers = true } = {}) =>
+      buildTeamSheets(rows, { includePlayers: includeTeamPlayers }),
   },
   events: {
     label: "Events",
@@ -95,7 +97,8 @@ const EXPORT_MODULES = {
     maxRecords: 5000,
     columns: SPORTS_CONVENOR_EXPORT_COLUMNS,
     buildRow: buildSportsConvenorRow,
-    pdfHeader: "banner",
+    pdfHeader: "bar",
+    pdfOrientation: "landscape",
     excel: { sheetName: "Members", title: "Members Report" },
   },
   tshirts: {
@@ -123,7 +126,8 @@ const EXPORT_MODULES = {
     maxRecords: 5000,
     columns: USER_EXPORT_COLUMNS,
     buildRow: buildUserRow,
-    pdfHeader: "banner",
+    pdfHeader: "bar",
+    pdfOrientation: "landscape",
     excel: { sheetName: "Users", title: "Portal Users Report" },
   },
   visitors: {
@@ -144,6 +148,7 @@ const EXPORT_MODULES = {
     columns: TRAVEL_EXPORT_COLUMNS,
     buildRow: buildTravelRow,
     pdfHeader: "bar",
+    pdfOrientation: "landscape",
     excel: { sheetName: "Travel", title: "Travel Report" },
   },
   meeting: {
@@ -164,7 +169,8 @@ const EXPORT_MODULES = {
         : allLocations;
       return buildMeetingSheets(rows, locations);
     },
-    pdfHeader: "banner",
+    pdfHeader: "bar",
+    pdfOrientation: "landscape",
     hideEventTitle: true,
   },
   accommodations: {
@@ -173,6 +179,8 @@ const EXPORT_MODULES = {
     kind: "accommodationSections",
     listFn: listAccommodations,
     maxRecords: 5000,
+    pdfHeader: "bar",
+    pdfOrientation: "landscape",
   },
 };
 
@@ -231,6 +239,7 @@ export const runBulkExport = async ({
   ids = [],
   params = {},
   user = null,
+  includeTeamPlayers = true,
   onProgress,
   signal,
 }) => {
@@ -338,6 +347,8 @@ export const runBulkExport = async ({
         visitorColumns: ACCOMMODATION_VISITOR_COLUMNS,
         sections: accommodationReport.sections,
         subtitle: `${scopeLabel} • ${rows.length} ${config.label}`,
+        headerVariant: config.pdfHeader || "banner",
+        orientation: config.pdfOrientation || "portrait",
         fileBase,
         filtered,
         generatedBy,
@@ -363,13 +374,14 @@ export const runBulkExport = async ({
   // One sheet definition drives both formats: the PDF lists the main sheet's rows,
   // the Excel gets every sheet (e.g. the teams' "Players" child sheet as well).
   if (config.kind === "teamSections" && isPdf) {
-    const sections = await config.buildSections(rows);
+    const sections = await config.buildSections(rows, { includeTeamPlayers });
     const { exportTeamSectionsToPDF } = await import("./exportPDF");
     const fileName = await exportTeamSectionsToPDF({
       sections,
       columns: TEAM_EXPORT_COLUMNS,
       fileBase,
       filtered,
+      includePlayers: includeTeamPlayers,
       generatedBy,
       signal,
       onProgress: (done, total) => report("Building PDF", done, total),
@@ -429,7 +441,11 @@ export const runBulkExport = async ({
     config.kind === "eventSections" ||
     config.kind === "sheets"
   ) {
-    sheets = await config.buildSheets(rows, { params, scope });
+    sheets = await config.buildSheets(rows, {
+      params,
+      scope,
+      includeTeamPlayers,
+    });
   } else if (config.kind === "cards") {
     const records = await config.buildRecords(rows);
     sheets = recordsToSheets({ records, ...config.excel });

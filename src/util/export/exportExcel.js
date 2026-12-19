@@ -5,6 +5,7 @@ import {
   formatDateTime,
   imageRefKey,
   preloadThumbnails,
+  withRemarksColumn,
 } from "./exportHelpers";
 import { excelItemParts } from "./exportRecords";
 import { throwIfAborted } from "./exportService";
@@ -169,9 +170,10 @@ const buildDataSheet = ({
   hideEventTitle = false,
   enableAutoFilter = true,
 }) => {
-  const colCount = columns.length;
-  const headers = columns.map((c) => c.header);
-  const hasImageColumn = columns.some((c) => c.type === "image");
+  const activeColumns = withRemarksColumn(columns);
+  const colCount = activeColumns.length;
+  const headers = activeColumns.map((c) => c.header);
+  const hasImageColumn = activeColumns.some((c) => c.type === "image");
   const applyAutoFilter = enableAutoFilter && colCount > 0;
 
   const hasDataRows = rows.some((row) => !row?.__sectionTitle);
@@ -180,7 +182,7 @@ const buildDataSheet = ({
         if (row?.__sectionTitle) {
           return [row.__sectionTitle, ...Array(Math.max(0, colCount - 1)).fill("")];
         }
-        return columns.map((c) => {
+        return activeColumns.map((c) => {
           if (c.type === "image") {
             const info = thumbMap.get(imageRefKey(row?.[c.key]));
             return info?.dataUrl ? "" : "—";
@@ -196,7 +198,7 @@ const buildDataSheet = ({
           return row?.[c.key] ?? "—";
         });
       })
-    : [columns.map((_, idx) => (idx === 1 ? "No records available" : "—"))];
+    : [activeColumns.map((_, idx) => (idx === 1 ? "No records available" : "—"))];
 
   const frozenRows = hideEventTitle ? 2 : 3;
   const ws = wb.addWorksheet(sheetName, {
@@ -255,7 +257,7 @@ const buildDataSheet = ({
 
     for (let c = 0; c < colCount; c += 1) {
       const cell = excelRow.getCell(c + 1);
-      const isCentered = centerCols.has(c) || columns[c]?.type === "image";
+      const isCentered = centerCols.has(c) || activeColumns[c]?.type === "image";
       applyStyle(
         cell,
         isCentered
@@ -267,10 +269,10 @@ const buildDataSheet = ({
             : STYLES.cell,
       );
 
-      if (columns[c]?.type === "image" && sourceRow) {
-        const info = thumbMap.get(imageRefKey(sourceRow[columns[c].key]));
+      if (activeColumns[c]?.type === "image" && sourceRow) {
+        const info = thumbMap.get(imageRefKey(sourceRow[activeColumns[c].key]));
         addImageToCell(wb, ws, imageIdCache, info, excelRow.number - 1, c);
-      } else if (columns[c]?.key === "value" && sourceRow?._imageRef) {
+      } else if (activeColumns[c]?.key === "value" && sourceRow?._imageRef) {
         const info = thumbMap.get(imageRefKey(sourceRow._imageRef));
         addImageToCell(wb, ws, imageIdCache, info, excelRow.number - 1, c);
       }
@@ -281,7 +283,7 @@ const buildDataSheet = ({
   const colWidths = computeColWidths(
     headers,
     widthMatrix,
-    columns,
+    activeColumns,
     applyAutoFilter ? 3 : 0,
   );
   colWidths.forEach((width, idx) => {
