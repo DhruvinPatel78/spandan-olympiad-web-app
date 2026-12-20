@@ -58,7 +58,7 @@ import {
   patchListFilterState,
 } from "../../util/listFilterStore";
 import useRowSelection from "../../util/useRowSelection";
-import { isStaff } from "../../util/roles";
+import { canManageAccommodation, isStaff } from "../../util/roles";
 
 const safeDownloadName = (value, fallback) =>
   String(value || "")
@@ -190,6 +190,7 @@ const Teams = () => {
   const { user: currentUser } = useSelector((state) => state.auth);
   const isAdmin = String(currentUser?.role || "").toLowerCase() === "admin";
   const canAddTeam = isStaff(currentUser?.role);
+  const canEditAccommodation = canManageAccommodation(currentUser?.role);
   const [savedState] = useState(() => getListFilterState("teams"));
   const initialFilters = savedState?.filters || emptyTeamFilters;
   const initialAppliedParams = savedState?.appliedParams || {};
@@ -593,7 +594,9 @@ const Teams = () => {
       render: (row) => (
         <TableActions
           onView={() => openTeamView(row)}
-          onAccommodation={() => setAccommodationTeam(row)}
+          onAccommodation={
+            canEditAccommodation ? () => setAccommodationTeam(row) : undefined
+          }
           onEdit={
             isAdmin ? () => navigate(`/teams/${row.id}/edit`) : undefined
           }
@@ -1107,7 +1110,9 @@ const Teams = () => {
             selected={Boolean(selection?.selected)}
             onToggleSelect={selection?.toggle}
             onView={() => openTeamView(row)}
-            onAccommodation={() => setAccommodationTeam(row)}
+            onAccommodation={
+              canEditAccommodation ? () => setAccommodationTeam(row) : undefined
+            }
             onEdit={() => navigate(`/teams/${row.id}/edit`)}
             onDelete={() => setDeleteTarget(row)}
             onPreviewPhoto={setPreviewImage}

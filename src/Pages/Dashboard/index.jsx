@@ -21,6 +21,7 @@ import {
   canManageAccommodation,
   isAdmin as roleIsAdmin,
   isSamaj as roleIsSamaj,
+  isSports as roleIsSports,
   isStaff,
   isTravel as roleIsTravel,
 } from "../../util/roles";
@@ -41,6 +42,7 @@ const Dashboard = () => {
   const hideVisitorBreakdown = roleIsTravel(role);
   const visitorAccess = canAccessVisitors(role);
   const travelAccess = canAccessTravel(role);
+  const sports = roleIsSports(role);
   const isAdmin = roleIsAdmin(role);
 
   const emptyVisitorTypes = {
@@ -67,7 +69,7 @@ const Dashboard = () => {
     let cancelled = false;
 
     const loadCounts = async () => {
-      if (!visitorAccess && !travelAccess) {
+      if (!visitorAccess && !travelAccess && !sports) {
         setCounts({
           players: null,
           teams: null,
@@ -134,7 +136,7 @@ const Dashboard = () => {
     return () => {
       cancelled = true;
     };
-  }, [visitorAccess, travelAccess]);
+  }, [visitorAccess, travelAccess, sports]);
 
   const summary = useMemo(() => {
     const cards = [];
@@ -172,12 +174,21 @@ const Dashboard = () => {
           onClick: () => navigate("/events"),
         },
       );
-    } else if (lodging) {
+    } else if (lodging || sports) {
       cards.push({
         title: "Teams",
         value: formatCount(counts.teams, loading),
         icon: GroupsOutlinedIcon,
         onClick: () => navigate("/teams"),
+      });
+    }
+
+    if (sports) {
+      cards.push({
+        title: "Events",
+        value: formatCount(counts.events, loading),
+        icon: EventOutlinedIcon,
+        onClick: () => navigate("/events"),
       });
     }
 
@@ -257,6 +268,7 @@ const Dashboard = () => {
     loading,
     lodging,
     navigate,
+    sports,
     staff,
     travelAccess,
     visitorAccess,

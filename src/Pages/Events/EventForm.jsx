@@ -203,23 +203,41 @@ const EventForm = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isEdit, eventId]);
 
-  const filteredTeams = useMemo(() => {
-    if (!formik.values.eventType) return teams;
-    return teams.filter(
-      (team) =>
-        String(team.teamType || "").toLowerCase() ===
-        String(formik.values.eventType).toLowerCase(),
-    );
-  }, [teams, formik.values.eventType]);
+  const { eventType, sport, team1, team2 } = formik.values;
 
-  const teamOptions = useMemo(
-    () =>
-      filteredTeams.map((team) => ({
-        value: String(team.id),
-        label: `${team.teamName}${team.region ? ` (${getRegionLabel(team.region)})` : ""}`,
-      })),
-    [filteredTeams],
+  // A team chosen on a saved event stays listed even if its type or sport
+  // no longer matches, so editing does not blank the field.
+  const teamOptionsFor = useMemo(() => {
+    const matches = (team) =>
+      String(team.teamType || "").toLowerCase() ===
+        String(eventType || "").toLowerCase() &&
+      String(team.sport || "") === String(sport || "");
+    return (currentId, otherId) =>
+      teams
+        .filter((team) => {
+          const id = String(team.id);
+          if (otherId && id === String(otherId)) return false;
+          return id === String(currentId || "") || matches(team);
+        })
+        .map((team) => ({
+          value: String(team.id),
+          label: `${team.teamName}${team.region ? ` (${getRegionLabel(team.region)})` : ""}`,
+        }));
+  }, [teams, eventType, sport]);
+
+  const team1Options = useMemo(
+    () => teamOptionsFor(team1, team2),
+    [teamOptionsFor, team1, team2],
   );
+  const team2Options = useMemo(
+    () => teamOptionsFor(team2, team1),
+    [teamOptionsFor, team1, team2],
+  );
+  const teamsLocked = !eventType || !sport;
+  const noTeamsHint =
+    !teamsLocked && !team1Options.length && !team2Options.length
+      ? "No teams match this event type and sport."
+      : undefined;
 
   const sportOptions = useMemo(
     () =>
@@ -346,6 +364,9 @@ const EventForm = () => {
                 onChange={(event) => {
                   formik.handleChange(event);
                   formik.setFieldValue("eventGround", "");
+                  formik.setFieldValue("team1", "");
+                  formik.setFieldValue("team2", "");
+                  formik.setFieldValue("winningTeam", "");
                 }}
                 onBlur={formik.handleBlur}
                 error={formik.touched.sport && formik.errors.sport}
@@ -385,9 +406,11 @@ const EventForm = () => {
                 }}
                 onBlur={formik.handleBlur}
                 error={formik.touched.team1 && formik.errors.team1}
-                helperText={formik.touched.team1 && formik.errors.team1}
-                options={teamOptions}
-                disabled={!formik.values.eventType}
+                helperText={
+                  (formik.touched.team1 && formik.errors.team1) || noTeamsHint
+                }
+                options={team1Options}
+                disabled={teamsLocked}
                 required
               />
               <CustomSelect
@@ -407,10 +430,8 @@ const EventForm = () => {
                 onBlur={formik.handleBlur}
                 error={formik.touched.team2 && formik.errors.team2}
                 helperText={formik.touched.team2 && formik.errors.team2}
-                options={teamOptions.filter(
-                  (opt) => opt.value !== formik.values.team1,
-                )}
-                disabled={!formik.values.eventType}
+                options={team2Options}
+                disabled={teamsLocked}
                 required
               />
             </div>
