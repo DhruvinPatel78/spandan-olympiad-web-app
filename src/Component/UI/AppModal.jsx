@@ -94,6 +94,7 @@ export function FormModal({
   maxWidth = "600px",
   width,
   height,
+  fullScreen = false,
   fullScreenOnMobile = false,
   className = "",
   contentClassName = "",
@@ -106,6 +107,7 @@ export function FormModal({
       maxWidth={maxWidth}
       width={width}
       height={height}
+      fullScreen={fullScreen}
       fullScreenOnMobile={fullScreenOnMobile}
       disableAutoFocus={disableAutoFocus}
       className={`flex min-h-0 flex-1 flex-col overflow-hidden p-4 pb-5 ${className}`}
