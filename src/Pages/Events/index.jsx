@@ -22,7 +22,8 @@ import {
   TableActions,
 } from "../../Component/UI";
 import { deleteEvents, listEvents, startEvent } from "../../util/eventApi";
-import { getTeam } from "../../util/teamApi";
+import { getAllTeams, getTeam } from "../../util/teamApi";
+import { getRegionLabel } from "../../util/locationOptions";
 import { useExportRegistration } from "../../util/export/exportContext";
 import {
   buildEventExtraTables,
@@ -63,14 +64,23 @@ const emptyEventFilters = {
   eventTypes: [],
   sports: [],
   grounds: [],
+  teams: [],
   statuses: [],
 };
+
+const withFilterDefaults = (value) => ({ ...emptyEventFilters, ...value });
 
 const eventFiltersEmpty = (value = emptyEventFilters) =>
   !value.eventTypes.length &&
   !value.sports.length &&
   !value.grounds.length &&
+  !value.teams.length &&
   !value.statuses.length;
+
+const teamFitsFilters = (team, { eventTypes, sports }) =>
+  (!eventTypes.length ||
+    eventTypes.includes(String(team.teamType || "").toLowerCase())) &&
+  (!sports.length || sports.includes(String(team.sport || "")));
 
 const groundsForSports = (sports, sportIds) => {
   const source = sportIds.length
@@ -123,7 +133,7 @@ const Events = () => {
   const canManage = canManageEvents(role);
   const canCheckIn = canRunEvents(role);
   const [savedState] = useState(() => getListFilterState("events"));
-  const initialFilters = savedState?.filters || emptyEventFilters;
+  const initialFilters = withFilterDefaults(savedState?.filters);
   const initialAppliedParams = savedState?.appliedParams || {};
   const initialPage = savedState?.page || 1;
   const initialLimit = savedState?.limit || DEFAULT_PAGE_SIZE;
@@ -149,6 +159,7 @@ const Events = () => {
   const [filters, setFilters] = useState(initialFilters);
   const [appliedParams, setAppliedParams] = useState(initialAppliedParams);
   const [sports, setSports] = useState([]);
+  const [teams, setTeams] = useState([]);
   const [error, setError] = useState("");
   const filtersRef = useRef(initialFilters);
   const {
@@ -179,7 +190,16 @@ const Events = () => {
     loadEvents("", emptyEventFilters, 1);
   };
 
-  const commitEventFilters = (previous, next) => {
+  const commitEventFilters = (previous, nextValues) => {
+    const next = teams.length
+      ? {
+          ...nextValues,
+          teams: nextValues.teams.filter((id) => {
+            const team = teams.find((row) => String(row.id) === id);
+            return !team || teamFitsFilters(team, nextValues);
+          }),
+        }
+      : nextValues;
     filtersRef.current = next;
     setFilters(next);
     if (!eventFiltersEmpty(previous) && eventFiltersEmpty(next)) {
@@ -222,6 +242,17 @@ const Events = () => {
     [sports, filters.sports],
   );
 
+  const teamOptions = useMemo(
+    () =>
+      teams
+        .filter((team) => teamFitsFilters(team, filters))
+        .map((team) => ({
+          value: String(team.id),
+          label: `${team.teamName}${team.region ? ` (${getRegionLabel(team.region)})` : ""}`,
+        })),
+    [teams, filters],
+  );
+
   const loadEvents = useCallback(
     async (
       search = "",
@@ -229,7 +260,7 @@ const Events = () => {
       nextPage = pageRef.current,
       nextLimit = limitRef.current,
     ) => {
-      const applied = activeFilters || emptyEventFilters;
+      const applied = withFilterDefaults(activeFilters);
       const asList = (items) => (items?.length ? items.join(",") : undefined);
       setError("");
       try {
@@ -238,6 +269,7 @@ const Events = () => {
           eventType: asList(applied.eventTypes),
           sport: asList(applied.sports),
           ground: asList(applied.grounds),
+          team: asList(applied.teams),
           status: asList(applied.statuses),
         };
         const result = await loadPage(listEvents, params, nextPage, nextLimit, {
@@ -287,7 +319,17 @@ const Events = () => {
         if (!cancelled) setSports([]);
       }
     };
+    const loadTeams = async () => {
+      try {
+        const res = await getAllTeams();
+        if (cancelled) return;
+        setTeams(Array.isArray(res) ? res : res?.data || []);
+      } catch {
+        if (!cancelled) setTeams([]);
+      }
+    };
     loadSports();
+    loadTeams();
     return () => {
       cancelled = true;
     };
@@ -489,6 +531,7 @@ const Events = () => {
           filters.eventTypes.length +
           filters.sports.length +
           filters.grounds.length +
+          filters.teams.length +
           filters.statuses.length
         }
         exportable
@@ -538,6 +581,16 @@ const Events = () => {
           value={filters.grounds}
           options={groundOptions}
           onChange={(next) => setFilterValues("grounds", next)}
+        />
+        <CustomAutocomplete
+          multiple
+          selectOnlyOnMobile
+          size="small"
+          label="Team"
+          placeholder="All teams"
+          value={filters.teams}
+          options={teamOptions}
+          onChange={(next) => setFilterValues("teams", next)}
         />
         <CustomAutocomplete
           multiple

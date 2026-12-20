@@ -68,6 +68,7 @@ export default function AccommodationMobileCard({
             )}
           </Field>
           <Field label="Teams">{Number(accommodation?.teamCount) || 0}</Field>
+          <Field label="Others">{Number(accommodation?.otherCount) || 0}</Field>
           <Field label="Visitors">
             {Number(accommodation?.visitorCount) || 0}
           </Field>
