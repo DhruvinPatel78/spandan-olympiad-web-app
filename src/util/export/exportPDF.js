@@ -1854,6 +1854,8 @@ const renderRowsTable = (
       ? bannerTops.full
       : STADIUM_COMPACT_TOP;
   const activeColumns = withRemarksColumn(columns);
+  const isRemarksCol = (col) =>
+    String(col?.header || "").trim().toLowerCase() === "remarks";
   const hasImageCol = activeColumns.some((col) => col.type === "image");
 
   // Name column (first one after "#" / photo) is highlighted like the poster field labels.
@@ -2037,6 +2039,8 @@ const renderRowsTable = (
             const info = thumbMap.get(imageRefKey(row[col.key]));
             return info?.dataUrl ? "" : "—";
           }
+          // Remarks stays empty in PDFs for handwritten notes.
+          if (isRemarksCol(col)) return "";
           if (col.blank) {
             const value = row[col.key];
             return value == null || value === "" ? "" : String(value);

@@ -1418,7 +1418,6 @@ export const VISITOR_PDF_COLUMNS = [
   { header: "Mobile", key: "mobileNo", minWidth: 12, pdfWidth: 22 },
   { header: "Designation", key: "membersDesignation", minWidth: 14, pdfWidth: 24 },
   { header: "Accommodation", key: "accommodation", minWidth: 16, pdfWidth: 24 },
-  { header: "Picked Up", key: "pickedUp", minWidth: 12, pdfWidth: 16 },
   { header: "Arrival", key: "arrival", minWidth: 18, pdfWidth: 26 },
   { header: "Departure", key: "departure", minWidth: 18, pdfWidth: 26 },
   { header: "Remarks", key: "remarks", minWidth: 18, pdfWidth: 20 },

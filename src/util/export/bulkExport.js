@@ -534,7 +534,8 @@ export const runBulkExport = async ({
     const fileName = await exportRowsToPDF({
       title: mainSheet.title,
       subtitle: `${scopeLabel} • ${count} ${config.label}`,
-      columns: mainSheet.columns,
+      // Picked Up is Excel-only.
+      columns: mainSheet.columns.filter((column) => column.key !== "pickedUp"),
       rows: mainSheet.rows,
       rowsPerPage: config.pdfRowsPerPage || 0,
       headerVariant: config.pdfHeader || "stadium",
