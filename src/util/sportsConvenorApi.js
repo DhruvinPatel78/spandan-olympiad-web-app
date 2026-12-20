@@ -8,6 +8,11 @@ const bustSportsConvenorCaches = () =>
     "logs:list",
   );
 
+export const listSportsConvenorDesignations = async () => {
+  const response = await axios.get("/sports-convenor/designations");
+  return response.data;
+};
+
 export const listSportsConvenors = async (params = {}) => {
   const { signal, ...query } = params;
   return cachedGet(

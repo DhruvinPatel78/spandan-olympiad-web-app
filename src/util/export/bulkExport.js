@@ -40,6 +40,9 @@ import {
 } from "./exportRecords";
 import { fetchAllPages, fetchByIds, throwIfAborted } from "./exportService";
 
+/** `includeTeamPlayers` value for the team players only export (no team list). */
+export const TEAM_PLAYERS_ONLY = "playersOnly";
+
 /**
  * Registry of every exportable module (the Spandan equivalent of YuvaDarpan's
  * "Yuva List" / "Users" exports).
@@ -80,9 +83,12 @@ const EXPORT_MODULES = {
     listFn: (params = {}) => listTeams({ ...params, includePlayers: 1 }),
     maxRecords: 5000,
     buildSections: async (rows, { includeTeamPlayers = true } = {}) =>
-      buildTeamSportSections(rows, { includePlayers: includeTeamPlayers }),
+      buildTeamSportSections(rows, { includePlayers: Boolean(includeTeamPlayers) }),
     buildSheets: async (rows, { includeTeamPlayers = true } = {}) =>
-      buildTeamSheets(rows, { includePlayers: includeTeamPlayers }),
+      buildTeamSheets(rows, {
+        includePlayers: Boolean(includeTeamPlayers),
+        playersOnly: includeTeamPlayers === TEAM_PLAYERS_ONLY,
+      }),
   },
   events: {
     label: "Events",
@@ -323,10 +329,14 @@ export const runBulkExport = async ({
     String(params?.travel || "arrival").toLowerCase() === "departure"
       ? "departure"
       : "arrival";
+  const teamPlayersOnly =
+    module === "teams" && includeTeamPlayers === TEAM_PLAYERS_ONLY;
   const travelLabel =
     module === "travel"
       ? `Travel ${travelTab === "departure" ? "Departure" : "Arrival"}`
-      : config.label;
+      : teamPlayersOnly
+        ? "Team Players"
+        : config.label;
   const fileBase = `${travelLabel.replace(/\s+/g, "_")}_${scope === "selected" ? "Selected" : "All"}`;
   const scopeLabel =
     scope === "selected"
@@ -402,7 +412,8 @@ export const runBulkExport = async ({
       columns: TEAM_EXPORT_COLUMNS,
       fileBase,
       filtered,
-      includePlayers: includeTeamPlayers,
+      includePlayers: Boolean(includeTeamPlayers),
+      playersOnly: teamPlayersOnly,
       generatedBy,
       signal,
       onProgress: (done, total) => report("Building PDF", done, total),

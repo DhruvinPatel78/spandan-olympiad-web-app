@@ -20,7 +20,6 @@ import {
   TableActions,
   TshirtMobileCard,
 } from "../../Component/UI";
-import { StandaloneExportButton } from "../../Component/UI/ExportButton";
 import {
   addTshirt,
   deleteTshirts,
@@ -477,8 +476,8 @@ const Tshirts = () => {
   return (
     <PageShell>
       <PageHeader
-        title="Tshirts"
-        description={`${total} total tshirt records`}
+        title="Sponsor Tshirts"
+        description={`${total} total sponsor tshirt records`}
         actions={
           staff ? (
             <Button icon={<AddIcon fontSize="small" />} onClick={openCreate}>
@@ -490,21 +489,6 @@ const Tshirts = () => {
 
       <SearchToolbar
         exportable
-        exportBefore={
-          <StandaloneExportButton
-            module="teamTshirts"
-            buttonLabel="Team Tshirts"
-            params={{
-              region: appliedParams.region,
-            }}
-            caption={
-              appliedParams.region
-                ? "Players, manager, coach & caretaker t-shirts for filtered regions"
-                : "Players, manager, coach & caretaker t-shirts for all teams"
-            }
-            className="max-md:w-full"
-          />
-        }
         mobileFilterModal
         activeFilterCount={regions.length}
         value={q}

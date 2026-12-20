@@ -5,6 +5,7 @@ export const ROLE = {
   ACCOMMODATION_MANAGER: "accommodation_manager",
   SAMAJ: "samaj",
   TRAVEL: "travel",
+  SPORTS: "sports",
 };
 
 /** Roles selectable when creating/editing portal users. */
@@ -14,6 +15,7 @@ export const PORTAL_USER_ROLE_OPTIONS = [
   { value: ROLE.ACCOMMODATION_MANAGER, label: "Accommodation Manager" },
   { value: ROLE.SAMAJ, label: "Samaj" },
   { value: ROLE.TRAVEL, label: "Travel" },
+  { value: ROLE.SPORTS, label: "Sports" },
 ];
 
 export const normalizeRole = (role) => String(role || "").trim().toLowerCase();
@@ -29,6 +31,8 @@ export const isSamaj = (role) => normalizeRole(role) === ROLE.SAMAJ;
 
 export const isTravel = (role) => normalizeRole(role) === ROLE.TRAVEL;
 
+export const isSports = (role) => normalizeRole(role) === ROLE.SPORTS;
+
 /** Admin, manager, or accommodation manager. */
 export const canManageAccommodation = (role) => {
   const value = normalizeRole(role);
@@ -38,6 +42,18 @@ export const canManageAccommodation = (role) => {
     value === ROLE.ACCOMMODATION_MANAGER
   );
 };
+
+/** Teams are read-only for Sports users. */
+export const canViewTeams = (role) =>
+  canManageAccommodation(role) || isSports(role);
+
+export const canViewEvents = (role) => isStaff(role) || isSports(role);
+
+/** Add, update, and delete events. */
+export const canManageEvents = (role) => isAdmin(role) || isSports(role);
+
+/** Check-in, start, and end events. */
+export const canRunEvents = (role) => isStaff(role) || isSports(role);
 
 /** Accommodation roles plus Samaj and Travel. */
 export const canAccessVisitors = (role) =>
