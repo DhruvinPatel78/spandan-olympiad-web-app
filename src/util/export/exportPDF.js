@@ -2759,12 +2759,13 @@ export const exportTeamSectionsToPDF = async ({
 
 /**
  * Accommodations PDF: first the accommodations list, then one table per
- * accommodation section (teams and/or visitors) with notes.
+ * accommodation section (teams, others, and/or visitors) with notes.
  */
 export const exportAccommodationReportToPDF = async ({
   listColumns = [],
   listRows = [],
   teamColumns = [],
+  otherColumns = [],
   visitorColumns = [],
   sections = [],
   subtitle = "",
@@ -2799,28 +2800,27 @@ export const exportAccommodationReportToPDF = async ({
     headerVariant,
   });
 
+  const sectionKinds = {
+    teams: { title: "Accommodation Teams", one: "Team", many: "Teams", columns: teamColumns },
+    others: { title: "Accommodation Others", one: "Member", many: "Members", columns: otherColumns },
+    visitors: { title: "Accommodation Visitors", one: "Visitor", many: "Visitors", columns: visitorColumns },
+  };
+
   for (let i = 0; i < sections.length; i += 1) {
     throwIfAborted(signal);
     const section = sections[i];
     const count = section.rows.length;
-    const isVisitors = section.kind === "visitors";
-    const noun = isVisitors
-      ? count === 1
-        ? "Visitor"
-        : "Visitors"
-      : count === 1
-        ? "Team"
-        : "Teams";
+    const kind = sectionKinds[section.kind] || sectionKinds.teams;
     doc.addPage("a4", landscape ? "landscape" : "portrait");
     renderRowsTable(doc, {
-      title: isVisitors ? "Accommodation Visitors" : "Accommodation Teams",
+      title: kind.title,
       pillText: [
-        `${section.name} • ${count} ${noun}`,
+        `${section.name} • ${count} ${count === 1 ? kind.one : kind.many}`,
         section.address,
       ]
         .filter(Boolean)
         .join(" • "),
-      columns: isVisitors ? visitorColumns : teamColumns,
+      columns: kind.columns,
       rows: section.rows,
       thumbMap: emptyThumbs,
       logoDataUrl,

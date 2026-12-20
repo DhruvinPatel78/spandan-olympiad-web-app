@@ -21,10 +21,12 @@ import {
   TableActions,
   TeamAccommodationModal,
   VisitorAccommodationModal,
+  OtherAccommodationModal,
 } from "../../Component/UI";
 import {
   addAccommodation,
   deleteAccommodations,
+  listAccommodationOthers,
   listAccommodations,
   updateAccommodation,
 } from "../../util/accommodationApi";
@@ -44,8 +46,7 @@ import {
 import toPascalCase from "../../util/toPascalCase";
 import { useExportRegistration } from "../../util/export/exportContext";
 import {
-  ACCOMMODATION_TEAM_COLUMNS,
-  ACCOMMODATION_VISITOR_COLUMNS,
+  accommodationSectionMeta,
   buildAccommodationReport,
   buildPlayerRecord,
   buildTeamRecord,
@@ -121,6 +122,8 @@ const Accommodations = () => {
   const [linkedVisitors, setLinkedVisitors] = useState([]);
   const [linkedTeamsLoading, setLinkedTeamsLoading] = useState(false);
   const [linkedVisitorsLoading, setLinkedVisitorsLoading] = useState(false);
+  const [linkedOthers, setLinkedOthers] = useState([]);
+  const [linkedOthersLoading, setLinkedOthersLoading] = useState(false);
   const [linkedTeamQ, setLinkedTeamQ] = useState("");
   const [linkedVisitorQ, setLinkedVisitorQ] = useState("");
   const [linkedTeamView, setLinkedTeamView] = useState(null);
@@ -129,6 +132,7 @@ const Accommodations = () => {
   const [linkedVisitorView, setLinkedVisitorView] = useState(null);
   const [accommodationTeam, setAccommodationTeam] = useState(null);
   const [accommodationVisitor, setAccommodationVisitor] = useState(null);
+  const [accommodationOther, setAccommodationOther] = useState(null);
   const [previewImage, setPreviewImage] = useState(null);
 
   const openLinkedTeamView = async (row) => {
@@ -178,22 +182,41 @@ const Accommodations = () => {
   const [formOpen, setFormOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
 
-  const syncLinkCounts = useCallback(
-    (accommodationId, teamCount, visitorCount) => {
-      setViewRow((prev) =>
-        prev && String(prev.id) === String(accommodationId)
-          ? { ...prev, teamCount, visitorCount }
-          : prev,
-      );
-      setRows((prev) =>
-        prev.map((row) =>
-          String(row.id) === String(accommodationId)
-            ? { ...row, teamCount, visitorCount }
-            : row,
-        ),
-      );
+  const syncLinkCounts = useCallback((accommodationId, counts) => {
+    setViewRow((prev) =>
+      prev && String(prev.id) === String(accommodationId)
+        ? { ...prev, ...counts }
+        : prev,
+    );
+    setRows((prev) =>
+      prev.map((row) =>
+        String(row.id) === String(accommodationId)
+          ? { ...row, ...counts }
+          : row,
+      ),
+    );
+  }, []);
+
+  const loadLinkedOthers = useCallback(
+    async (accommodationId) => {
+      if (!accommodationId) {
+        setLinkedOthers([]);
+        return;
+      }
+      setLinkedOthersLoading(true);
+      try {
+        const res = await listAccommodationOthers(accommodationId);
+        const others = Array.isArray(res?.data) ? res.data : [];
+        setLinkedOthers(others);
+        syncLinkCounts(accommodationId, { otherCount: others.length });
+      } catch (err) {
+        setLinkedOthers([]);
+        setError(err.response?.data?.message || "Could not load others.");
+      } finally {
+        setLinkedOthersLoading(false);
+      }
     },
-    [],
+    [syncLinkCounts],
   );
 
   const loadLinkedTeams = useCallback(async (accommodationId, search = "") => {
@@ -245,8 +268,10 @@ const Accommodations = () => {
       if (!accommodationId) {
         setLinkedTeams([]);
         setLinkedVisitors([]);
+        setLinkedOthers([]);
         return;
       }
+      loadLinkedOthers(accommodationId);
       setLinkedTeamsLoading(true);
       setLinkedVisitorsLoading(true);
       try {
@@ -260,11 +285,10 @@ const Accommodations = () => {
           : [];
         setLinkedTeams(teams);
         setLinkedVisitors(visitors);
-        syncLinkCounts(
-          accommodationId,
-          Number(teamsRes?.total) || teams.length,
-          Number(visitorsRes?.total) || visitors.length,
-        );
+        syncLinkCounts(accommodationId, {
+          teamCount: Number(teamsRes?.total) || teams.length,
+          visitorCount: Number(visitorsRes?.total) || visitors.length,
+        });
       } catch (err) {
         setLinkedTeams([]);
         setLinkedVisitors([]);
@@ -277,7 +301,7 @@ const Accommodations = () => {
         setLinkedVisitorsLoading(false);
       }
     },
-    [syncLinkCounts],
+    [loadLinkedOthers, syncLinkCounts],
   );
 
   const resetLinkedTeamSearch = () => {
@@ -294,6 +318,7 @@ const Accommodations = () => {
     setViewRow(row);
     setLinkedTeams([]);
     setLinkedVisitors([]);
+    setLinkedOthers([]);
     setLinkedTeamQ("");
     setLinkedVisitorQ("");
     setLinkedTeamView(null);
@@ -302,6 +327,7 @@ const Accommodations = () => {
     setLinkedVisitorView(null);
     setAccommodationTeam(null);
     setAccommodationVisitor(null);
+    setAccommodationOther(null);
     loadLinkedRecords(row?.id);
   };
 
@@ -309,14 +335,17 @@ const Accommodations = () => {
     setViewRow(null);
     setLinkedTeams([]);
     setLinkedVisitors([]);
+    setLinkedOthers([]);
     setLinkedTeamsLoading(false);
     setLinkedVisitorsLoading(false);
+    setLinkedOthersLoading(false);
     setLinkedTeamQ("");
     setLinkedVisitorQ("");
     closeLinkedTeamView();
     setLinkedVisitorView(null);
     setAccommodationTeam(null);
     setAccommodationVisitor(null);
+    setAccommodationOther(null);
   };
 
   const loadAccommodations = useCallback(
@@ -484,6 +513,12 @@ const Accommodations = () => {
       label: "Teams",
       align: "right",
       render: (row) => Number(row.teamCount) || 0,
+    },
+    {
+      key: "otherCount",
+      label: "Others",
+      align: "right",
+      render: (row) => Number(row.otherCount) || 0,
     },
     {
       key: "visitorCount",
@@ -690,6 +725,58 @@ const Accommodations = () => {
     },
   ];
 
+  const linkedOtherColumns = [
+    {
+      key: "region",
+      label: "Region",
+      render: (row) => getRegionLabel(row.region) || "—",
+    },
+    {
+      key: "teamName",
+      label: "Team Name",
+      render: (row) => row.teamName || "—",
+    },
+    {
+      key: "name",
+      label: "Member Name",
+      cardTitle: true,
+      render: (row) => row.name || "—",
+    },
+    {
+      key: "role",
+      label: "Designation",
+      render: (row) => toPascalCase(row.role) || "—",
+    },
+    {
+      key: "gender",
+      label: "Gender",
+      render: (row) => toPascalCase(row.gender) || "—",
+    },
+    {
+      key: "number",
+      label: "Mobile No",
+      render: (row) => row.number || "—",
+    },
+    {
+      key: "accommodationNote",
+      label: "Accommodation Note",
+      render: (row) => (
+        <span className="whitespace-pre-line break-words">
+          {row.accommodationNote || "—"}
+        </span>
+      ),
+    },
+    {
+      key: "action",
+      label: "Action",
+      align: "right",
+      cardRole: "action",
+      render: (row) => (
+        <TableActions onAccommodation={() => setAccommodationOther(row)} />
+      ),
+    },
+  ];
+
   const viewItems = viewRow
     ? [
         { label: "Address", value: viewRow.address },
@@ -754,6 +841,18 @@ const Accommodations = () => {
         loading={linkedVisitorsLoading}
         loadingText="Loading visitors..."
         emptyText="No visitors linked to this accommodation."
+      />
+    </div>
+  );
+
+  const linkedOthersContent = (
+    <div className="min-w-0">
+      <DataTable
+        columns={linkedOtherColumns}
+        rows={linkedOthers}
+        loading={linkedOthersLoading}
+        loadingText="Loading others..."
+        emptyText="No managers, coaches, caretakers, or players staying here separately."
       />
     </div>
   );
@@ -1172,6 +1271,10 @@ const Accommodations = () => {
                   value: Number(viewRow.teamCount) || linkedTeams.length || 0,
                 },
                 {
+                  label: "Others",
+                  value: Number(viewRow.otherCount) || linkedOthers.length || 0,
+                },
+                {
                   label: "Visitors linked",
                   value:
                     Number(viewRow.visitorCount) || linkedVisitors.length || 0,
@@ -1181,35 +1284,29 @@ const Accommodations = () => {
         }
         prepareExport={async () => {
           if (!viewRow?.id) return { extraTables: [] };
-          const [teamsRes, visitorsRes] = await Promise.all([
+          const [teamsRes, visitorsRes, othersRes] = await Promise.all([
             listTeams({ accommodation: viewRow.id, limit: 100 }),
             listVisitors({ accommodation: viewRow.id, limit: 100 }),
+            listAccommodationOthers(viewRow.id),
           ]);
           const report = buildAccommodationReport(
             [viewRow],
             Array.isArray(teamsRes?.data) ? teamsRes.data : [],
             Array.isArray(visitorsRes?.data) ? visitorsRes.data : [],
+            { others: Array.isArray(othersRes?.data) ? othersRes.data : [] },
           );
           return {
             extraTables: report.sections.map((section) => {
-              const isVisitors = section.kind === "visitors";
+              const meta = accommodationSectionMeta(section.kind);
               const count = section.rows.length;
-              const noun = isVisitors
-                ? count === 1
-                  ? "Visitor"
-                  : "Visitors"
-                : count === 1
-                  ? "Team"
-                  : "Teams";
               return {
-                sheetName: isVisitors ? "Visitors" : "Teams",
-                title: isVisitors ? "Visitors linked" : "Teams linked",
-                subtitle: `${count} ${noun}`,
-                columns: isVisitors
-                  ? ACCOMMODATION_VISITOR_COLUMNS
-                  : ACCOMMODATION_TEAM_COLUMNS,
+                sheetName: meta.label,
+                title:
+                  section.kind === "others" ? "Others" : `${meta.label} linked`,
+                subtitle: `${count} ${count === 1 ? meta.one : meta.many}`,
+                columns: meta.columns,
                 rows: section.rows,
-                centerCols: isVisitors ? [0] : [0, 8],
+                centerCols: meta.centerCols,
               };
             }),
           };
@@ -1219,6 +1316,11 @@ const Accommodations = () => {
             id: "teams",
             label: `Teams linked (${Number(viewRow?.teamCount) || linkedTeams.length})`,
             content: linkedTeamsContent,
+          },
+          {
+            id: "others",
+            label: `Others (${linkedOthersLoading ? Number(viewRow?.otherCount) || 0 : linkedOthers.length})`,
+            content: linkedOthersContent,
           },
           {
             id: "visitors",
@@ -1331,6 +1433,16 @@ const Accommodations = () => {
           setLinkedTeamQ("");
           setLinkedVisitorQ("");
           loadLinkedRecords(viewRow?.id);
+        }}
+      />
+
+      <OtherAccommodationModal
+        open={Boolean(accommodationOther)}
+        member={accommodationOther}
+        onClose={() => setAccommodationOther(null)}
+        onSuccess={() => {
+          if (viewRow?.id) loadLinkedOthers(viewRow.id);
+          loadAccommodations(q);
         }}
       />
 

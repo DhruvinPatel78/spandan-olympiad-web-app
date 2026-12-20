@@ -1576,6 +1576,7 @@ export const ACCOMMODATION_EXPORT_COLUMNS = [
   { header: "Contact Person", key: "contactPersonName", minWidth: 20 },
   { header: "Contact Number", key: "contactPersonNumber", minWidth: 16 },
   { header: "Teams", key: "teamCount", minWidth: 8, pdfWidth: 16 },
+  { header: "Others", key: "otherCount", minWidth: 8, pdfWidth: 14 },
   { header: "Visitors", key: "visitorCount", minWidth: 9, pdfWidth: 14 },
 ];
 
@@ -1584,6 +1585,7 @@ export const buildAccommodationRow = (
   index,
   teamCount = 0,
   visitorCount = 0,
+  otherCount = Number(accommodation?.otherCount) || 0,
 ) => ({
   srNo: index + 1,
   name: accommodation?.name || "—",
@@ -1591,6 +1593,7 @@ export const buildAccommodationRow = (
   contactPersonName: accommodation?.contactPersonName || "—",
   contactPersonNumber: accommodation?.contactPersonNumber || "—",
   teamCount: String(teamCount),
+  otherCount: String(otherCount),
   visitorCount: String(visitorCount),
 });
 
@@ -1621,6 +1624,124 @@ export const ACCOMMODATION_VISITOR_COLUMNS = [
   { header: "Departure", key: "departure", minWidth: 16 },
   { header: "Accommodation note", key: "accommodationNote", minWidth: 24 },
 ];
+
+/** Columns of the "others staying at this accommodation" tables. */
+export const ACCOMMODATION_OTHER_COLUMNS = [
+  { header: "#", key: "srNo", minWidth: 6, pdfWidth: 8 },
+  { header: "Region", key: "region", minWidth: 16 },
+  { header: "Team Name", key: "teamName", minWidth: 22 },
+  { header: "Member Name", key: "name", minWidth: 22 },
+  { header: "Designation", key: "role", minWidth: 12, pdfWidth: 20 },
+  { header: "Gender", key: "gender", minWidth: 9, pdfWidth: 16 },
+  { header: "Mobile No", key: "number", minWidth: 14 },
+  { header: "Accommodation Note", key: "accommodationNote", minWidth: 24 },
+];
+
+const ACCOMMODATION_SECTION_META = {
+  teams: {
+    columns: ACCOMMODATION_TEAM_COLUMNS,
+    label: "Teams",
+    one: "Team",
+    many: "Teams",
+    centerCols: [0, 8],
+  },
+  others: {
+    columns: ACCOMMODATION_OTHER_COLUMNS,
+    label: "Others",
+    one: "Member",
+    many: "Members",
+    centerCols: [0],
+  },
+  visitors: {
+    columns: ACCOMMODATION_VISITOR_COLUMNS,
+    label: "Visitors",
+    one: "Visitor",
+    many: "Visitors",
+    centerCols: [0],
+  },
+};
+
+/** Columns, labels, and centered columns for a report section kind. */
+export const accommodationSectionMeta = (kind) =>
+  ACCOMMODATION_SECTION_META[kind] || ACCOMMODATION_SECTION_META.teams;
+
+/**
+ * Managers, coaches, caretakers, and players housed apart from their team
+ * (gender differs from the team type), one entry per person. Player names
+ * need `team.players` populated.
+ */
+export const collectSeparateStays = (teams = []) => {
+  const people = [];
+  teams.forEach((team) => {
+    ["manager", "coach"].forEach((role) => {
+      const accommodation = idOfRef(team?.[`${role}Accommodation`]);
+      if (!accommodation) return;
+      people.push({
+        accommodation,
+        role,
+        teamName: team?.teamName,
+        region: team?.region,
+        name: team?.[`${role}Name`],
+        number: team?.[`${role}Number`],
+        gender: team?.[`${role}Gender`],
+        accommodationNote: team?.[`${role}AccommodationNote`],
+      });
+    });
+    (Array.isArray(team?.caretakers) ? team.caretakers : []).forEach(
+      (caretaker) => {
+        const accommodation = idOfRef(caretaker?.accommodation);
+        if (!accommodation) return;
+        people.push({
+          accommodation,
+          role: "caretaker",
+          teamName: team?.teamName,
+          region: team?.region,
+          name: caretaker?.name,
+          number: caretaker?.number,
+          gender: caretaker?.gender,
+          accommodationNote: caretaker?.accommodationNote,
+        });
+      },
+    );
+    const teamPlayers = Array.isArray(team?.players) ? team.players : [];
+    (Array.isArray(team?.playerAccommodations)
+      ? team.playerAccommodations
+      : []
+    ).forEach((entry) => {
+      const accommodation = idOfRef(entry?.accommodation);
+      if (!accommodation) return;
+      const playerId = String(idOfRef(entry?.player) || "");
+      const player = teamPlayers.find(
+        (row) => row && String(idOfRef(row)) === playerId,
+      );
+      people.push({
+        accommodation,
+        role: "player",
+        teamName: team?.teamName,
+        region: team?.region,
+        name: [player?.firstName, player?.lastName]
+          .map((part) => String(part || "").trim())
+          .filter(Boolean)
+          .join(" "),
+        number: player?.mobile,
+        gender: player?.gender,
+        accommodationNote: entry?.accommodationNote,
+      });
+    });
+  });
+  return people;
+};
+
+const buildAccommodationOtherRow = (person, index) => ({
+  srNo: index + 1,
+  region: cellText(getRegionLabel(person?.region)),
+  teamName: cellText(person?.teamName),
+  name: cellText(person?.name),
+  role: cellText(toPascalCase(person?.role)),
+  gender: cellText(toPascalCase(person?.gender)),
+  number: cellText(person?.number),
+  accommodationNote: cellText(person?.accommodationNote),
+});
 
 const namedPerson = (value) => String(value || "").trim();
 
@@ -1692,13 +1813,16 @@ const excelSheetName = (value = "Sheet") =>
     .slice(0, 31) || "Sheet";
 
 /**
- * Accommodations report: summary list (team + visitor counts), then detail
- * sections for teams and visitors linked to each place.
+ * Accommodations report: summary list (team, other, and visitor counts), then
+ * detail sections for teams, others, and visitors linked to each place.
+ * `others` defaults to the separate stays found on `teams`; pass it when
+ * `teams` only covers some of them.
  */
 export const buildAccommodationReport = (
   accommodations = [],
   teams = [],
   visitors = [],
+  { others = collectSeparateStays(teams) } = {},
 ) => {
   const teamsByAccommodation = groupByAccommodationId(teams, (row) =>
     idOfRef(row.accommodation),
@@ -1706,6 +1830,13 @@ export const buildAccommodationReport = (
   const visitorsByAccommodation = groupByAccommodationId(visitors, (row) =>
     idOfRef(row.accommodation),
   );
+  const othersByAccommodation = new Map();
+  others.forEach((person) => {
+    const id = String(idOfRef(person?.accommodation) || "");
+    if (!id) return;
+    if (!othersByAccommodation.has(id)) othersByAccommodation.set(id, []);
+    othersByAccommodation.get(id).push(person);
+  });
 
   const sections = [];
   const listRows = accommodations.map((accommodation, index) => {
@@ -1721,12 +1852,28 @@ export const buildAccommodationReport = (
       String(a?.memberName || "").localeCompare(String(b?.memberName || "")),
     );
 
+    const accommodationOthers = [
+      ...(othersByAccommodation.get(accommodationId) || []),
+    ].sort(
+      (a, b) =>
+        String(a?.teamName || "").localeCompare(String(b?.teamName || "")) ||
+        String(a?.name || "").localeCompare(String(b?.name || "")),
+    );
+
     if (accommodationTeams.length) {
       sections.push({
         kind: "teams",
         name: accommodation?.name || "—",
         address: accommodation?.address || "",
         rows: accommodationTeams.map(buildAccommodationTeamRow),
+      });
+    }
+    if (accommodationOthers.length) {
+      sections.push({
+        kind: "others",
+        name: accommodation?.name || "—",
+        address: accommodation?.address || "",
+        rows: accommodationOthers.map(buildAccommodationOtherRow),
       });
     }
     if (accommodationVisitors.length) {
@@ -1743,17 +1890,22 @@ export const buildAccommodationReport = (
       index,
       accommodationTeams.length,
       accommodationVisitors.length,
+      accommodationOthers.length,
     );
   });
 
-  const totalTeams = sections
-    .filter((section) => section.kind === "teams")
-    .reduce((sum, section) => sum + section.rows.length, 0);
-  const totalVisitors = sections
-    .filter((section) => section.kind === "visitors")
-    .reduce((sum, section) => sum + section.rows.length, 0);
+  const totalOf = (kind) =>
+    sections
+      .filter((section) => section.kind === kind)
+      .reduce((sum, section) => sum + section.rows.length, 0);
 
-  return { listRows, sections, totalTeams, totalVisitors };
+  return {
+    listRows,
+    sections,
+    totalTeams: totalOf("teams"),
+    totalOthers: totalOf("others"),
+    totalVisitors: totalOf("visitors"),
+  };
 };
 
 /** Excel: sheet 1 = accommodations list, then team/visitor sheets per place. */
@@ -1765,24 +1917,16 @@ export const buildAccommodationSheets = (report) => {
       subtitle: `Accommodations Records - [Total - ${report.listRows.length}]`,
       columns: ACCOMMODATION_EXPORT_COLUMNS,
       rows: report.listRows,
-      centerCols: [0, 5, 6],
+      centerCols: [0, 5, 6, 7],
     },
   ];
 
   const usedNames = new Set(["accommodations"]);
   report.sections.forEach((section) => {
     const count = section.rows.length;
-    const isVisitors = section.kind === "visitors";
-    const noun = isVisitors
-      ? count === 1
-        ? "Visitor"
-        : "Visitors"
-      : count === 1
-        ? "Team"
-        : "Teams";
-    let sheetName = excelSheetName(
-      `${section.name}${isVisitors ? " Visitors" : " Teams"}`,
-    );
+    const meta = accommodationSectionMeta(section.kind);
+    const noun = count === 1 ? meta.one : meta.many;
+    let sheetName = excelSheetName(`${section.name} ${meta.label}`);
     if (usedNames.has(sheetName.toLowerCase())) {
       sheetName = excelSheetName(`${sheetName} ${count}`);
     }
@@ -1794,11 +1938,9 @@ export const buildAccommodationSheets = (report) => {
       subtitle: `${section.name}${
         section.address ? ` — ${section.address}` : ""
       } - [Total - ${count} ${noun}]`,
-      columns: isVisitors
-        ? ACCOMMODATION_VISITOR_COLUMNS
-        : ACCOMMODATION_TEAM_COLUMNS,
+      columns: meta.columns,
       rows: section.rows,
-      centerCols: isVisitors ? [0] : [0, 8],
+      centerCols: meta.centerCols,
     });
   });
 

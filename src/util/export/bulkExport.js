@@ -11,6 +11,7 @@ import { listTshirts } from "../tshirtApi";
 import {
   ACCOMMODATION_EXPORT_COLUMNS,
   ACCOMMODATION_TEAM_COLUMNS,
+  ACCOMMODATION_OTHER_COLUMNS,
   ACCOMMODATION_VISITOR_COLUMNS,
   SPORTS_CONVENOR_EXPORT_COLUMNS,
   TEAM_EXPORT_COLUMNS,
@@ -375,6 +376,7 @@ export const runBulkExport = async ({
         listColumns: ACCOMMODATION_EXPORT_COLUMNS,
         listRows: accommodationReport.listRows,
         teamColumns: ACCOMMODATION_TEAM_COLUMNS,
+        otherColumns: ACCOMMODATION_OTHER_COLUMNS,
         visitorColumns: ACCOMMODATION_VISITOR_COLUMNS,
         sections: accommodationReport.sections,
         subtitle: `${scopeLabel} • ${rows.length} ${config.label}`,
