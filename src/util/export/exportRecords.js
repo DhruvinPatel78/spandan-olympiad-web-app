@@ -1181,53 +1181,45 @@ const formatTravelExportDate = (value) => {
   return `${iso[3]}-${iso[2]}-${iso[1]}`;
 };
 
+const TRAVEL_CONTACT_COLUMNS = [
+  { header: "Contact Person 1", key: "contactPerson1", minWidth: 22 },
+  { header: "Contact Person 2", key: "contactPerson2", minWidth: 22 },
+];
+
+const formatTravelContact = (name, number) => {
+  const contactName = String(name || "").trim();
+  const contactNumber = String(number || "").trim();
+  if (!contactName && !contactNumber) return "—";
+  return contactNumber
+    ? `${contactName || "—"}\n${contactNumber}`
+    : contactName;
+};
+
 /** Travel list export — Arrival or Departure tab columns. */
 export const travelExportColumns = (tab = "arrival") =>
   String(tab).toLowerCase() === "departure"
     ? [
         { header: "#", key: "srNo", minWidth: 6, pdfWidth: 10 },
         { header: "Region", key: "region", minWidth: 22 },
-        { header: "Picked Up", key: "pickedUp", minWidth: 12, pdfWidth: 14 },
         { header: "Mode of Travel", key: "modeOfTravel", minWidth: 18 },
         { header: "Departure Date", key: "date", minWidth: 14, pdfWidth: 24 },
         { header: "Departure Time", key: "time", minWidth: 12, pdfWidth: 22 },
         { header: "Departure Station", key: "station", minWidth: 16 },
         { header: "No. of Members", key: "memberCount", minWidth: 12 },
-        { header: "Contact 1 Name", key: "contactPersonName", minWidth: 20 },
-        {
-          header: "Contact 1 Number",
-          key: "contactPersonNumber",
-          minWidth: 16,
-        },
-        { header: "Contact 2 Name", key: "contactPerson2Name", minWidth: 20 },
-        {
-          header: "Contact 2 Number",
-          key: "contactPerson2Number",
-          minWidth: 16,
-        },
+        ...TRAVEL_CONTACT_COLUMNS,
+        { header: "Picked Up", key: "pickedUp", minWidth: 12, pdfWidth: 14 },
         { header: "Remarks", key: "remarks", minWidth: 18 },
       ]
     : [
         { header: "#", key: "srNo", minWidth: 6, pdfWidth: 10 },
         { header: "Region", key: "region", minWidth: 22 },
-        { header: "Picked Up", key: "pickedUp", minWidth: 12, pdfWidth: 14 },
         { header: "Mode of Travel", key: "modeOfTravel", minWidth: 18 },
         { header: "Arrival Date", key: "date", minWidth: 14, pdfWidth: 24 },
         { header: "Arrival Time", key: "time", minWidth: 12, pdfWidth: 22 },
         { header: "Arrival Station", key: "station", minWidth: 16 },
         { header: "No. of Members", key: "memberCount", minWidth: 12 },
-        { header: "Contact 1 Name", key: "contactPersonName", minWidth: 20 },
-        {
-          header: "Contact 1 Number",
-          key: "contactPersonNumber",
-          minWidth: 16,
-        },
-        { header: "Contact 2 Name", key: "contactPerson2Name", minWidth: 20 },
-        {
-          header: "Contact 2 Number",
-          key: "contactPerson2Number",
-          minWidth: 16,
-        },
+        ...TRAVEL_CONTACT_COLUMNS,
+        { header: "Picked Up", key: "pickedUp", minWidth: 12, pdfWidth: 14 },
         { header: "Remarks", key: "remarks", minWidth: 18 },
       ];
 
@@ -1243,10 +1235,14 @@ export const buildTravelRow = (row, index) => ({
   station: row?.station || "—",
   memberCount:
     row?.memberCount === 0 || row?.memberCount ? row.memberCount : "—",
-  contactPersonName: row?.contactPersonName || "—",
-  contactPersonNumber: row?.contactPersonNumber || "—",
-  contactPerson2Name: row?.contactPerson2Name || "—",
-  contactPerson2Number: row?.contactPerson2Number || "—",
+  contactPerson1: formatTravelContact(
+    row?.contactPersonName,
+    row?.contactPersonNumber,
+  ),
+  contactPerson2: formatTravelContact(
+    row?.contactPerson2Name,
+    row?.contactPerson2Number,
+  ),
   remarks: row?.remarks || "—",
 });
 

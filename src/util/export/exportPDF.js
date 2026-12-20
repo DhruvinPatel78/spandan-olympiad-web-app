@@ -369,34 +369,35 @@ const drawPlayerBannerHeader = (
   return tops.full;
 };
 
-/** Title bar only: event name, report title, and record count. */
+const TITLE_BAR_H = 9;
+
+/** Single-row title bar: report title (left), event name (center), record count (right). */
 const drawTitleBarHeader = (doc, { title, pillText }) => {
   const pageWidth = doc.internal.pageSize.getWidth();
+  const margin = 8;
+  const gap = 4;
+  const baseline = 6;
   doc.setDrawColor(0, 0, 0);
   doc.setLineWidth(0.4);
-  doc.line(0, BANNER_STRIP_H, pageWidth, BANNER_STRIP_H);
+  doc.line(0, TITLE_BAR_H, pageWidth, TITLE_BAR_H);
   doc.setFont("helvetica", "bold");
   doc.setTextColor(0, 0, 0);
-  doc.setFontSize(9);
-  doc.text(EXPORT_BRAND.eventTitle.toUpperCase(), pageWidth / 2, 5.2, {
-    align: "center",
-  });
-  const titleText = String(title || "Records").toUpperCase();
-  if (pillText) {
-    doc.setFontSize(8);
-    const titleLine =
-      doc.splitTextToSize(titleText, pageWidth * 0.5)[0] || titleText;
-    doc.text(titleLine, 8, 11);
-    doc.setFontSize(7.2);
-    const pill =
-      doc.splitTextToSize(String(pillText).toUpperCase(), pageWidth * 0.42)[0] ||
-      "";
-    doc.text(pill, pageWidth - 8, 11, { align: "right" });
-  } else {
-    doc.setFontSize(8);
-    doc.text(titleText, pageWidth / 2, 11, { align: "center" });
-  }
-  return BANNER_STRIP_H + BANNER_GAP;
+
+  const eventName = EXPORT_BRAND.eventTitle.toUpperCase();
+  fitTextWidth(doc, eventName, pageWidth * 0.4, 9);
+  const eventWidth = doc.getTextWidth(eventName);
+  doc.text(eventName, pageWidth / 2, baseline, { align: "center" });
+
+  const sideWidth = (pageWidth - eventWidth) / 2 - margin - gap;
+  const drawSide = (text, x, align) => {
+    if (!text) return;
+    fitTextWidth(doc, text, sideWidth, 8, 5.5);
+    const line = doc.splitTextToSize(text, sideWidth)[0] || text;
+    doc.text(line, x, baseline, align ? { align } : undefined);
+  };
+  drawSide(String(title || "Records").toUpperCase(), margin);
+  drawSide(String(pillText || "").toUpperCase(), pageWidth - margin, "right");
+  return TITLE_BAR_H + BANNER_GAP;
 };
 
 /** Slim #6B1A78 header for continuation pages of multi-page PDFs. */
@@ -1573,7 +1574,7 @@ const renderRowsTable = (
   const useBanner = headerVariant === "banner";
   const useTitleBar = headerVariant === "bar";
   const bannerTops = playerBannerTops(pageWidth);
-  const titleBarTop = BANNER_STRIP_H + BANNER_GAP;
+  const titleBarTop = TITLE_BAR_H + BANNER_GAP;
   const firstTop = useTitleBar
     ? titleBarTop
     : useBanner
