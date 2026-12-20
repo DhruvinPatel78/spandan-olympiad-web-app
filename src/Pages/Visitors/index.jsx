@@ -38,6 +38,7 @@ import {
   checkInVisitors,
   deleteVisitors,
   getNextVisitorRegisterId,
+  listVisitorStations,
   listVisitors,
   setVisitorPickedUp,
   updateVisitor,
@@ -109,6 +110,8 @@ const emptyVisitorFilters = {
   memberTypes: [],
   modeOfTravel: [],
   departureTravelMode: [],
+  arrivalStations: [],
+  departureStations: [],
   dateOfArrival: "",
   dateOfDeparture: "",
 };
@@ -118,6 +121,8 @@ const visitorFiltersEmpty = (value = emptyVisitorFilters) =>
   !value.memberTypes?.length &&
   !value.modeOfTravel?.length &&
   !value.departureTravelMode?.length &&
+  !value.arrivalStations?.length &&
+  !value.departureStations?.length &&
   !value.dateOfArrival &&
   !value.dateOfDeparture;
 
@@ -126,8 +131,25 @@ const visitorFilterCount = (value = emptyVisitorFilters, travelTab = "") =>
   (value.memberTypes?.length || 0) +
   (travelTab === "departure" ? 0 : value.modeOfTravel?.length || 0) +
   (travelTab === "arrival" ? 0 : value.departureTravelMode?.length || 0) +
+  (travelTab === "departure" ? 0 : value.arrivalStations?.length || 0) +
+  (travelTab === "arrival" ? 0 : value.departureStations?.length || 0) +
   (travelTab === "departure" ? 0 : value.dateOfArrival ? 1 : 0) +
   (travelTab === "arrival" ? 0 : value.dateOfDeparture ? 1 : 0);
+
+const toStationOptions = (names = [], selected = []) => {
+  const seen = new Set();
+  const options = [];
+  [...names, ...selected].forEach((name) => {
+    const text = String(name || "").trim();
+    const key = text.toLowerCase();
+    if (!text || seen.has(key)) return;
+    seen.add(key);
+    options.push({ value: text, label: text });
+  });
+  return options.sort((a, b) =>
+    a.label.localeCompare(b.label, undefined, { sensitivity: "base" }),
+  );
+};
 
 const VISITOR_TRAVEL_TABS = [
   { id: "arrival", label: "Arrival" },
@@ -250,6 +272,39 @@ const Visitors = ({ variant = "visitors" } = {}) => {
   const [q, setQ] = useState("");
   const [filters, setFilters] = useState(emptyVisitorFilters);
   const filtersRef = useRef(emptyVisitorFilters);
+  const [stationNames, setStationNames] = useState({
+    arrival: [],
+    departure: [],
+  });
+
+  useEffect(() => {
+    if (isMeeting) return undefined;
+    let cancelled = false;
+    listVisitorStations()
+      .then((res) => {
+        if (cancelled) return;
+        const data = res?.data || {};
+        setStationNames({
+          arrival: Array.isArray(data.arrival) ? data.arrival : [],
+          departure: Array.isArray(data.departure) ? data.departure : [],
+        });
+      })
+      .catch(() => {
+        if (!cancelled) setStationNames({ arrival: [], departure: [] });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isMeeting]);
+
+  const arrivalStationOptions = useMemo(
+    () => toStationOptions(stationNames.arrival, filters.arrivalStations),
+    [filters.arrivalStations, stationNames.arrival],
+  );
+  const departureStationOptions = useMemo(
+    () => toStationOptions(stationNames.departure, filters.departureStations),
+    [filters.departureStations, stationNames.departure],
+  );
   const [arrivalSort, setArrivalSort] = useState(travelTabs ? "asc" : "");
   const arrivalSortRef = useRef(travelTabs ? "asc" : "");
   const [error, setError] = useState("");
@@ -348,6 +403,18 @@ const Visitors = ({ variant = "visitors" } = {}) => {
             (!travelTabs || tabRef.current === "departure") &&
             applied.departureTravelMode?.length
               ? applied.departureTravelMode.join(",")
+              : undefined,
+          arrivalStation:
+            !isMeeting &&
+            (!travelTabs || tabRef.current === "arrival") &&
+            applied.arrivalStations?.length
+              ? applied.arrivalStations.join(",")
+              : undefined,
+          departureStation:
+            !isMeeting &&
+            (!travelTabs || tabRef.current === "departure") &&
+            applied.departureStations?.length
+              ? applied.departureStations.join(",")
               : undefined,
           dateOfArrival:
             !isMeeting && (!travelTabs || tabRef.current === "arrival")
@@ -505,6 +572,11 @@ const Visitors = ({ variant = "visitors" } = {}) => {
   const handleDepartureTravelModeFilter = (departureTravelMode) => {
     const previous = filtersRef.current;
     commitVisitorFilters(previous, { ...previous, departureTravelMode });
+  };
+
+  const handleStationFilter = (key, stations) => {
+    const previous = filtersRef.current;
+    commitVisitorFilters(previous, { ...previous, [key]: stations });
   };
 
   const handleDateFilter = (key, value) => {
@@ -1463,6 +1535,36 @@ const Visitors = ({ variant = "visitors" } = {}) => {
                 value={filters.departureTravelMode}
                 options={TRAVEL_MODE_OPTIONS}
                 onChange={handleDepartureTravelModeFilter}
+              />
+            ) : null}
+            {!travelTabs || tab === "arrival" ? (
+              <CustomAutocomplete
+                multiple
+                selectOnlyOnMobile
+                size="small"
+                label="Arrival Location"
+                placeholder="All locations"
+                value={filters.arrivalStations || []}
+                options={arrivalStationOptions}
+                noOptionsText="No locations available."
+                onChange={(stations) =>
+                  handleStationFilter("arrivalStations", stations)
+                }
+              />
+            ) : null}
+            {!travelTabs || tab === "departure" ? (
+              <CustomAutocomplete
+                multiple
+                selectOnlyOnMobile
+                size="small"
+                label="Departure Location"
+                placeholder="All locations"
+                value={filters.departureStations || []}
+                options={departureStationOptions}
+                noOptionsText="No locations available."
+                onChange={(stations) =>
+                  handleStationFilter("departureStations", stations)
+                }
               />
             ) : null}
             {!travelTabs || tab === "arrival" ? (

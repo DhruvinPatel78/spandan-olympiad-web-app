@@ -57,15 +57,20 @@ const TRAVEL_TABS = [
 const emptyTravelFilters = {
   regions: [],
   modeOfTravel: [],
+  stations: [],
   date: "",
 };
 
 const travelFiltersEmpty = (value = emptyTravelFilters) =>
-  !value.regions.length && !value.modeOfTravel?.length && !value.date;
+  !value.regions.length &&
+  !value.modeOfTravel?.length &&
+  !value.stations?.length &&
+  !value.date;
 
 const travelFilterCount = (value = emptyTravelFilters) =>
   (value.regions?.length || 0) +
   (value.modeOfTravel?.length || 0) +
+  (value.stations?.length || 0) +
   (value.date ? 1 : 0);
 
 const emptyForm = {
@@ -215,6 +220,9 @@ const Travel = () => {
           region: applied.regions?.length ? applied.regions.join(",") : undefined,
           modeOfTravel: applied.modeOfTravel?.length
             ? applied.modeOfTravel.join(",")
+            : undefined,
+          station: applied.stations?.length
+            ? applied.stations.join(",")
             : undefined,
           date: applied.date || undefined,
           direction: nextTab,
@@ -378,6 +386,23 @@ const Travel = () => {
     }
     return options;
   }, [formik.values.station, locations]);
+
+  const stationFilterOptions = useMemo(() => {
+    const seen = new Set();
+    const options = [];
+    const add = (name) => {
+      const text = String(name || "").trim();
+      const key = text.toLowerCase();
+      if (!text || seen.has(key)) return;
+      seen.add(key);
+      options.push({ value: text, label: text });
+    };
+    locations.forEach((item) => add(item?.locationName));
+    (filters.stations || []).forEach(add);
+    return options.sort((a, b) =>
+      a.label.localeCompare(b.label, undefined, { sensitivity: "base" }),
+    );
+  }, [filters.stations, locations]);
 
   const closeAddLocation = () => {
     if (addLocationSaving) return;
@@ -796,6 +821,22 @@ const Travel = () => {
               commitFilters(filtersRef.current, {
                 ...filtersRef.current,
                 modeOfTravel,
+              })
+            }
+          />
+          <CustomAutocomplete
+            multiple
+            selectOnlyOnMobile
+            size="small"
+            label={stationLabel}
+            placeholder="All locations"
+            value={filters.stations}
+            options={stationFilterOptions}
+            noOptionsText="No locations available."
+            onChange={(stations) =>
+              commitFilters(filtersRef.current, {
+                ...filtersRef.current,
+                stations,
               })
             }
           />
