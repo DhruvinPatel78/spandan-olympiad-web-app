@@ -38,6 +38,7 @@ import {
   checkInVisitors,
   deleteVisitors,
   getNextVisitorRegisterId,
+  listVisitorDesignations,
   listVisitorStations,
   listVisitors,
   setVisitorPickedUp,
@@ -112,6 +113,7 @@ const emptyVisitorFilters = {
   departureTravelMode: [],
   arrivalStations: [],
   departureStations: [],
+  designations: [],
   dateOfArrival: "",
   dateOfDeparture: "",
 };
@@ -119,6 +121,7 @@ const emptyVisitorFilters = {
 const visitorFiltersEmpty = (value = emptyVisitorFilters) =>
   !value.regions.length &&
   !value.memberTypes?.length &&
+  !value.designations?.length &&
   !value.modeOfTravel?.length &&
   !value.departureTravelMode?.length &&
   !value.arrivalStations?.length &&
@@ -129,6 +132,7 @@ const visitorFiltersEmpty = (value = emptyVisitorFilters) =>
 const visitorFilterCount = (value = emptyVisitorFilters, travelTab = "") =>
   (value.regions?.length || 0) +
   (value.memberTypes?.length || 0) +
+  (value.designations?.length || 0) +
   (travelTab === "departure" ? 0 : value.modeOfTravel?.length || 0) +
   (travelTab === "arrival" ? 0 : value.departureTravelMode?.length || 0) +
   (travelTab === "departure" ? 0 : value.arrivalStations?.length || 0) +
@@ -297,6 +301,29 @@ const Visitors = ({ variant = "visitors" } = {}) => {
     };
   }, [isMeeting]);
 
+  const [designationNames, setDesignationNames] = useState([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    listVisitorDesignations()
+      .then((res) => {
+        if (!cancelled) {
+          setDesignationNames(Array.isArray(res?.data) ? res.data : []);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setDesignationNames([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const designationOptions = useMemo(
+    () => toStationOptions(designationNames, filters.designations),
+    [designationNames, filters.designations],
+  );
+
   const arrivalStationOptions = useMemo(
     () => toStationOptions(stationNames.arrival, filters.arrivalStations),
     [filters.arrivalStations, stationNames.arrival],
@@ -391,6 +418,9 @@ const Visitors = ({ variant = "visitors" } = {}) => {
           region: regionValues.length ? regionValues.join(",") : undefined,
           memberType: applied.memberTypes?.length
             ? applied.memberTypes.join(",")
+            : undefined,
+          designation: applied.designations?.length
+            ? applied.designations.join("|")
             : undefined,
           modeOfTravel:
             !isMeeting &&
@@ -572,6 +602,11 @@ const Visitors = ({ variant = "visitors" } = {}) => {
   const handleDepartureTravelModeFilter = (departureTravelMode) => {
     const previous = filtersRef.current;
     commitVisitorFilters(previous, { ...previous, departureTravelMode });
+  };
+
+  const handleDesignationFilter = (designations) => {
+    const previous = filtersRef.current;
+    commitVisitorFilters(previous, { ...previous, designations });
   };
 
   const handleStationFilter = (key, stations) => {
@@ -1486,6 +1521,17 @@ const Visitors = ({ variant = "visitors" } = {}) => {
               options={memberTypeOptions}
               onChange={handleMemberTypeFilter}
             />
+            <CustomAutocomplete
+              multiple
+              selectOnlyOnMobile
+              size="small"
+              label="Designation"
+              placeholder="All designations"
+              value={filters.designations || []}
+              options={designationOptions}
+              noOptionsText="No designations available."
+              onChange={handleDesignationFilter}
+            />
           </>
         ) : (
           <div className="grid grid-cols-1 items-start gap-x-3 gap-y-3 sm:col-span-2 sm:grid-cols-2 xl:col-span-4 xl:grid-cols-3">
@@ -1512,6 +1558,17 @@ const Visitors = ({ variant = "visitors" } = {}) => {
               value={filters.memberTypes || []}
               options={memberTypeOptions}
               onChange={handleMemberTypeFilter}
+            />
+            <CustomAutocomplete
+              multiple
+              selectOnlyOnMobile
+              size="small"
+              label="Designation"
+              placeholder="All designations"
+              value={filters.designations || []}
+              options={designationOptions}
+              noOptionsText="No designations available."
+              onChange={handleDesignationFilter}
             />
             {!travelTabs || tab === "arrival" ? (
               <CustomAutocomplete

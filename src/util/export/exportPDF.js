@@ -372,14 +372,14 @@ const drawPlayerBannerHeader = (
 const TITLE_BAR_H = 9;
 
 /** Single-row title bar: report title (left), event name (center), record count (right). */
-const drawTitleBarHeader = (doc, { title, pillText }) => {
+const drawTitleBarHeader = (doc, { title, pillText, top = 0, titleSize = 8, heavyTitle = false }) => {
   const pageWidth = doc.internal.pageSize.getWidth();
   const margin = 8;
   const gap = 4;
-  const baseline = 6;
+  const baseline = top + 6;
   doc.setDrawColor(0, 0, 0);
   doc.setLineWidth(0.4);
-  doc.line(0, TITLE_BAR_H, pageWidth, TITLE_BAR_H);
+  doc.line(0, top + TITLE_BAR_H, pageWidth, top + TITLE_BAR_H);
   doc.setFont("helvetica", "bold");
   doc.setTextColor(0, 0, 0);
 
@@ -389,15 +389,22 @@ const drawTitleBarHeader = (doc, { title, pillText }) => {
   doc.text(eventName, pageWidth / 2, baseline, { align: "center" });
 
   const sideWidth = (pageWidth - eventWidth) / 2 - margin - gap;
-  const drawSide = (text, x, align) => {
+  const drawSide = (text, x, { align, size = 8, heavy = false } = {}) => {
     if (!text) return;
-    fitTextWidth(doc, text, sideWidth, 8, 5.5);
+    fitTextWidth(doc, text, sideWidth, size, 5.5);
     const line = doc.splitTextToSize(text, sideWidth)[0] || text;
-    doc.text(line, x, baseline, align ? { align } : undefined);
+    if (heavy) doc.setLineWidth(0.02 * doc.getFontSize());
+    doc.text(line, x, baseline, {
+      ...(align ? { align } : {}),
+      ...(heavy ? { renderingMode: "fillThenStroke" } : {}),
+    });
   };
-  drawSide(String(title || "Records").toUpperCase(), margin);
-  drawSide(String(pillText || "").toUpperCase(), pageWidth - margin, "right");
-  return TITLE_BAR_H + BANNER_GAP;
+  drawSide(String(title || "Records").toUpperCase(), margin, {
+    size: titleSize,
+    heavy: heavyTitle,
+  });
+  drawSide(String(pillText || "").toUpperCase(), pageWidth - margin, { align: "right" });
+  return top + TITLE_BAR_H + BANNER_GAP;
 };
 
 /** Slim #6B1A78 header for continuation pages of multi-page PDFs. */
@@ -531,12 +538,220 @@ const drawPageNumberFooters = (doc) => {
  * TEAM SQUAD POSTER PDF — Follows attached Team Squad Photo-Card Grid Poster
  * (Gemini_Generated_Image_wk4r7kwk4r7kwk4r.png).
  */
+const SQUAD_BLACK = [0, 0, 0];
+const SQUAD_MUTED = [95, 95, 95];
+const SQUAD_PHOTO_BG = [243, 243, 243];
+
+const formatPlayerDob = (player) => {
+  if (!player?.dateOfBirth) return "—";
+  const age = player.age;
+  if (age !== 0 && !age) return player.dateOfBirth;
+  return `${player.dateOfBirth} (${age} ${age === 1 ? "Year" : "Years"})`;
+};
+
+/**
+ * Black-and-white team squad page: team info table, then a 3-column grid of compact
+ * player cards (continuation pages repeat the header only).
+ */
+const renderPlainSquad = (doc, { players, headerTop, drawTeamHeader, infoRows }) => {
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const margin = 10;
+  const contentW = pageWidth - margin * 2;
+
+  const infoY = headerTop + 1;
+  const infoRowH = 7;
+  const infoH = infoRowH * infoRows.length;
+  const half = contentW / 2;
+  const labelW = 25;
+  doc.setDrawColor(...SQUAD_BLACK);
+  doc.setLineWidth(0.3);
+  doc.rect(margin, infoY, contentW, infoH);
+  doc.line(margin + half, infoY, margin + half, infoY + infoH);
+  for (let r = 1; r < infoRows.length; r += 1) {
+    doc.line(margin, infoY + r * infoRowH, margin + contentW, infoY + r * infoRowH);
+  }
+  infoRows.forEach((row, r) => {
+    row.forEach(([label, value], c) => {
+      const x = margin + c * half + 3;
+      const baseY = infoY + r * infoRowH + infoRowH / 2 + 1.2;
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(6.8);
+      doc.setTextColor(...SQUAD_MUTED);
+      doc.text(label, x, baseY);
+      const text = String(value || "—");
+      fitTextWidth(doc, text, half - labelW - 6, 8.4, 6);
+      doc.setTextColor(...SQUAD_BLACK);
+      doc.text(text, x + labelW, baseY);
+    });
+  });
+
+  const pageHeight = doc.internal.pageSize.getHeight();
+  const signatureH = 12;
+  const drawSignatureBlock = () => {
+    const lineY = pageHeight - 8;
+    const nameLabel = "Authorized Person Name";
+    const signLabel = "Sign";
+    const signX = margin + contentW * 0.64;
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(8.4);
+    doc.setTextColor(...SQUAD_BLACK);
+    doc.setDrawColor(...SQUAD_BLACK);
+    doc.setLineWidth(0.4);
+    doc.text(nameLabel, margin, lineY - 0.8);
+    doc.line(margin + doc.getTextWidth(nameLabel) + 2, lineY, signX - 8, lineY);
+    doc.text(signLabel, signX, lineY - 0.8);
+    doc.line(signX + doc.getTextWidth(signLabel) + 2, lineY, margin + contentW, lineY);
+  };
+
+  if (!players.length) {
+    drawSignatureBlock();
+    doc.setLineWidth(0.3);
+    doc.rect(margin, infoY + infoH + 8, contentW, 24);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(11);
+    doc.setTextColor(...SQUAD_BLACK);
+    doc.text("No players registered in this team yet.", pageWidth / 2, infoY + infoH + 21.5, {
+      align: "center",
+    });
+    return;
+  }
+
+  // Horizontal cards (photo left, details right), up to 3 × 7 = 21 per page. Card height
+  // stretches to fill the page for the rows used (at least 5 rows' worth, so small teams
+  // don't get oversized cards); continuation pages reuse the same size.
+  const cols = 3;
+  const maxRowsPerPage = 7;
+  const minRowsForSizing = 5;
+  const gapX = 3;
+  const gapY = 2;
+  const firstGridTop = infoY + infoH + 4;
+  const contentBottom = pageHeight - 6.5 - signatureH;
+  const cardW = (contentW - gapX * (cols - 1)) / cols;
+  const sizingRows = Math.min(
+    maxRowsPerPage,
+    Math.max(minRowsForSizing, Math.ceil(players.length / cols)),
+  );
+  const cardH = (contentBottom - firstGridTop - gapY * (sizingRows - 1)) / sizingRows;
+  const large = cardH >= 33;
+  const pad = 1.2;
+
+  const drawCard = (player, x, y) => {
+    const isLeader = player.role === "CAPTAIN" || player.role === "VICE CAPTAIN";
+    doc.setFillColor(255, 255, 255);
+    doc.setDrawColor(...SQUAD_BLACK);
+    doc.setLineWidth(isLeader ? 0.8 : 0.3);
+    doc.roundedRect(x, y, cardW, cardH, 1.6, 1.6, "FD");
+
+    const photoX = x + pad;
+    const photoY = y + pad;
+    const photoH = cardH - pad * 2;
+    const photoW = Math.min(photoH * (35 / 45), cardW * 0.44);
+    doc.setFillColor(...SQUAD_PHOTO_BG);
+    doc.rect(photoX, photoY, photoW, photoH, "F");
+    if (player.photoInfo?.dataUrl) {
+      drawFittedImage(doc, player.photoInfo, photoX, photoY, photoW, photoH);
+    } else {
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(5);
+      doc.setTextColor(160, 160, 160);
+      doc.text(["NO", "PHOTO"], photoX + photoW / 2, photoY + photoH / 2 - 0.6, {
+        align: "center",
+      });
+    }
+
+    if (isLeader) {
+      const ribbonH = large ? 4.4 : 3.6;
+      doc.setFillColor(...SQUAD_BLACK);
+      doc.rect(photoX, photoY + photoH - ribbonH, photoW, ribbonH, "F");
+      doc.setFont("helvetica", "bold");
+      doc.setTextColor(255, 255, 255);
+      fitTextWidth(doc, player.role, photoW - 1, large ? 6 : 5, 3.6);
+      doc.text(player.role, photoX + photoW / 2, photoY + photoH - ribbonH / 2 + 0.75, {
+        align: "center",
+      });
+    }
+
+    const textX = photoX + photoW + 2.4;
+    const textRight = x + cardW - 2;
+    const textW = textRight - textX;
+
+    // Details are anchored to the bottom; the name is centred in the space above them.
+    const rowStep = large ? 4.6 : 4;
+    const lastRowY = y + cardH - 2.6;
+    const dividerY = lastRowY - rowStep * 2 - 3.8;
+
+    const nameSize = large ? 8.4 : 7.2;
+    const lineH = nameSize * 0.3528 * 1.15;
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(nameSize);
+    doc.setTextColor(...SQUAD_BLACK);
+    const nameLines = doc
+      .splitTextToSize(String(player.name || "—").toUpperCase(), textW)
+      .slice(0, 2);
+    const nameBlockH = lineH * nameLines.length;
+    const nameTop = y + (dividerY - y - nameBlockH) / 2;
+    doc.text(nameLines, textX, nameTop + nameSize * 0.3528 * 0.85, {
+      lineHeightFactor: 1.15,
+    });
+
+    doc.setDrawColor(190, 190, 190);
+    doc.setLineWidth(0.2);
+    doc.line(textX, dividerY, textRight, dividerY);
+
+    const details = [
+      ["Family ID", player.familyId || "—"],
+      ["YSK No.", player.yskNo || "—"],
+      ["DOB", formatPlayerDob(player)],
+    ];
+    details.forEach(([label, value], i) => {
+      const rowY = lastRowY - (details.length - 1 - i) * rowStep;
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(large ? 6.4 : 5.8);
+      doc.setTextColor(...SQUAD_MUTED);
+      doc.text(label, textX, rowY);
+      const labelWidth = doc.getTextWidth(label);
+      doc.setFont("helvetica", "bold");
+      fitTextWidth(doc, String(value), textW - labelWidth - 2, large ? 7 : 6.2, 4.6);
+      doc.setTextColor(...SQUAD_BLACK);
+      doc.text(String(value), textRight, rowY, { align: "right" });
+    });
+  };
+
+  const perPage = cols * maxRowsPerPage;
+  for (let start = 0; start < players.length; start += perPage) {
+    let gridTop = firstGridTop;
+    if (start > 0) {
+      doc.addPage();
+      gridTop = drawTeamHeader() + 2;
+    }
+    drawSignatureBlock();
+    players.slice(start, start + perPage).forEach((player, i) => {
+      const col = i % cols;
+      const row = Math.floor(i / cols);
+      drawCard(player, margin + col * (cardW + gapX), gridTop + row * (cardH + gapY));
+    });
+  }
+};
+
 const renderTeamPosterPDF = async (
   doc,
-  { title, items, meta, logoDataUrl, bannerDataUrl = null, thumbMap = null },
+  {
+    title,
+    items,
+    meta,
+    logoDataUrl,
+    bannerDataUrl = null,
+    thumbMap = null,
+    plain = false,
+  },
 ) => {
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
+  const black = [0, 0, 0];
+  const accent = plain ? black : PDF_COLORS.primaryDark;
+  const boxFill = plain ? PDF_COLORS.white : PDF_COLORS.softTint;
+  const boxLine = plain ? black : PDF_COLORS.primary;
+  const bodyText = plain ? black : PDF_COLORS.ink;
   const itemMap = new Map(
     items.map((it) => [String(it.label || "").trim().toLowerCase(), String(it.value ?? "—") || "—"]),
   );
@@ -563,10 +778,16 @@ const renderTeamPosterPDF = async (
     return text && text !== "—" ? text : "";
   };
   const coachName = present(teamInfo.coachName) || present(getField("coach", ""));
-  const coachNo = present(teamInfo.coachNumber) || present(getField("coach number", ""));
   const sponsor = teamInfo.sponsor || getField("sponsor", "");
 
   const players = Array.isArray(meta?.players) ? meta.players : [];
+  const mobileOfRole = (role) =>
+    present(players.find((player) => player?.role === role)?.mobile);
+  const withMobile = (name, mobile) =>
+    `${String(name || "—")}${mobile ? ` • ${mobile}` : ""}`;
+  const captainLine = withMobile(captain, mobileOfRole("CAPTAIN"));
+  const viceCaptainLine = withMobile(viceCaptain, mobileOfRole("VICE CAPTAIN"));
+  const contactLine = withMobile(contactName, present(contactNo));
   const silhouetteDataUrl = getPlayerSilhouetteDataUrl(sportName);
 
   // Reuse preloaded thumbnails when provided, otherwise preload player photos in parallel.
@@ -584,25 +805,49 @@ const renderTeamPosterPDF = async (
 
   let headerTop = playerBannerTops(pageWidth).full;
   const drawTeamHeader = () => {
-    drawStadiumBackground(doc, "team");
     const sportLine = [sportName, teamType].filter(Boolean).join(" • ");
-    headerTop = drawPlayerBannerHeader(doc, {
-      title: teamName,
-      pillText: sportLine,
-      bannerDataUrl,
-      logoDataUrl,
-    });
+    if (plain) {
+      doc.setFillColor(...PDF_COLORS.white);
+      doc.rect(0, 0, pageWidth, pageHeight, "F");
+      let bannerBottom = 0;
+      if (bannerDataUrl) {
+        const bannerH = pageWidth / EXPORT_BRAND.headerBannerAspect;
+        try {
+          doc.addImage(bannerDataUrl, "PNG", 0, 0, pageWidth, bannerH);
+          bannerBottom = bannerH;
+        } catch {
+          // Fall back to the title row alone.
+        }
+      }
+      const countText = `${players.length} ${players.length === 1 ? "PLAYER" : "PLAYERS"}`;
+      headerTop = drawTitleBarHeader(doc, {
+        title: teamName,
+        pillText: [sportLine, countText].filter(Boolean).join(" • "),
+        top: bannerBottom,
+        titleSize: 11,
+        heavyTitle: true,
+      });
+      return;
+    } else {
+      drawStadiumBackground(doc, "team");
+      headerTop = drawPlayerBannerHeader(doc, {
+        title: teamName,
+        pillText: sportLine,
+        bannerDataUrl,
+        logoDataUrl,
+      });
 
-    // Footer bar
-    doc.setFillColor(...PDF_COLORS.softTint);
-    doc.rect(0, pageHeight - 11.5, pageWidth, 11.5, "F");
-    doc.setDrawColor(...PDF_COLORS.primary);
-    doc.setLineWidth(0.5);
-    doc.line(0, pageHeight - 11.5, pageWidth, pageHeight - 11.5);
+      // Footer bar
+      doc.setFillColor(...PDF_COLORS.softTint);
+      doc.rect(0, pageHeight - 11.5, pageWidth, 11.5, "F");
+      doc.setDrawColor(...PDF_COLORS.primary);
+      doc.setLineWidth(0.5);
+      doc.line(0, pageHeight - 11.5, pageWidth, pageHeight - 11.5);
+    }
 
     doc.setFont("helvetica", "bold");
     doc.setFontSize(7.8);
-    doc.setTextColor(...PDF_COLORS.primaryDark);
+    doc.setTextColor(...accent);
     const leftFooter = doc.splitTextToSize(`COUNCIL: ${String(council).toUpperCase()}`, 68)[0] || "";
     doc.text(leftFooter, 8, pageHeight - 4.4);
 
@@ -611,12 +856,34 @@ const renderTeamPosterPDF = async (
 
     const sideWidth = Math.max(doc.getTextWidth(leftFooter), doc.getTextWidth(rightFooter));
     const eventName = EXPORT_BRAND.eventTitle.toUpperCase();
-    doc.setTextColor(...PDF_COLORS.ink);
+    doc.setTextColor(...(plain ? black : PDF_COLORS.ink));
     fitTextWidth(doc, eventName, pageWidth - 2 * (8 + sideWidth + 4), 7.2);
     doc.text(eventName, pageWidth / 2, pageHeight - 4.4, { align: "center" });
   };
 
   drawTeamHeader();
+
+  if (plain) {
+    renderPlainSquad(doc, {
+      players: loadedPlayers,
+      headerTop,
+      drawTeamHeader: () => {
+        drawTeamHeader();
+        return headerTop;
+      },
+      infoRows: [
+        [
+          ["CAPTAIN", captainLine],
+          ["MANAGER", contactLine],
+        ],
+        [
+          ["VICE CAPTAIN", viceCaptainLine],
+          ["COACH", coachName || "—"],
+        ],
+      ],
+    });
+    return;
+  }
 
   // Two soft-tinted leadership/contact boxes, kept short so 16 players fit below.
   const pillY = headerTop + 1.2;
@@ -625,43 +892,36 @@ const renderTeamPosterPDF = async (
   const boxW = (pageWidth - 24 - pillGap) / 2;
 
   // Left box: Captain & Vice Captain
-  doc.setFillColor(...PDF_COLORS.softTint);
-  doc.setDrawColor(...PDF_COLORS.primary);
-  doc.setLineWidth(0.5);
+  doc.setFillColor(...boxFill);
+  doc.setDrawColor(...boxLine);
+  doc.setLineWidth(plain ? 0.3 : 0.5);
   doc.roundedRect(12, pillY, boxW, pillH, 2.5, 2.5, "FD");
   doc.setFont("helvetica", "bold");
   doc.setFontSize(7.5);
-  doc.setTextColor(...PDF_COLORS.primaryDark);
+  doc.setTextColor(...accent);
   doc.text("CAPTAIN:", 15.5, pillY + 4.4);
-  doc.setTextColor(...PDF_COLORS.ink);
-  doc.text(doc.splitTextToSize(String(captain || "—"), boxW - 26)[0] || "—", 32, pillY + 4.4);
+  doc.setTextColor(...bodyText);
+  doc.text(doc.splitTextToSize(captainLine, boxW - 26)[0] || "—", 32, pillY + 4.4);
 
-  doc.setTextColor(...PDF_COLORS.primaryDark);
+  doc.setTextColor(...accent);
   doc.text("VICE CAPTAIN:", 15.5, pillY + 9);
-  doc.setTextColor(...PDF_COLORS.ink);
-  doc.text(doc.splitTextToSize(String(viceCaptain || "—"), boxW - 32)[0] || "—", 40, pillY + 9);
+  doc.setTextColor(...bodyText);
+  doc.text(doc.splitTextToSize(viceCaptainLine, boxW - 32)[0] || "—", 40, pillY + 9);
 
   // Right box: Manager & Sponsor
   const rightBoxX = 12 + boxW + pillGap;
-  doc.setFillColor(...PDF_COLORS.softTint);
-  doc.setDrawColor(...PDF_COLORS.primary);
+  doc.setFillColor(...boxFill);
+  doc.setDrawColor(...boxLine);
   doc.roundedRect(rightBoxX, pillY, boxW, pillH, 2.5, 2.5, "FD");
   doc.setFont("helvetica", "bold");
   doc.setFontSize(7.5);
-  doc.setTextColor(...PDF_COLORS.primaryDark);
+  doc.setTextColor(...accent);
   doc.text("MANAGER:", rightBoxX + 3.5, pillY + 4.4);
-  doc.setTextColor(...PDF_COLORS.ink);
-  const managerShirt = teamInfo.managerTShirtSize
-    ? ` • ${formatTShirtLabel(teamInfo.managerTShirtSize, teamInfo.managerTShirtQuantity)}`
-    : "";
-  const contactLine = `${String(contactName || "—")}${contactNo && contactNo !== "—" ? ` • ${String(contactNo)}` : ""}${managerShirt}`;
+  doc.setTextColor(...bodyText);
   doc.text(doc.splitTextToSize(contactLine, boxW - 26)[0] || "—", rightBoxX + 22.5, pillY + 4.4);
 
-  const coachShirt = teamInfo.coachTShirtSize
-    ? ` • ${formatTShirtLabel(teamInfo.coachTShirtSize, teamInfo.coachTShirtQuantity)}`
-    : "";
-  const coachLine = `${String(coachName)}${coachNo && coachNo !== "—" ? ` • ${String(coachNo)}` : ""}${coachShirt}`;
-  doc.setTextColor(...PDF_COLORS.primaryDark);
+  const coachLine = String(coachName);
+  doc.setTextColor(...accent);
   doc.text(
     coachName
       ? "COACH:"
@@ -671,7 +931,7 @@ const renderTeamPosterPDF = async (
     rightBoxX + 3.5,
     pillY + 9,
   );
-  doc.setTextColor(...PDF_COLORS.ink);
+  doc.setTextColor(...bodyText);
   doc.text(
     doc.splitTextToSize(
       coachName
@@ -696,9 +956,12 @@ const renderTeamPosterPDF = async (
 
   const drawPlayerCard = (player, x, y) => {
     const isLeader = player.role === "CAPTAIN" || player.role === "VICE CAPTAIN";
+    const tint = !plain && isLeader;
     doc.setFillColor(...PDF_COLORS.white);
-    doc.setDrawColor(...(isLeader ? PDF_COLORS.primary : PDF_COLORS.border));
-    doc.setLineWidth(isLeader ? 0.75 : 0.45);
+    doc.setDrawColor(
+      ...(plain ? black : isLeader ? PDF_COLORS.primary : PDF_COLORS.border),
+    );
+    doc.setLineWidth(isLeader ? 0.75 : plain ? 0.3 : 0.45);
     doc.roundedRect(x, y, cardW, cardH - 3.5, 2.2, 2.2, "FD");
 
     const photoX = x + 1.8;
@@ -720,34 +983,40 @@ const renderTeamPosterPDF = async (
     const plateY = y + 31.2;
     const plateH = 18.8;
 
-    doc.setFillColor(...(isLeader ? PDF_COLORS.primary : PDF_COLORS.softTint));
-    doc.setDrawColor(...(isLeader ? PDF_COLORS.primaryDark : PDF_COLORS.border));
-    doc.setLineWidth(0.5);
+    doc.setFillColor(
+      ...(plain ? PDF_COLORS.white : tint ? PDF_COLORS.primary : PDF_COLORS.softTint),
+    );
+    doc.setDrawColor(
+      ...(plain ? black : tint ? PDF_COLORS.primaryDark : PDF_COLORS.border),
+    );
+    doc.setLineWidth(plain && isLeader ? 0.75 : plain ? 0.3 : 0.5);
     doc.roundedRect(plateX, plateY, plateW, plateH, 2, 2, "FD");
 
-    doc.setDrawColor(...(isLeader ? PDF_COLORS.softTint : PDF_COLORS.border));
+    doc.setDrawColor(
+      ...(plain ? black : tint ? PDF_COLORS.softTint : PDF_COLORS.border),
+    );
     doc.setLineWidth(0.25);
     doc.line(plateX + 2.5, plateY + 5.8, plateX + plateW - 2.5, plateY + 5.8);
 
     doc.setFont("helvetica", "bold");
     doc.setFontSize(7.0);
-    doc.setTextColor(...(isLeader ? PDF_COLORS.white : PDF_COLORS.ink));
+    doc.setTextColor(...(tint ? PDF_COLORS.white : bodyText));
     const nameStr = doc.splitTextToSize(String(player.name || "—").toUpperCase(), plateW - 3.5)[0] || "—";
     doc.text(nameStr, plateX + plateW / 2, plateY + 4.3, { align: "center" });
 
     doc.setFont("helvetica", "bold");
     doc.setFontSize(5.5);
-    doc.setTextColor(...(isLeader ? PDF_COLORS.softTint : PDF_COLORS.primaryDark));
+    doc.setTextColor(...(tint ? PDF_COLORS.softTint : accent));
     const roleLabel = player.role || "PLAYER";
-    const mobPart = player.mobile ? `Mo: ${player.mobile}` : "";
-    const line2 = mobPart ? `${roleLabel} | ${mobPart}` : roleLabel;
-    doc.text(doc.splitTextToSize(line2, plateW - 3)[0] || "", plateX + plateW / 2, plateY + 9.4, {
+    doc.text(doc.splitTextToSize(roleLabel, plateW - 3)[0] || "", plateX + plateW / 2, plateY + 9.4, {
       align: "center",
     });
 
     doc.setFont("helvetica", "normal");
     doc.setFontSize(5.5);
-    doc.setTextColor(...(isLeader ? PDF_COLORS.white : PDF_COLORS.muted));
+    doc.setTextColor(
+      ...(tint ? PDF_COLORS.white : plain ? black : PDF_COLORS.muted),
+    );
     const subParts = [];
     if (player.familyId) subParts.push(`Family ID: ${player.familyId}`);
     if (player.yskNo) subParts.push(`YSK: ${player.yskNo}`);
@@ -756,26 +1025,24 @@ const renderTeamPosterPDF = async (
       align: "center",
     });
 
-    const tShirtLabel = formatTShirtLabel(player.tShirtSize, player.tShirtQuantity);
-    const dobLine = [
-      player.dateOfBirth ? `DOB: ${player.dateOfBirth}` : "DOB: —",
-      tShirtLabel !== "—" ? `Size: ${tShirtLabel}` : "",
-    ]
-      .filter(Boolean)
-      .join(" | ");
+    const agePart =
+      player.age === 0 || player.age
+        ? ` (${player.age} ${player.age === 1 ? "Year" : "Years"})`
+        : "";
+    const dobLine = player.dateOfBirth ? `DOB: ${player.dateOfBirth}${agePart}` : "DOB: —";
     doc.text(doc.splitTextToSize(dobLine, plateW - 3)[0] || "", plateX + plateW / 2, plateY + 17.0, {
       align: "center",
     });
   };
 
   if (!loadedPlayers.length) {
-    doc.setFillColor(...PDF_COLORS.softTint);
-    doc.setDrawColor(...PDF_COLORS.primary);
+    doc.setFillColor(...boxFill);
+    doc.setDrawColor(...boxLine);
     const emptyY = pillY + pillH + 8;
     doc.roundedRect(24, emptyY, pageWidth - 48, 28, 3, 3, "FD");
     doc.setFont("helvetica", "bold");
     doc.setFontSize(11);
-    doc.setTextColor(...PDF_COLORS.primaryDark);
+    doc.setTextColor(...accent);
     doc.text("No players registered in this team yet.", pageWidth / 2, emptyY + 16, { align: "center" });
     return;
   }
@@ -806,6 +1073,7 @@ const renderTeamPosterPDF = async (
     index += perPage;
     pageIdx += 1;
   }
+
 };
 
 /**
@@ -1887,16 +2155,14 @@ const renderTeamListTable = (
     pillText,
     rows,
     thumbMap,
-    logoDataUrl,
-    bannerDataUrl = null,
     onPageDrawn,
   },
 ) => {
   const margin = 8;
   const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
   const printableWidth = pageWidth - margin * 2;
-  const bannerTops = playerBannerTops(pageWidth);
-  const headFill = PDF_COLORS.primary;
+  const top = TITLE_BAR_H + BANNER_GAP;
 
   const head = [
     [
@@ -1958,11 +2224,11 @@ const renderTeamListTable = (
   });
 
   autoTable(doc, {
-    startY: bannerTops.full,
+    startY: top,
     margin: {
       left: margin,
       right: margin,
-      top: bannerTops.full,
+      top,
       bottom: STADIUM_BOTTOM_MARGIN,
     },
     tableWidth: printableWidth,
@@ -1971,9 +2237,9 @@ const renderTeamListTable = (
     showHead: "everyPage",
     rowPageBreak: "avoid",
     theme: "grid",
-    ...STADIUM_TABLE_STYLES,
+    ...OUTLINE_TABLE_STYLES,
     styles: {
-      ...STADIUM_TABLE_STYLES.styles,
+      ...OUTLINE_TABLE_STYLES.styles,
       fontSize: 6.8,
       cellPadding: 1.3,
       minCellHeight: 16,
@@ -1981,8 +2247,7 @@ const renderTeamListTable = (
       overflow: "linebreak",
     },
     headStyles: {
-      ...STADIUM_TABLE_STYLES.headStyles,
-      fillColor: headFill,
+      ...OUTLINE_TABLE_STYLES.headStyles,
       fontSize: 7.0,
       cellPadding: 1.3,
       halign: "center",
@@ -1994,7 +2259,6 @@ const renderTeamListTable = (
       2: {
         cellWidth: 34,
         fontStyle: "bold",
-        textColor: PDF_COLORS.primaryDark,
       },
       3: { cellWidth: 12, halign: "center" },
       4: { cellWidth: 42 },
@@ -2019,7 +2283,7 @@ const renderTeamListTable = (
       const boxX = data.cell.x + pad;
       const boxY = data.cell.y + pad;
       doc.setFillColor(...PDF_COLORS.white);
-      doc.setDrawColor(...PDF_COLORS.border);
+      doc.setDrawColor(0, 0, 0);
       doc.setLineWidth(0.2);
       doc.roundedRect(boxX, boxY, boxW, boxH, 1, 1, "FD");
       drawFittedImage(
@@ -2032,13 +2296,9 @@ const renderTeamListTable = (
       );
     },
     willDrawPage: () => {
-      drawStadiumBackground(doc, "team");
-      drawPlayerBannerHeader(doc, {
-        title,
-        pillText,
-        bannerDataUrl,
-        logoDataUrl,
-      });
+      doc.setFillColor(...PDF_COLORS.white);
+      doc.rect(0, 0, pageWidth, pageHeight, "F");
+      drawTitleBarHeader(doc, { title, pillText });
       onPageDrawn?.(doc.getNumberOfPages());
     },
   });
@@ -2053,7 +2313,7 @@ const reportValue = (value) => {
 
 const reportName = (player) => {
   const raw =
-    [player?.firstName, player?.middleName, player?.lastName]
+    [player?.firstName, player?.lastName]
       .map((part) => String(part || "").trim())
       .filter(Boolean)
       .join(" ") ||
@@ -2401,6 +2661,7 @@ export const exportTeamSectionsToPDF = async ({
   fileBase = "Teams",
   filtered = false,
   includePlayers = true,
+  playersOnly = false,
   onProgress,
   signal,
 }) => {
@@ -2409,10 +2670,12 @@ export const exportTeamSectionsToPDF = async ({
 
   const allRefs = [];
   sections.forEach((section) => {
-    (section.rows || []).forEach((row) => {
-      if (row.__photo) allRefs.push(row.__photo);
-    });
-    if (includePlayers) {
+    if (!playersOnly) {
+      (section.rows || []).forEach((row) => {
+        if (row.__photo) allRefs.push(row.__photo);
+      });
+    }
+    if (includePlayers || playersOnly) {
       (section.records || []).forEach((rec) => {
         (rec.meta?.players || []).forEach((player) => {
           if (player?.photo) allRefs.push(player.photo);
@@ -2421,17 +2684,16 @@ export const exportTeamSectionsToPDF = async ({
     }
   });
 
-  const [logoDataUrl, bannerDataUrl, thumbMap] = await Promise.all([
-    loadLogoDataUrl(),
-    loadHeaderBannerDataUrl(),
+  const [thumbMap, bannerDataUrl] = await Promise.all([
     allRefs.length
       ? preloadThumbnails(allRefs, { signal, onProgress })
       : Promise.resolve(new Map()),
+    includePlayers || playersOnly ? loadHeaderBannerDataUrl() : Promise.resolve(null),
   ]);
   throwIfAborted(signal);
 
   const doc = new jsPDF({
-    orientation: "landscape",
+    orientation: playersOnly ? "portrait" : "landscape",
     unit: "mm",
     format: "a4",
     compress: true,
@@ -2439,27 +2701,28 @@ export const exportTeamSectionsToPDF = async ({
   const listPages = new Set();
   const totalTeams = sections.reduce((sum, s) => sum + (s.rows?.length || 0), 0);
   let teamsDone = 0;
+  let pageCount = 0;
 
   for (let sIdx = 0; sIdx < sections.length; sIdx += 1) {
     throwIfAborted(signal);
     const section = sections[sIdx];
-    if (sIdx > 0) doc.addPage("a4", "landscape");
 
-    const pillText = `${section.sportName} • ${section.rows.length} ${
-      section.rows.length === 1 ? "Team" : "Teams"
-    }`;
+    if (!playersOnly) {
+      if (pageCount > 0) doc.addPage("a4", "landscape");
+      const pillText = `${section.sportName} • ${section.rows.length} ${
+        section.rows.length === 1 ? "Team" : "Teams"
+      }`;
+      renderTeamListTable(doc, {
+        title: `${section.sportName} Teams`,
+        pillText,
+        rows: section.rows,
+        thumbMap,
+        onPageDrawn: (pageNo) => listPages.add(pageNo),
+      });
+      pageCount += 1;
+    }
 
-    renderTeamListTable(doc, {
-      title: `${section.sportName} Teams`,
-      pillText,
-      rows: section.rows,
-      thumbMap,
-      logoDataUrl,
-      bannerDataUrl,
-      onPageDrawn: (pageNo) => listPages.add(pageNo),
-    });
-
-    if (!includePlayers) {
+    if (!includePlayers && !playersOnly) {
       if (typeof onProgress === "function") onProgress(sIdx + 1, sections.length);
       continue;
     }
@@ -2467,14 +2730,15 @@ export const exportTeamSectionsToPDF = async ({
     for (let tIdx = 0; tIdx < section.records.length; tIdx += 1) {
       throwIfAborted(signal);
       const record = section.records[tIdx];
-      doc.addPage("a4", "portrait");
+      if (pageCount > 0) doc.addPage("a4", "portrait");
+      pageCount += 1;
       await renderTeamPosterPDF(doc, {
         title: record.title,
         items: record.items,
         meta: record.meta,
-        logoDataUrl,
-        bannerDataUrl,
         thumbMap,
+        bannerDataUrl,
+        plain: true,
       });
 
       teamsDone += 1;
@@ -2485,7 +2749,7 @@ export const exportTeamSectionsToPDF = async ({
   const totalPages = doc.getNumberOfPages();
   listPages.forEach((pageNum) => {
     doc.setPage(pageNum);
-    drawStadiumFooter(doc, totalPages > 1 ? { pageNumber: pageNum, totalPages } : {});
+    drawOutlineFooter(doc, totalPages > 1 ? { pageNumber: pageNum, totalPages } : {});
   });
 
   const fileName = buildFileName(fileBase, "pdf", filtered);

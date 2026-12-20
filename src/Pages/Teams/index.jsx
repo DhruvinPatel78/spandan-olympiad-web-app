@@ -42,6 +42,7 @@ import {
 } from "../../util/locationOptions";
 import toPascalCase from "../../util/toPascalCase";
 import { useExportRegistration } from "../../util/export/exportContext";
+import { StandaloneExportButton } from "../../Component/UI/ExportButton";
 import {
   buildPlayerRecord,
   buildTeamRecord,
@@ -909,6 +910,19 @@ const Teams = () => {
           filters.teamTypes.length
         }
         exportable
+        exportBefore={
+          <StandaloneExportButton
+            module="teamTshirts"
+            buttonLabel="Team Tshirts"
+            params={appliedParams}
+            caption={
+              Object.values(appliedParams).some(Boolean)
+                ? "Players, manager, coach & caretaker t-shirts for filtered teams"
+                : "Players, manager, coach & caretaker t-shirts for all teams"
+            }
+            className="max-md:w-full"
+          />
+        }
         value={q}
         onChange={(e) => {
           const next = e.target.value;

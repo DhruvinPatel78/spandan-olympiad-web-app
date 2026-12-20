@@ -160,7 +160,7 @@ const Dashboard = () => {
           onClick: () => navigate("/sports-convenors"),
         },
         {
-          title: "Tshirts",
+          title: "Sponsor Tshirts",
           value: formatCount(counts.tshirts, loading),
           icon: CheckroomOutlinedIcon,
           onClick: () => navigate("/tshirts"),

@@ -7,7 +7,12 @@ import TableChartOutlinedIcon from "@mui/icons-material/TableChartOutlined";
 import CancelOutlinedIcon from "@mui/icons-material/CancelOutlined";
 import RadioButtonCheckedIcon from "@mui/icons-material/RadioButtonChecked";
 import RadioButtonUncheckedIcon from "@mui/icons-material/RadioButtonUnchecked";
-import { getExportModuleLabel, hasUserFilters, isExportableModule } from "../../util/export/bulkExport";
+import {
+  TEAM_PLAYERS_ONLY,
+  getExportModuleLabel,
+  hasUserFilters,
+  isExportableModule,
+} from "../../util/export/bulkExport";
 import { useExportActions, useExportState } from "../../util/export/exportContext";
 
 const FORMATS = [
@@ -37,7 +42,7 @@ const exportMenuSx = {
 
 /**
  * Export control for a fixed module (does not use page registration).
- * Used for secondary exports on a page, e.g. Team Tshirts on the Tshirts list.
+ * Used for secondary exports on a page, e.g. Team Tshirts on the Teams list.
  */
 export function StandaloneExportButton({
   module,
@@ -170,6 +175,7 @@ export function StandaloneExportButton({
 const TEAM_PLAYER_OPTIONS = [
   { value: true, label: "With team player" },
   { value: false, label: "Without team player" },
+  { value: TEAM_PLAYERS_ONLY, label: "Players only" },
 ];
 
 /**
@@ -260,7 +266,7 @@ export default function ExportButton({ className = "" }) {
                     <SectionTitle
                       key="team-player-option-title"
                       title="Team Export Option"
-                      caption="Choose whether to include team players"
+                      caption="Team list, team players, or players only"
                     />,
                     ...TEAM_PLAYER_OPTIONS.map((option) => {
                       const selected = includeTeamPlayers === option.value;

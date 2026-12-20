@@ -19,6 +19,11 @@ export const listVisitorStations = async () => {
   return response.data;
 };
 
+export const listVisitorDesignations = async () => {
+  const response = await axios.get("/visitor/designations");
+  return response.data;
+};
+
 export const listVisitors = async (params = {}) => {
   const { signal, ...query } = params;
   return cachedGet(
