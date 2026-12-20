@@ -102,7 +102,7 @@ function App() {
         <Route
           path="/players"
           element={
-            <PrivateRoute>
+            <PrivateRoute roles={["admin", "manager"]}>
               <Players />
             </PrivateRoute>
           }
@@ -110,7 +110,9 @@ function App() {
         <Route
           path="/teams"
           element={
-            <PrivateRoute>
+            <PrivateRoute
+              roles={["admin", "manager", "accommodation_manager", "sports"]}
+            >
               <Teams />
             </PrivateRoute>
           }
@@ -192,7 +194,7 @@ function App() {
         <Route
           path="/events"
           element={
-            <PrivateRoute roles={["admin", "manager"]}>
+            <PrivateRoute roles={["admin", "manager", "sports"]}>
               <Events />
             </PrivateRoute>
           }
@@ -200,7 +202,7 @@ function App() {
         <Route
           path="/events/new"
           element={
-            <PrivateRoute roles={["admin"]}>
+            <PrivateRoute roles={["admin", "sports"]}>
               <EventForm />
             </PrivateRoute>
           }
@@ -208,7 +210,7 @@ function App() {
         <Route
           path="/events/:id/edit"
           element={
-            <PrivateRoute roles={["admin"]}>
+            <PrivateRoute roles={["admin", "sports"]}>
               <EventForm />
             </PrivateRoute>
           }

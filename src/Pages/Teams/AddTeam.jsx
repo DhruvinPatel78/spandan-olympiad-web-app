@@ -54,10 +54,12 @@ const emptyForm = {
   council: "",
   contactPersonName: "",
   contactPersonNumber: "",
+  managerGender: "",
   managerTShirtSize: "",
   managerTShirtQuantity: 1,
   coachName: "",
   coachNumber: "",
+  coachGender: "",
   coachTShirtSize: "M",
   coachTShirtQuantity: 1,
   caretakers: [],
@@ -339,6 +341,7 @@ const AddTeam = () => {
         contactPersonNumber: values.contactPersonNumber.trim(),
         managerName: toCapitalName(values.contactPersonName).trim(),
         managerNumber: values.contactPersonNumber.trim(),
+        managerGender: values.managerGender || "",
         managerTShirtSize: String(values.managerTShirtSize || "").trim(),
         managerTShirtQuantity: String(values.managerTShirtSize || "").trim()
           ? Math.max(
@@ -348,6 +351,7 @@ const AddTeam = () => {
           : 1,
         coachName: toCapitalName(values.coachName).trim(),
         coachNumber: values.coachNumber.trim(),
+        coachGender: values.coachGender || "",
         coachTShirtSize: values.coachTShirtSize || "M",
         coachTShirtQuantity: Math.max(
           1,
@@ -455,6 +459,7 @@ const AddTeam = () => {
             ),
             contactPersonNumber:
               row?.managerNumber || row?.contactPersonNumber || "",
+            managerGender: String(row?.managerGender || "").toLowerCase(),
             managerTShirtSize: row?.managerTShirtSize || "",
             managerTShirtQuantity: Math.max(
               1,
@@ -462,6 +467,7 @@ const AddTeam = () => {
             ),
             coachName: toCapitalName(row?.coachName || ""),
             coachNumber: row?.coachNumber || "",
+            coachGender: String(row?.coachGender || "").toLowerCase(),
             coachTShirtSize: row?.coachTShirtSize || "M",
             coachTShirtQuantity: Math.max(
               1,
@@ -1136,7 +1142,16 @@ const AddTeam = () => {
               />
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-3 sm:grid-cols-3">
+              <CustomSelect
+                label="Manager gender"
+                name="managerGender"
+                value={formik.values.managerGender || ""}
+                onChange={formik.handleChange}
+                onBlur={formik.handleBlur}
+                options={GENDER_OPTIONS}
+                placeholder="Select gender"
+              />
               <CustomSelect
                 label="T-shirt size"
                 name="managerTShirtSize"
@@ -1238,7 +1253,16 @@ const AddTeam = () => {
               />
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-3 sm:grid-cols-3">
+              <CustomSelect
+                label="Coach gender"
+                name="coachGender"
+                value={formik.values.coachGender || ""}
+                onChange={formik.handleChange}
+                onBlur={formik.handleBlur}
+                options={GENDER_OPTIONS}
+                placeholder="Select gender"
+              />
               <CustomSelect
                 label="T-shirt size"
                 name="coachTShirtSize"
@@ -1343,7 +1367,12 @@ const AddTeam = () => {
                   formik.touched.caretakers?.[index]?.tShirtQuantity &&
                   formik.errors.caretakers?.[index]?.tShirtQuantity;
                 return (
-                  <div key={index} className="flex items-start gap-2">
+                  <div
+                    key={index}
+                    className={`flex items-start gap-2 ${
+                      index > 0 ? "border-t border-line pt-3" : ""
+                    }`}
+                  >
                     <div className="grid min-w-0 flex-1 gap-3 sm:grid-cols-2">
                       <CustomInput
                         label="Caretaker name"

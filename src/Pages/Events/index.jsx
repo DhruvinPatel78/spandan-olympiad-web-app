@@ -45,6 +45,7 @@ import {
 import useRowSelection from "../../util/useRowSelection";
 import { getAllSports } from "../../util/sportApi";
 import toPascalCase from "../../util/toPascalCase";
+import { canManageEvents, canRunEvents, isSports } from "../../util/roles";
 
 const EVENT_TYPE_OPTIONS = [
   { value: "male", label: "Male" },
@@ -119,7 +120,8 @@ const Events = () => {
   const { user: currentUser } = useSelector((state) => state.auth);
   const role = String(currentUser?.role || "").toLowerCase();
   const isAdmin = role === "admin";
-  const canCheckIn = role === "admin" || role === "manager";
+  const canManage = canManageEvents(role);
+  const canCheckIn = canRunEvents(role);
   const [savedState] = useState(() => getListFilterState("events"));
   const initialFilters = savedState?.filters || emptyEventFilters;
   const initialAppliedParams = savedState?.appliedParams || {};
@@ -292,7 +294,7 @@ const Events = () => {
   }, []);
 
   const handleDelete = async () => {
-    if (!isAdmin || !deleteTarget?.id) return;
+    if (!canManage || !deleteTarget?.id) return;
     setError("");
     try {
       await deleteEvents([deleteTarget.id]);
@@ -338,7 +340,7 @@ const Events = () => {
       canCheckIn &&
         !row.eventStarted &&
         !row.eventEnd &&
-        (isAdmin || !row.isTeam1CheckedIn || !row.isTeam2CheckedIn),
+        (canManage || !row.isTeam1CheckedIn || !row.isTeam2CheckedIn),
     );
 
   const canStartEvent = (row) =>
@@ -443,9 +445,9 @@ const Events = () => {
             canCheckIn && canEndEvent(row) ? () => setEndTarget(row) : undefined
           }
           onEdit={
-            isAdmin ? () => navigate(`/events/${row.id}/edit`) : undefined
+            canManage ? () => navigate(`/events/${row.id}/edit`) : undefined
           }
-          onDelete={isAdmin ? () => setDeleteTarget(row) : undefined}
+          onDelete={canManage ? () => setDeleteTarget(row) : undefined}
         />
       ),
     },
@@ -460,14 +462,16 @@ const Events = () => {
         description={`${total} total events`}
         actions={
           <div className="flex flex-wrap gap-2">
-            <Button
-              variant="secondary"
-              icon={<SportsSoccerOutlinedIcon fontSize="small" />}
-              onClick={() => setSportsOpen(true)}
-            >
-              Sports
-            </Button>
-            {isAdmin ? (
+            {!isSports(role) ? (
+              <Button
+                variant="secondary"
+                icon={<SportsSoccerOutlinedIcon fontSize="small" />}
+                onClick={() => setSportsOpen(true)}
+              >
+                Sports
+              </Button>
+            ) : null}
+            {canManage ? (
               <Button
                 icon={<AddIcon fontSize="small" />}
                 onClick={() => navigate("/events/new")}
@@ -573,7 +577,7 @@ const Events = () => {
         renderMobileCard={(row, selection) => (
           <EventMobileCard
             event={row}
-            isAdmin={isAdmin}
+            isAdmin={canManage}
             selected={Boolean(selection?.selected)}
             onToggleSelect={selection?.toggle}
             onView={() => setViewRow(row)}
@@ -630,7 +634,7 @@ const Events = () => {
       <EventDateWarningModal
         open={Boolean(dateWarningEvent)}
         event={dateWarningEvent}
-        canEdit={isAdmin}
+        canEdit={canManage}
         onClose={() => setDateWarningEvent(null)}
         onEditDate={() => {
           const id = dateWarningEvent?.id;
@@ -642,7 +646,7 @@ const Events = () => {
       <EventCheckInModal
         open={Boolean(checkInEvent)}
         event={checkInEvent}
-        isAdmin={isAdmin}
+        isAdmin={canManage}
         onClose={() => setCheckInEvent(null)}
         onSuccess={applyUpdatedEvent}
       />

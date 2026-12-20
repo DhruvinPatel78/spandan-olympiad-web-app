@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSelector } from "react-redux";
 import { useFormik } from "formik";
 import * as Yup from "yup";
@@ -22,6 +22,7 @@ import {
 import {
   addSportsConvenor,
   deleteSportsConvenors,
+  listSportsConvenorDesignations,
   listSportsConvenors,
   updateSportsConvenor,
 } from "../../util/sportsConvenorApi";
@@ -129,6 +130,8 @@ const SportsConvenors = () => {
   const [loading, setLoading] = useState(!listSeed.hit);
   const [q, setQ] = useState("");
   const [regions, setRegions] = useState([]);
+  const [designations, setDesignations] = useState([]);
+  const [designationNames, setDesignationNames] = useState([]);
   const [error, setError] = useState("");
   const [appliedParams, setAppliedParams] = useState({});
   const {
@@ -159,15 +162,20 @@ const SportsConvenors = () => {
   const loadConvenors = useCallback(
     async (
       search = "",
-      nextRegions = regions,
+      nextFilters = { regions, designations },
       nextPage = pageRef.current,
       nextLimit = limitRef.current,
     ) => {
       setError("");
       try {
+        const nextRegions = nextFilters.regions || [];
+        const nextDesignations = nextFilters.designations || [];
         const params = {
           q: search || undefined,
           region: nextRegions.length ? nextRegions.join(",") : undefined,
+          designation: nextDesignations.length
+            ? nextDesignations.join("|")
+            : undefined,
         };
         const result = await loadPage(
           listSportsConvenors,
@@ -188,14 +196,43 @@ const SportsConvenors = () => {
         setTotal(0);
       }
     },
-    [limitRef, loadPage, pageRef, regions],
+    [designations, limitRef, loadPage, pageRef, regions],
   );
+
+  const activeFilters = { regions, designations };
 
   useEffect(() => {
     loadConvenors();
     // Initial list only; later loads come from search, filters, and paging.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const loadDesignationNames = useCallback(async () => {
+    try {
+      const res = await listSportsConvenorDesignations();
+      setDesignationNames(Array.isArray(res?.data) ? res.data : []);
+    } catch {
+      setDesignationNames([]);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadDesignationNames();
+  }, [loadDesignationNames]);
+
+  const designationFilterOptions = useMemo(() => {
+    const seen = new Set();
+    return [...designationNames, ...designations]
+      .map((name) => String(name || "").trim())
+      .filter((name) => {
+        const key = name.toLowerCase();
+        if (!name || seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      })
+      .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }))
+      .map((name) => ({ value: name, label: name }));
+  }, [designationNames, designations]);
 
   const formik = useFormik({
     initialValues: emptyForm,
@@ -252,7 +289,8 @@ const SportsConvenors = () => {
           await addSportsConvenor(payload);
         }
         closeForm();
-        await loadConvenors(q, regions);
+        loadDesignationNames();
+        await loadConvenors(q, activeFilters);
       } catch (err) {
         setFormError(
           err.response?.data?.message || "Could not save member.",
@@ -302,7 +340,7 @@ const SportsConvenors = () => {
     try {
       await deleteSportsConvenors([deleteTarget.id]);
       setDeleteTarget(null);
-      await loadConvenors(q, regions);
+      await loadConvenors(q, activeFilters);
     } catch (err) {
       setError(
         err.response?.data?.message || "Could not delete member.",
@@ -314,7 +352,8 @@ const SportsConvenors = () => {
   const resetList = () => {
     setQ("");
     setRegions([]);
-    loadConvenors("", [], 1);
+    setDesignations([]);
+    loadConvenors("", { regions: [], designations: [] }, 1);
   };
 
   const columns = [
@@ -422,16 +461,16 @@ const SportsConvenors = () => {
       <SearchToolbar
         exportable
         mobileFilterModal
-        activeFilterCount={regions.length}
+        activeFilterCount={regions.length + designations.length}
         value={q}
         onChange={(e) => {
           const next = e.target.value;
           setQ(next);
-          if (!next.trim() && regions.length === 0) {
-            loadConvenors("", [], 1);
+          if (!next.trim() && regions.length === 0 && designations.length === 0) {
+            loadConvenors("", { regions: [], designations: [] }, 1);
           }
         }}
-        onApply={() => loadConvenors(q, regions, 1)}
+        onApply={() => loadConvenors(q, activeFilters, 1)}
         onReset={resetList}
       >
         <CustomAutocomplete
@@ -443,6 +482,17 @@ const SportsConvenors = () => {
           value={regions}
           options={REGION_OPTIONS}
           onChange={(next) => setRegions(next)}
+        />
+        <CustomAutocomplete
+          multiple
+          selectOnlyOnMobile
+          size="small"
+          label="Designation"
+          placeholder="All designations"
+          value={designations}
+          options={designationFilterOptions}
+          noOptionsText="No designations available."
+          onChange={(next) => setDesignations(next)}
         />
       </SearchToolbar>
 
@@ -466,8 +516,9 @@ const SportsConvenors = () => {
           loadMoreError,
           onResetScroll: resetScroll,
           onLoadMore: () => loadMore(setRows, setTotal),
-          onPageChange: (nextPage) => loadConvenors(q, regions, nextPage),
-          onLimitChange: (nextLimit) => loadConvenors(q, regions, 1, nextLimit),
+          onPageChange: (nextPage) => loadConvenors(q, activeFilters, nextPage),
+          onLimitChange: (nextLimit) =>
+            loadConvenors(q, activeFilters, 1, nextLimit),
         }}
         renderMobileCard={(row, selection) => (
           <SportsConvenorMobileCard

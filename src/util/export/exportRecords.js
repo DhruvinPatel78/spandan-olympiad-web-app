@@ -53,6 +53,23 @@ export const formatTShirtLabel = (size, count) => {
   return `${label} - (${qty})`;
 };
 
+/** Completed years from a date of birth to today; "" when the date is missing or invalid. */
+export const ageInYears = (dateOfBirth) => {
+  if (!dateOfBirth) return "";
+  const iso = String(dateOfBirth).match(/^(\d{4})-(\d{2})-(\d{2})/);
+  const dob = iso
+    ? new Date(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3]))
+    : new Date(dateOfBirth);
+  if (Number.isNaN(dob.getTime())) return "";
+  const today = new Date();
+  let age = today.getFullYear() - dob.getFullYear();
+  const beforeBirthday =
+    today.getMonth() < dob.getMonth() ||
+    (today.getMonth() === dob.getMonth() && today.getDate() < dob.getDate());
+  if (beforeBirthday) age -= 1;
+  return age >= 0 ? age : "";
+};
+
 /** Excel cells: size and quantity in their own columns. */
 const tShirtExcelCells = (size, count) => {
   const label = String(size || "").trim();
@@ -67,6 +84,13 @@ export const excelItemParts = (item) =>
 
 const fullName = (person) =>
   [person?.firstName, person?.middleName, person?.lastName]
+    .map((part) => String(part || "").trim())
+    .filter(Boolean)
+    .join(" ");
+
+/** Player cards in PDFs show first + last name only. */
+const cardName = (person) =>
+  [person?.firstName, person?.lastName]
     .map((part) => String(part || "").trim())
     .filter(Boolean)
     .join(" ");
@@ -177,6 +201,12 @@ export const buildTeamRecord = (team) => {
     }
     return null;
   };
+  const leaderCardName = (playerId, fallback) => {
+    const player = playerId
+      ? players.find((item) => String(item.id) === String(playerId))
+      : null;
+    return (player && cardName(player)) || fallback || "";
+  };
 
   const items = [
     { label: "Team type", value: toPascalCase(team?.teamType) || "—" },
@@ -268,8 +298,8 @@ export const buildTeamRecord = (team) => {
         sponsor: team?.sponsor || "",
         region: getRegionCode(team?.region),
         council: getCouncilLabel(team?.council),
-        captain: team?.captain || "",
-        viceCaptain: team?.viceCaptain || "",
+        captain: leaderCardName(captainId, team?.captain),
+        viceCaptain: leaderCardName(viceCaptainId, team?.viceCaptain),
         contactPersonName: team?.managerName || team?.contactPersonName || "",
         contactPersonNumber:
           team?.managerNumber || team?.contactPersonNumber || "",
@@ -289,7 +319,7 @@ export const buildTeamRecord = (team) => {
         const role = roleOf(player.id);
         return {
           id: player.id,
-          name: fullName(player) || "—",
+          name: cardName(player) || "—",
           role:
             role === "captain"
               ? "CAPTAIN"
@@ -298,6 +328,7 @@ export const buildTeamRecord = (team) => {
                 : "PLAYER",
           roleShort: role === "captain" ? "C" : role === "viceCaptain" ? "VC" : "",
           dateOfBirth: formatDisplayDate(player.dateOfBirth),
+          age: ageInYears(player.dateOfBirth),
           mobile: player.mobile || "",
           familyId: player.familyId || "",
           yskNo: player.yskNo || "",
@@ -1918,20 +1949,24 @@ export const buildTeamSportSections = (
  */
 export const buildTeamSheets = (
   teams = [],
-  { includePlayers = true } = {},
+  { includePlayers = true, playersOnly = false } = {},
 ) => {
-  const sections = buildTeamSportSections(teams, { includePlayers });
+  const sections = buildTeamSportSections(teams, {
+    includePlayers: includePlayers || playersOnly,
+  });
   const sheets = [];
 
   sections.forEach(({ sportName, records, rows }) => {
-    sheets.push({
-      name: `${sportName} - Teams`,
-      title: `${sportName} Teams Report`,
-      subtitle: `${sportName} Teams Records - [Total - ${rows.length}]`,
-      columns: TEAM_EXPORT_COLUMNS,
-      rows,
-      centerCols: [0, 17],
-    });
+    if (!playersOnly) {
+      sheets.push({
+        name: `${sportName} - Teams`,
+        title: `${sportName} Teams Report`,
+        subtitle: `${sportName} Teams Records - [Total - ${rows.length}]`,
+        columns: TEAM_EXPORT_COLUMNS,
+        rows,
+        centerCols: [0, 17],
+      });
+    }
 
     if (!includePlayers) return;
 

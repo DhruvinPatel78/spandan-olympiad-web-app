@@ -42,6 +42,7 @@ import {
 } from "../../util/locationOptions";
 import toPascalCase from "../../util/toPascalCase";
 import { useExportRegistration } from "../../util/export/exportContext";
+import { StandaloneExportButton } from "../../Component/UI/ExportButton";
 import {
   buildPlayerRecord,
   buildTeamRecord,
@@ -57,7 +58,7 @@ import {
   patchListFilterState,
 } from "../../util/listFilterStore";
 import useRowSelection from "../../util/useRowSelection";
-import { isStaff } from "../../util/roles";
+import { canManageAccommodation, isStaff } from "../../util/roles";
 
 const safeDownloadName = (value, fallback) =>
   String(value || "")
@@ -133,11 +134,63 @@ const teamFiltersEmpty = (value = emptyTeamFilters) =>
   !value.sports.length &&
   !value.teamTypes.length;
 
+/** Separate stay rows for players whose gender differs from a male/female team. */
+const playerAccommodationItems = (team) => {
+  const teamType = String(team?.teamType || "").toLowerCase();
+  if (!team?.hasAccommodation || (teamType !== "male" && teamType !== "female")) {
+    return [];
+  }
+  const stays = new Map(
+    (team.playerAccommodations || []).map((entry) => [String(entry.player), entry]),
+  );
+  return (Array.isArray(team.players) ? team.players : []).flatMap((player) => {
+    const gender = String(player?.gender || "").toLowerCase();
+    if (!player || typeof player !== "object" || !gender || gender === teamType) {
+      return [];
+    }
+    const name =
+      [player.firstName, player.lastName].filter(Boolean).join(" ") || "Player";
+    const stay = stays.get(String(player.id || player._id));
+    return [
+      {
+        label: `${name} (${toPascalCase(gender)} player) accommodation`,
+        value: stay?.accommodation?.name || "Not set",
+      },
+      ...(stay?.accommodation?.address
+        ? [
+            {
+              label: `${name} accommodation address`,
+              value: stay.accommodation.address,
+            },
+          ]
+        : []),
+      ...(stay?.accommodationNote
+        ? [{ label: `${name} accommodation note`, value: stay.accommodationNote }]
+        : []),
+    ];
+  });
+};
+
+/** Separate stay rows for a manager/coach whose gender differs from the team. */
+const staffAccommodationItems = (team, role, label) => {
+  if (!team?.[`${role}GenderMismatch`] || !team?.hasAccommodation) return [];
+  const stay = team[`${role}Accommodation`];
+  const note = team[`${role}AccommodationNote`];
+  return [
+    { label: `${label} accommodation`, value: stay?.name || "Not set" },
+    ...(stay?.address
+      ? [{ label: `${label} accommodation address`, value: stay.address }]
+      : []),
+    ...(note ? [{ label: `${label} accommodation note`, value: note }] : []),
+  ];
+};
+
 const Teams = () => {
   const navigate = useNavigate();
   const { user: currentUser } = useSelector((state) => state.auth);
   const isAdmin = String(currentUser?.role || "").toLowerCase() === "admin";
   const canAddTeam = isStaff(currentUser?.role);
+  const canEditAccommodation = canManageAccommodation(currentUser?.role);
   const [savedState] = useState(() => getListFilterState("teams"));
   const initialFilters = savedState?.filters || emptyTeamFilters;
   const initialAppliedParams = savedState?.appliedParams || {};
@@ -541,7 +594,9 @@ const Teams = () => {
       render: (row) => (
         <TableActions
           onView={() => openTeamView(row)}
-          onAccommodation={() => setAccommodationTeam(row)}
+          onAccommodation={
+            canEditAccommodation ? () => setAccommodationTeam(row) : undefined
+          }
           onEdit={
             isAdmin ? () => navigate(`/teams/${row.id}/edit`) : undefined
           }
@@ -620,6 +675,11 @@ const Teams = () => {
           value: viewRow.managerNumber || viewRow.contactPersonNumber,
         },
         {
+          label: "Manager gender",
+          value: toPascalCase(viewRow.managerGender) || "—",
+        },
+        ...staffAccommodationItems(viewRow, "manager", "Manager"),
+        {
           label: "Manager T-shirt size",
           value: viewRow.managerTShirtSize || "—",
         },
@@ -631,6 +691,11 @@ const Teams = () => {
         },
         { label: "Coach", value: viewRow.coachName || "—" },
         { label: "Coach number", value: viewRow.coachNumber || "—" },
+        {
+          label: "Coach gender",
+          value: toPascalCase(viewRow.coachGender) || "—",
+        },
+        ...staffAccommodationItems(viewRow, "coach", "Coach"),
         {
           label: "Coach T-shirt size",
           value:
@@ -691,8 +756,42 @@ const Teams = () => {
                   )
                 : "—",
             },
+            ...(caretaker?.genderMismatch && viewRow.hasAccommodation
+              ? [
+                  {
+                    label:
+                      list.length > 1
+                        ? `Caretaker ${index + 1} accommodation`
+                        : "Caretaker accommodation",
+                    value: caretaker?.accommodation?.name || "Not set",
+                  },
+                  ...(caretaker?.accommodation?.address
+                    ? [
+                        {
+                          label:
+                            list.length > 1
+                              ? `Caretaker ${index + 1} accommodation address`
+                              : "Caretaker accommodation address",
+                          value: caretaker.accommodation.address,
+                        },
+                      ]
+                    : []),
+                  ...(caretaker?.accommodationNote
+                    ? [
+                        {
+                          label:
+                            list.length > 1
+                              ? `Caretaker ${index + 1} accommodation note`
+                              : "Caretaker accommodation note",
+                          value: caretaker.accommodationNote,
+                        },
+                      ]
+                    : []),
+                ]
+              : []),
           ],
         ),
+        ...playerAccommodationItems(viewRow),
       ]
     : [];
 
@@ -909,6 +1008,19 @@ const Teams = () => {
           filters.teamTypes.length
         }
         exportable
+        exportBefore={
+          <StandaloneExportButton
+            module="teamTshirts"
+            buttonLabel="Team Tshirts"
+            params={appliedParams}
+            caption={
+              Object.values(appliedParams).some(Boolean)
+                ? "Players, manager, coach & caretaker t-shirts for filtered teams"
+                : "Players, manager, coach & caretaker t-shirts for all teams"
+            }
+            className="max-md:w-full"
+          />
+        }
         value={q}
         onChange={(e) => {
           const next = e.target.value;
@@ -998,7 +1110,9 @@ const Teams = () => {
             selected={Boolean(selection?.selected)}
             onToggleSelect={selection?.toggle}
             onView={() => openTeamView(row)}
-            onAccommodation={() => setAccommodationTeam(row)}
+            onAccommodation={
+              canEditAccommodation ? () => setAccommodationTeam(row) : undefined
+            }
             onEdit={() => navigate(`/teams/${row.id}/edit`)}
             onDelete={() => setDeleteTarget(row)}
             onPreviewPhoto={setPreviewImage}
