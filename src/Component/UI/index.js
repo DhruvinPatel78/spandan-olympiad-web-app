@@ -35,6 +35,7 @@ export { default as TeamCaptainControls } from "./TeamCaptainControls";
 export { default as TeamPlayerPickerModal } from "./TeamPlayerPickerModal";
 export { default as TeamAccommodationModal } from "./TeamAccommodationModal";
 export { default as VisitorAccommodationModal } from "./VisitorAccommodationModal";
+export { default as OtherAccommodationModal } from "./OtherAccommodationModal";
 export { default as SportsModal } from "./SportsModal";
 export { default as MeetingLocationsModal } from "./MeetingLocationsModal";
 export { default as TravelLocationsModal } from "./TravelLocationsModal";

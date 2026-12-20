@@ -33,6 +33,12 @@ export const getAllAccommodations = async () =>
     return response.data;
   });
 
+/** Managers, coaches, caretakers, and players staying here apart from their team. */
+export const listAccommodationOthers = async (id) => {
+  const response = await axios.get(`/accommodation/others/${id}`);
+  return response.data;
+};
+
 export const addAccommodation = async (payload) => {
   bustAccommodationCaches();
   const response = await axios.post("/accommodation/add", payload);
