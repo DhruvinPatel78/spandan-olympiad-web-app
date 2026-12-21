@@ -1009,17 +1009,30 @@ const Teams = () => {
         }
         exportable
         exportBefore={
-          <StandaloneExportButton
-            module="teamTshirts"
-            buttonLabel="Team Tshirts"
-            params={appliedParams}
-            caption={
-              Object.values(appliedParams).some(Boolean)
-                ? "Players, manager, coach & caretaker t-shirts for filtered teams"
-                : "Players, manager, coach & caretaker t-shirts for all teams"
-            }
-            className="max-md:w-full"
-          />
+          <>
+            <StandaloneExportButton
+              module="teamData"
+              buttonLabel="Team Data"
+              params={appliedParams}
+              caption={
+                Object.values(appliedParams).some(Boolean)
+                  ? "Team & player summaries + team rosters for filtered teams"
+                  : "Team & player summaries + team rosters for all teams"
+              }
+              className="max-md:w-full"
+            />
+            <StandaloneExportButton
+              module="teamTshirts"
+              buttonLabel="Team Tshirts"
+              params={appliedParams}
+              caption={
+                Object.values(appliedParams).some(Boolean)
+                  ? "Players, manager, coach & caretaker t-shirts for filtered teams"
+                  : "Players, manager, coach & caretaker t-shirts for all teams"
+              }
+              className="max-md:w-full"
+            />
+          </>
         }
         value={q}
         onChange={(e) => {
