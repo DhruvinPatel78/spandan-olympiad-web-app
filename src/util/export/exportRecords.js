@@ -778,11 +778,12 @@ const sumTshirtEntries = (list) =>
 
 export const TSHIRT_EXPORT_COLUMNS = [
   { header: "Sr No.", key: "srNo", minWidth: 6, pdfWidthPct: 5 },
-  { header: "Region", key: "region", minWidth: 28, pdfWidthPct: 30 },
-  { header: "Sponsor TShirt", key: "sponsorTshirts", minWidth: 28, pdfWidthPct: 25 },
-  { header: "Sponsor Qty", key: "sponsorQty", minWidth: 12, pdfWidthPct: 10 },
-  { header: "Extra TShirt", key: "extraTshirts", minWidth: 28, pdfWidthPct: 20 },
-  { header: "Extra Qty", key: "extraQty", minWidth: 12, pdfWidthPct: 10 },
+  { header: "Region", key: "region", minWidth: 28, pdfWidthPct: 25 },
+  { header: "Sponsor TShirt", key: "sponsorTshirts", minWidth: 28, pdfWidthPct: 21 },
+  { header: "Sponsor Qty", key: "sponsorQty", minWidth: 12, pdfWidthPct: 9 },
+  { header: "Extra TShirt", key: "extraTshirts", minWidth: 28, pdfWidthPct: 19 },
+  { header: "Extra Qty", key: "extraQty", minWidth: 12, pdfWidthPct: 8 },
+  { header: "Remarks", key: "remarks", minWidth: 18, pdfWidthPct: 13, blank: true },
 ];
 
 export const buildTshirtRow = (row, index) => ({
@@ -1063,6 +1064,7 @@ export const buildRegionSizeSummarySheet = (
       minWidth: 8,
     })),
     { header: "Total", key: "total", minWidth: 10, pdfWidth: 14 },
+    { header: "Remarks", key: "remarks", minWidth: 18, pdfWidth: 24, blank: true },
   ];
 
   const rows = regionNames.map((region) => {
