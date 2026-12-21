@@ -1872,19 +1872,19 @@ const renderRowsTable = (
 
   // Size typography cleanly for A4 Portrait (194mm table width).
   let bodyFontSize =
-    columns.length <= 6
+    activeColumns.length <= 6
       ? 8.5
-      : columns.length <= 10
+      : activeColumns.length <= 10
         ? 7.2
-        : columns.length <= 12
+        : activeColumns.length <= 12
           ? 6.2
           : 5.4;
   let cellPadding =
-    columns.length <= 6
+    activeColumns.length <= 6
       ? 2.6
-      : columns.length <= 10
+      : activeColumns.length <= 10
         ? 2.0
-        : columns.length <= 12
+        : activeColumns.length <= 12
           ? 1.5
           : 1.2;
 
@@ -1915,7 +1915,7 @@ const renderRowsTable = (
   const PX_TO_MM = 25.4 / 96;
   const FIT_CONTENT_PAD_MM = 10 * PX_TO_MM;
 
-  const nameIdx = columns.findIndex(
+  const nameIdx = activeColumns.findIndex(
     (col) => col.key !== "srNo" && col.type !== "image",
   );
 
@@ -1966,11 +1966,11 @@ const renderRowsTable = (
   });
 
   // Give leftover table width to flexible columns so fitContent cols stay tight.
-  const assignedWidth = columns.reduce(
+  const assignedWidth = activeColumns.reduce(
     (sum, _col, idx) => sum + (Number(columnStyles[idx]?.cellWidth) || 0),
     0,
   );
-  const flexIdxs = columns
+  const flexIdxs = activeColumns
     .map((col, idx) =>
       !col.fitContent &&
       col.key !== "srNo" &&
@@ -2039,8 +2039,11 @@ const renderRowsTable = (
             const info = thumbMap.get(imageRefKey(row[col.key]));
             return info?.dataUrl ? "" : "—";
           }
-          // Remarks stays empty in PDFs for handwritten notes.
-          if (isRemarksCol(col)) return "";
+          // Keep Remarks blank in PDFs only when no value is present (for handwritten notes).
+          if (isRemarksCol(col)) {
+            const value = String(row[col.key] ?? "").trim();
+            return !value || value === "—" ? "" : value;
+          }
           if (col.blank) {
             const value = row[col.key];
             return value == null || value === "" ? "" : String(value);
