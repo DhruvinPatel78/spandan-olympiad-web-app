@@ -200,7 +200,8 @@ const buildDataSheet = ({
       })
     : [activeColumns.map((_, idx) => (idx === 1 ? "No records available" : "—"))];
 
-  const frozenRows = hideEventTitle ? 2 : 3;
+  const hasGroupedHeaders = activeColumns.some((col) => Boolean(col.group));
+  const frozenRows = (hideEventTitle ? 2 : 3) + (hasGroupedHeaders ? 1 : 0);
   const ws = wb.addWorksheet(sheetName, {
     views: [{ state: "frozen", ySplit: frozenRows }],
   });
@@ -216,14 +217,42 @@ const buildDataSheet = ({
   subRow.height = 21;
   ws.mergeCells(subRow.number, 1, subRow.number, colCount);
 
-  // Column headers
-  const headRow = ws.addRow(headers);
-  headRow.height = 24;
+  // Column headers (supports optional 2-row grouped headers via `col.group`)
+  let headRow;
+  if (hasGroupedHeaders) {
+    const groupRow = ws.addRow(activeColumns.map((c) => c.group || c.header));
+    groupRow.height = 22;
+    const subHeadRow = ws.addRow(activeColumns.map((c) => (c.group ? c.header : "")));
+    subHeadRow.height = 20;
+    for (let i = 0; i < colCount; i += 1) {
+      const col = activeColumns[i];
+      if (!col.group) {
+        ws.mergeCells(groupRow.number, i + 1, subHeadRow.number, i + 1);
+      } else {
+        let span = 1;
+        while (i + span < colCount && activeColumns[i + span].group === col.group) {
+          span += 1;
+        }
+        if (span > 1) {
+          ws.mergeCells(groupRow.number, i + 1, groupRow.number, i + span);
+        }
+        i += span - 1;
+      }
+    }
+    for (let c = 1; c <= colCount; c += 1) {
+      applyStyle(groupRow.getCell(c), STYLES.tableHeader);
+      applyStyle(subHeadRow.getCell(c), STYLES.tableHeader);
+    }
+    headRow = subHeadRow;
+  } else {
+    headRow = ws.addRow(headers);
+    headRow.height = 24;
+  }
 
   for (let c = 1; c <= colCount; c += 1) {
     if (titleRow) applyStyle(titleRow.getCell(c), STYLES.titleBanner);
     applyStyle(subRow.getCell(c), hideEventTitle ? STYLES.titleBanner : STYLES.subBanner);
-    applyStyle(headRow.getCell(c), STYLES.tableHeader);
+    if (!hasGroupedHeaders) applyStyle(headRow.getCell(c), STYLES.tableHeader);
   }
 
   // 4. Data rows + section dividers + embedded images
