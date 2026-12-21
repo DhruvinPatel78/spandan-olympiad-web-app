@@ -170,6 +170,8 @@ const OUTLINE_TABLE_STYLES = {
     textColor: [0, 0, 0],
     fontStyle: "bold",
     fontSize: 9.5,
+    halign: "center",
+    valign: "middle",
     lineColor: [0, 0, 0],
     lineWidth: 0.3,
   },
@@ -1833,6 +1835,8 @@ const renderRowsTable = (
     rowsPerPage = 0,
     /** Shrink typography so the full table stays on one page (no overflow split). */
     fitOnePage = false,
+    /** Expand typography/rows to fill the available vertical page space. */
+    fillPage = false,
   },
 ) => {
   const margin = 8;
@@ -1857,6 +1861,43 @@ const renderRowsTable = (
   const isRemarksCol = (col) =>
     String(col?.header || "").trim().toLowerCase() === "remarks";
   const hasImageCol = activeColumns.some((col) => col.type === "image");
+  const hasGroupedHeaders = activeColumns.some((col) => Boolean(col.group));
+  const buildPdfHead = () => {
+    if (!hasGroupedHeaders) return [activeColumns.map((col) => col.header)];
+    const topRow = [];
+    const subRow = [];
+    for (let i = 0; i < activeColumns.length; i += 1) {
+      const col = activeColumns[i];
+      if (!col.group) {
+        topRow.push({
+          content: col.header,
+          rowSpan: 2,
+          styles: { halign: "center", valign: "middle" },
+        });
+        continue;
+      }
+      let span = 1;
+      while (
+        i + span < activeColumns.length &&
+        activeColumns[i + span].group === col.group
+      ) {
+        span += 1;
+      }
+      topRow.push({
+        content: col.group,
+        colSpan: span,
+        styles: { halign: "center", valign: "middle" },
+      });
+      for (let j = 0; j < span; j += 1) {
+        subRow.push({
+          content: activeColumns[i + j].header,
+          styles: { halign: "center", valign: "middle" },
+        });
+      }
+      i += span - 1;
+    }
+    return [topRow, subRow];
+  };
 
   // Name column (first one after "#" / photo) is highlighted like the poster field labels.
   // `pdfWidthPct` is a percent of the printable table width (sums should be 100).
@@ -1889,11 +1930,15 @@ const renderRowsTable = (
           : 1.2;
 
   // Pack every row onto one page by shrinking font/padding (team roster pages).
-  if (fitOnePage && rows.length > 0) {
+  if ((fitOnePage || fillPage) && rows.length > 0) {
     const availableH = Math.max(
       48,
-      pageHeight - firstTop - STADIUM_BOTTOM_MARGIN - 1,
+      pageHeight - firstTop - STADIUM_BOTTOM_MARGIN - 2,
     );
+    if (fillPage) {
+      bodyFontSize = 9.5;
+      cellPadding = 2.4;
+    }
     const estimate = (font, pad) => {
       const headPad = Math.max(1, pad);
       const headH = font + 0.5 + headPad * 2 + 2;
@@ -1901,17 +1946,43 @@ const renderRowsTable = (
       const rowH = font * 0.45 + pad * 2 + 1.2;
       return headH + rows.length * rowH;
     };
+    const fitColsWidth = (font, pad) => {
+      const headFont = Math.min(9.5, font + 0.5);
+      const padMm = (10 * 25.4) / 96 + pad * 2;
+      return activeColumns.reduce((sum, col, idx) => {
+        if (!col.fitContent) return sum + (resolvePdfWidth(col) || 0);
+        doc.setFont("helvetica", idx === 0 ? "bold" : "normal");
+        doc.setFontSize(font);
+        let maxText = 0;
+        rows.forEach((row) => {
+          maxText = Math.max(
+            maxText,
+            doc.getTextWidth(String(row?.[col.key] ?? "")) || 0,
+          );
+        });
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(headFont);
+        maxText = Math.max(
+          maxText,
+          doc.getTextWidth(String(col.header || "")) || 0,
+        );
+        return sum + Math.ceil((maxText + padMm) * 100) / 100;
+      }, 0);
+    };
+    const minFont = fillPage ? 5.4 : 4.5;
+    const minPad = fillPage ? 1.0 : 0.6;
     while (
-      (bodyFontSize > 4.5 || cellPadding > 0.6) &&
-      estimate(bodyFontSize, cellPadding) > availableH
+      (bodyFontSize > minFont || cellPadding > minPad) &&
+      (estimate(bodyFontSize, cellPadding) > availableH ||
+        (fillPage && fitColsWidth(bodyFontSize, cellPadding) > printableWidth - 26))
     ) {
-      if (bodyFontSize > 4.5) bodyFontSize = Math.max(4.5, bodyFontSize - 0.35);
-      if (cellPadding > 0.6) cellPadding = Math.max(0.6, cellPadding - 0.18);
-      if (bodyFontSize <= 4.5 && cellPadding <= 0.6) break;
+      if (bodyFontSize > minFont) bodyFontSize = Math.max(minFont, bodyFontSize - 0.35);
+      if (cellPadding > minPad) cellPadding = Math.max(minPad, cellPadding - 0.18);
+      if (bodyFontSize <= minFont && cellPadding <= minPad) break;
     }
   }
 
-  const headFontSize = Math.min(8.8, bodyFontSize + 0.5);
+  const headFontSize = Math.min(fillPage ? 9.5 : 8.8, bodyFontSize + 0.5);
   const PX_TO_MM = 25.4 / 96;
   const FIT_CONTENT_PAD_MM = 10 * PX_TO_MM;
 
@@ -1958,11 +2029,17 @@ const renderRowsTable = (
         cellWidth:
           Math.ceil((maxText + FIT_CONTENT_PAD_MM + cellPadding * 2) * 100) /
           100,
+        ...(col.halign ? { halign: col.halign } : {}),
       };
       return;
     }
     const width = resolvePdfWidth(col);
-    if (width) columnStyles[idx] = { cellWidth: width };
+    if (width || col.halign) {
+      columnStyles[idx] = {
+        ...(width ? { cellWidth: width } : {}),
+        ...(col.halign ? { halign: col.halign } : {}),
+      };
+    }
   });
 
   // Give leftover table width to flexible columns so fitContent cols stay tight.
@@ -2009,13 +2086,24 @@ const renderRowsTable = (
             rows.slice(i * rowsPerPage, (i + 1) * rowsPerPage),
           )
         : [rows];
+  const fillMinCellHeight =
+    fillPage && rows.length > 0
+      ? Math.min(
+          14,
+          Math.floor(
+            ((pageHeight - firstTop - STADIUM_BOTTOM_MARGIN - 2) /
+              (rows.length + (hasGroupedHeaders ? 2 : 1))) *
+              10,
+          ) / 10,
+        )
+      : undefined;
   const minCellHeight = hasImageCol
     ? rowsPerPage > 0 && rowsPerPage <= 10
       ? 20.5
       : rowsPerPage > 0
         ? 16.5
         : 14
-    : undefined;
+    : fillMinCellHeight;
 
   rowChunks.forEach((chunkRows, chunkIdx) => {
     if (chunkIdx > 0) {
@@ -2032,7 +2120,7 @@ const renderRowsTable = (
         bottom: STADIUM_BOTTOM_MARGIN,
       },
       tableWidth: printableWidth,
-      head: [activeColumns.map((col) => col.header)],
+      head: buildPdfHead(),
       body: chunkRows.map((row) =>
         activeColumns.map((col) => {
           if (col.type === "image") {
@@ -2069,7 +2157,7 @@ const renderRowsTable = (
         ...(useTitleBar
           ? OUTLINE_TABLE_STYLES.headStyles
           : STADIUM_TABLE_STYLES.headStyles),
-        fontSize: Math.min(8.8, bodyFontSize + 0.5),
+        fontSize: headFontSize,
         cellPadding: Math.max(fitOnePage ? 0.9 : 1.2, cellPadding),
       },
       columnStyles,
@@ -2645,6 +2733,7 @@ export const exportSheetSectionsToPDF = async ({
       headerVariant,
       hideEventTitle,
       fitOnePage: Boolean(section.fitOnePage),
+      fillPage: Boolean(section.fillPage),
     });
     if (typeof onProgress === "function") onProgress(i + 1, sections.length);
   }

@@ -858,7 +858,24 @@ export const TEAM_TSHIRT_EXPORT_COLUMNS = [
   },
 ];
 
-const pushTeamTshirtPerson = (rows, { region, teamName, role, name, size, quantity }) => {
+export const TEAM_DATA_EXPORT_COLUMNS = [
+  { header: "Sr No.", key: "srNo", minWidth: 8, pdfWidthPct: 8 },
+  { header: "Name", key: "name", minWidth: 28, pdfWidthPct: 40 },
+  { header: "Role", key: "role", minWidth: 12, pdfWidthPct: 14, halign: "center" },
+  { header: "Gender", key: "gender", minWidth: 12, pdfWidthPct: 12, halign: "center" },
+  {
+    header: "Remarks",
+    key: "remarks",
+    minWidth: 14,
+    pdfWidthPct: 26,
+    blank: true,
+  },
+];
+
+const pushTeamTshirtPerson = (
+  rows,
+  { region, teamName, role, name, gender, size, quantity },
+) => {
   const personName = String(name || "").trim();
   if (!personName) return;
   const tShirtSize = String(size || "").trim();
@@ -867,6 +884,7 @@ const pushTeamTshirtPerson = (rows, { region, teamName, role, name, size, quanti
     teamName,
     role,
     name: personName,
+    gender: toPascalCase(gender) || "—",
     tShirtSize: tShirtSize || "—",
     tShirtQuantity: tShirtSize
       ? Math.max(1, Math.floor(Number(quantity) || 1))
@@ -885,6 +903,7 @@ export const expandTeamsToTshirtRows = (teams = []) => {
       teamName,
       role: "Manager",
       name: team?.managerName || team?.contactPersonName,
+      gender: team?.managerGender,
       size: team?.managerTShirtSize,
       quantity: team?.managerTShirtQuantity,
     });
@@ -894,6 +913,7 @@ export const expandTeamsToTshirtRows = (teams = []) => {
       teamName,
       role: "Coach",
       name: team?.coachName,
+      gender: team?.coachGender,
       size: team?.coachName ? team?.coachTShirtSize || "M" : "",
       quantity: team?.coachTShirtQuantity,
     });
@@ -905,6 +925,7 @@ export const expandTeamsToTshirtRows = (teams = []) => {
           teamName,
           role: list.length > 1 ? `Caretaker ${index + 1}` : "Caretaker",
           name: caretaker?.name,
+          gender: caretaker?.gender,
           size: caretaker?.tShirtSize,
           quantity: caretaker?.tShirtQuantity,
         });
@@ -918,6 +939,7 @@ export const expandTeamsToTshirtRows = (teams = []) => {
         teamName,
         role: "Player",
         name: fullName(player),
+        gender: player?.gender,
         size: player?.tShirtSize,
         quantity: player?.tShirtQuantity,
       });
@@ -930,6 +952,7 @@ export const buildTeamTshirtRow = (row, index) => ({
   srNo: index + 1,
   name: row?.name || "—",
   role: row?.role || "—",
+  gender: row?.gender || "—",
   tShirtSize: row?.tShirtSize || "—",
   tShirtQuantity: row?.tShirtQuantity ?? "—",
   remarks: "",
@@ -1062,9 +1085,18 @@ export const buildRegionSizeSummarySheet = (
       header: size,
       key: `size_${size}`,
       minWidth: 8,
+      fitContent: true,
+      halign: "center",
     })),
-    { header: "Total", key: "total", minWidth: 10, pdfWidth: 14 },
-    { header: "Remarks", key: "remarks", minWidth: 18, pdfWidth: 24, blank: true },
+    {
+      header: "Total",
+      key: "total",
+      minWidth: 10,
+      fitContent: true,
+      halign: "center",
+        pdfWidth: 14
+    },
+      { header: "Remarks", key: "remarks", minWidth: 18, pdfWidth: 24, blank: true, fitContent: true },
   ];
 
   const rows = regionNames.map((region) => {
@@ -1098,6 +1130,7 @@ export const buildRegionSizeSummarySheet = (
     } • ${grandTotal} tshirts`,
     columns,
     rows,
+    fillPage: true,
   };
 };
 
@@ -1106,19 +1139,13 @@ export const buildTeamTshirtSummarySheet = (personRows = []) =>
     title: "TEAM TSHIRT SUMMARY BY REGION",
   });
 
-/** Summary first, then one page/sheet per team, grouped by region. */
-export const buildTeamTshirtSheets = (teams = []) => {
-  const list = Array.isArray(teams) ? teams : [];
-  const allPersonRows = expandTeamsToTshirtRows(list);
-  const sheets = [];
-
-  const summary = buildTeamTshirtSummarySheet(allPersonRows);
-  if (summary.rows.length) {
-    sheets.push({ ...summary, orientation: "landscape" });
-  }
-
+const appendTeamDetailSheets = (
+  sheets,
+  teams = [],
+  { columns = TEAM_TSHIRT_EXPORT_COLUMNS } = {},
+) => {
   const byRegion = new Map();
-  list.forEach((team) => {
+  teams.forEach((team) => {
     const region = getRegionLabel(team?.region) || team?.region || "—";
     if (!byRegion.has(region)) byRegion.set(region, []);
     byRegion.get(region).push(team);
@@ -1151,7 +1178,7 @@ export const buildTeamTshirtSheets = (teams = []) => {
         pillText: `${region} • Team ${index + 1} of ${teamCount} • ${
           personRows.length
         } ${personRows.length === 1 ? "record" : "records"}`,
-        columns: TEAM_TSHIRT_EXPORT_COLUMNS,
+        columns,
         rows: personRows,
         fitOnePage: true,
         orientation: "portrait",
@@ -1160,6 +1187,287 @@ export const buildTeamTshirtSheets = (teams = []) => {
   });
 
   return sheets;
+};
+
+/** Summary first, then one page/sheet per team, grouped by region. */
+export const buildTeamTshirtSheets = (teams = []) => {
+  const list = Array.isArray(teams) ? teams : [];
+  const allPersonRows = expandTeamsToTshirtRows(list);
+  const sheets = [];
+
+  const summary = buildTeamTshirtSummarySheet(allPersonRows);
+  if (summary.rows.length) {
+    sheets.push({ ...summary, orientation: "landscape" });
+  }
+
+  return appendTeamDetailSheets(sheets, list, {
+    columns: TEAM_DATA_EXPORT_COLUMNS,
+  });
+};
+
+const PREFERRED_SPORT_ORDER = ["cricket", "volleyball", "kabaddi"];
+
+const sortSportNames = (names = []) =>
+  [...names].sort((a, b) => {
+    const aIdx = PREFERRED_SPORT_ORDER.indexOf(a.toLowerCase());
+    const bIdx = PREFERRED_SPORT_ORDER.indexOf(b.toLowerCase());
+    if (aIdx !== -1 || bIdx !== -1) {
+      if (aIdx === -1) return 1;
+      if (bIdx === -1) return -1;
+      return aIdx - bIdx;
+    }
+    return a.localeCompare(b, undefined, { sensitivity: "base" });
+  });
+
+const buildRegionSportSummarySheet = (
+  teams = [],
+  { sheetName, title, unitSingular, unitPlural, countForTeam },
+) => {
+  const byRegion = new Map();
+  const sportTotals = new Map();
+
+  (Array.isArray(teams) ? teams : []).forEach((team) => {
+    const count = Number(countForTeam(team)) || 0;
+    const region = getRegionLabel(team?.region) || team?.region || "—";
+    const sportName = String(team?.sport?.sportName || "").trim() || "Other";
+    if (!byRegion.has(region)) byRegion.set(region, new Map());
+    const regionSports = byRegion.get(region);
+    regionSports.set(sportName, (regionSports.get(sportName) || 0) + count);
+    sportTotals.set(sportName, (sportTotals.get(sportName) || 0) + count);
+  });
+
+  const sports = sortSportNames([...sportTotals.keys()]);
+  const regionNames = [...byRegion.keys()].sort((a, b) =>
+    a.localeCompare(b, undefined, { sensitivity: "base" }),
+  );
+  const maxRegionChars = Math.max(
+    "Region".length,
+    "Total".length,
+    ...regionNames.map((name) => String(name).length),
+    6,
+  );
+  const regionExcelWidth = Math.max(12, maxRegionChars + 2);
+
+  const columns = [
+    {
+      header: "Region",
+      key: "region",
+      minWidth: regionExcelWidth,
+      fitContent: true,
+    },
+    ...sports.map((sport) => ({
+      header: `${sport} Team`,
+      key: `sport_${sport}`,
+      minWidth: Math.max(12, `${sport} Team`.length + 2),
+      fitContent: true,
+      halign: "center",
+    })),
+    {
+      header: "Total",
+      key: "total",
+      minWidth: 10,
+      fitContent: true,
+      halign: "center",
+    },
+  ];
+
+  const rows = regionNames.map((region) => {
+    const regionSports = byRegion.get(region) || new Map();
+    const row = { region };
+    let total = 0;
+    sports.forEach((sport) => {
+      const count = regionSports.get(sport) || 0;
+      row[`sport_${sport}`] = count || "—";
+      total += count;
+    });
+    row.total = total || "—";
+    return row;
+  });
+
+  const totalRow = { region: "Total" };
+  let grandTotal = 0;
+  sports.forEach((sport) => {
+    const count = sportTotals.get(sport) || 0;
+    totalRow[`sport_${sport}`] = count || "—";
+    grandTotal += count;
+  });
+  totalRow.total = grandTotal || "—";
+  if (rows.length || grandTotal) rows.push(totalRow);
+
+  return {
+    name: sheetName,
+    title,
+    pillText: `${regionNames.length} ${
+      regionNames.length === 1 ? "region" : "regions"
+    } • ${grandTotal} ${grandTotal === 1 ? unitSingular : unitPlural}`,
+    columns,
+    rows,
+    fillPage: true,
+    orientation: "landscape",
+  };
+};
+
+const buildPlayerSportSummarySheet = (teams = []) => {
+  const byRegion = new Map();
+  const sportTotals = new Map();
+
+  (Array.isArray(teams) ? teams : []).forEach((team) => {
+    const people = expandTeamsToTshirtRows([team]);
+    const playersCount = people.filter((p) => p.role === "Player").length;
+    const othersCount = people.length - playersCount;
+    const region = getRegionLabel(team?.region) || team?.region || "—";
+    const sportName = String(team?.sport?.sportName || "").trim() || "Other";
+
+    if (!byRegion.has(region)) byRegion.set(region, new Map());
+    const regionSports = byRegion.get(region);
+    const prev = regionSports.get(sportName) || { players: 0, others: 0 };
+    regionSports.set(sportName, {
+      players: prev.players + playersCount,
+      others: prev.others + othersCount,
+    });
+
+    const totalPrev = sportTotals.get(sportName) || { players: 0, others: 0 };
+    sportTotals.set(sportName, {
+      players: totalPrev.players + playersCount,
+      others: totalPrev.others + othersCount,
+    });
+  });
+
+  const sports = sortSportNames([...sportTotals.keys()]);
+  const regionNames = [...byRegion.keys()].sort((a, b) =>
+    a.localeCompare(b, undefined, { sensitivity: "base" }),
+  );
+  const maxRegionChars = Math.max(
+    "Region".length,
+    "Total".length,
+    ...regionNames.map((name) => String(name).length),
+    6,
+  );
+  const regionExcelWidth = Math.max(12, maxRegionChars + 2);
+
+  const columns = [
+    {
+      header: "Region",
+      key: "region",
+      minWidth: regionExcelWidth,
+      fitContent: true,
+    },
+    ...sports.flatMap((sport) => [
+      {
+        header: "Players",
+        group: `${sport} Team`,
+        key: `sport_${sport}_players`,
+        minWidth: 10,
+        fitContent: true,
+        halign: "center",
+      },
+      {
+        header: "Others",
+        group: `${sport} Team`,
+        key: `sport_${sport}_others`,
+        minWidth: 10,
+        fitContent: true,
+        halign: "center",
+      },
+    ]),
+    {
+      header: "Players",
+      group: "Total",
+      key: "total_players",
+      minWidth: 10,
+      fitContent: true,
+      halign: "center",
+    },
+    {
+      header: "Others",
+      group: "Total",
+      key: "total_others",
+      minWidth: 10,
+      fitContent: true,
+      halign: "center",
+    },
+    {
+      header: "Total",
+      group: "Total",
+      key: "total_all",
+      minWidth: 10,
+      fitContent: true,
+      halign: "center",
+    },
+  ];
+
+  const rows = regionNames.map((region) => {
+    const regionSports = byRegion.get(region) || new Map();
+    const row = { region };
+    let totalPlayers = 0;
+    let totalOthers = 0;
+    sports.forEach((sport) => {
+      const counts = regionSports.get(sport) || { players: 0, others: 0 };
+      row[`sport_${sport}_players`] = counts.players || "—";
+      row[`sport_${sport}_others`] = counts.others || "—";
+      totalPlayers += counts.players;
+      totalOthers += counts.others;
+    });
+    row.total_players = totalPlayers || "—";
+    row.total_others = totalOthers || "—";
+    row.total_all = totalPlayers + totalOthers || "—";
+    return row;
+  });
+
+  const totalRow = { region: "Total" };
+  let grandPlayers = 0;
+  let grandOthers = 0;
+  sports.forEach((sport) => {
+    const counts = sportTotals.get(sport) || { players: 0, others: 0 };
+    totalRow[`sport_${sport}_players`] = counts.players || "—";
+    totalRow[`sport_${sport}_others`] = counts.others || "—";
+    grandPlayers += counts.players;
+    grandOthers += counts.others;
+  });
+  const grandTotal = grandPlayers + grandOthers;
+  totalRow.total_players = grandPlayers || "—";
+  totalRow.total_others = grandOthers || "—";
+  totalRow.total_all = grandTotal || "—";
+  if (rows.length || grandTotal) rows.push(totalRow);
+
+  return {
+    name: "Player Summary",
+    title: "PLAYER SUMMARY BY REGION",
+    pillText: `${regionNames.length} ${
+      regionNames.length === 1 ? "region" : "regions"
+    } • ${grandTotal} ${grandTotal === 1 ? "member" : "members"}`,
+    columns,
+    rows,
+    fillPage: true,
+    orientation: "landscape",
+  };
+};
+
+/**
+ * Team Data export:
+ * 1) Sport-wise Teams Summary by Region
+ * 2) Sport-wise Players & Others (Coach + Manager + Caretaker) Summary by Region
+ * 3) Same per-team detail pages/sheets as Team Tshirts
+ */
+export const buildTeamDataSheets = (teams = []) => {
+  const list = Array.isArray(teams) ? teams : [];
+  const sheets = [];
+
+  const teamSummary = buildRegionSportSummarySheet(list, {
+    sheetName: "Team Summary",
+    title: "TEAM SUMMARY BY REGION",
+    unitSingular: "team",
+    unitPlural: "teams",
+    countForTeam: () => 1,
+  });
+  if (teamSummary.rows.length) sheets.push(teamSummary);
+
+  const playerSummary = buildPlayerSportSummarySheet(list);
+  if (playerSummary.rows.length) sheets.push(playerSummary);
+
+  return appendTeamDetailSheets(sheets, list, {
+    columns: TEAM_DATA_EXPORT_COLUMNS,
+  });
 };
 
 export const USER_EXPORT_COLUMNS = [
