@@ -20,6 +20,7 @@ const idOf = (value) =>
  * Open to admins and managers.
  *
  * Pass `visitor` for a single row, or `visitors` (array) for bulk selection.
+ * `saveOne` / `saveMany` / `noun` let other visitor lists (paid visitors) reuse it.
  */
 export default function VisitorAccommodationModal({
   open,
@@ -27,6 +28,9 @@ export default function VisitorAccommodationModal({
   visitors = null,
   onClose,
   onSuccess,
+  saveOne = setVisitorAccommodation,
+  saveMany = setVisitorsAccommodation,
+  noun = "visitor",
 }) {
   const targets = useMemo(() => {
     if (Array.isArray(visitors) && visitors.length) return visitors;
@@ -152,10 +156,10 @@ export default function VisitorAccommodationModal({
     try {
       if (isBulk) {
         const ids = targets.map((row) => row.id).filter(Boolean);
-        const res = await setVisitorsAccommodation(ids, payload);
+        const res = await saveMany(ids, payload);
         onSuccess?.(res.data || [], { bulk: true, ids });
       } else {
-        const res = await setVisitorAccommodation(primary.id, payload);
+        const res = await saveOne(primary.id, payload);
         onSuccess?.(res.data, { bulk: false });
       }
       onClose?.();
@@ -172,8 +176,9 @@ export default function VisitorAccommodationModal({
   };
 
   const targetLabel = isBulk
-    ? `${targets.length} selected visitors`
+    ? `${targets.length} selected ${noun}s`
     : primary?.memberName || "—";
+  const nounLabel = noun.charAt(0).toUpperCase() + noun.slice(1);
 
   return (
     <FormModal
@@ -185,7 +190,7 @@ export default function VisitorAccommodationModal({
     >
       <div className="flex flex-col gap-3">
         <p className="text-sm text-ink-muted">
-          {isBulk ? "Visitors: " : "Visitor: "}
+          {isBulk ? `${nounLabel}s: ` : `${nounLabel}: `}
           <span className="font-semibold text-ink">{targetLabel}</span>
         </p>
 
@@ -194,8 +199,8 @@ export default function VisitorAccommodationModal({
         <div>
           <p className="mb-2 text-sm font-semibold text-ink">
             {isBulk
-              ? "Do these visitors need accommodation?"
-              : "Does this visitor need accommodation?"}
+              ? `Do these ${noun}s need accommodation?`
+              : `Does this ${noun} need accommodation?`}
           </p>
           <div
             className="grid grid-cols-2 gap-2"
@@ -282,11 +287,11 @@ export default function VisitorAccommodationModal({
           </>
         ) : !isBulk && initialAccommodation ? (
           <p className="text-xs text-ink-muted">
-            Saving will remove the current accommodation from this visitor.
+            Saving will remove the current accommodation from this {noun}.
           </p>
         ) : isBulk && !needsAccommodation ? (
           <p className="text-xs text-ink-muted">
-            Saving will remove accommodation from all selected visitors.
+            Saving will remove accommodation from all selected {noun}s.
           </p>
         ) : null}
 

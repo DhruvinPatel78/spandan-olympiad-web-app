@@ -54,6 +54,7 @@ import {
 } from "../../util/teamCaptain";
 import toPascalCase from "../../util/toPascalCase";
 import { isWebUrl } from "../../util/mapLink";
+import { formatTravelTime } from "../../util/travelUtils";
 import { REGION_OPTIONS, regionQueryValues } from "../../util/locationOptions";
 import { useExportRegistration } from "../../util/export/exportContext";
 import {
@@ -130,13 +131,18 @@ const isLinkedToAccommodation = (row, accommodationId) =>
   Boolean(row?.hasAccommodation) &&
   idOf(row?.accommodation) === String(accommodationId || "");
 
-const renderTravelCell = (when, mode, station) => {
-  if (!when && !mode && !station) return "—";
+const renderTravelCell = (when, mode, station, details) => {
+  if (!when && !mode && !station && !details) return "—";
   return (
     <div className="space-y-0.5">
       {when ? <div>{when}</div> : null}
       {mode ? <div className="text-xs text-ink-muted">{mode}</div> : null}
       {station ? <div className="text-xs text-ink-muted">{station}</div> : null}
+      {details ? (
+        <div className="whitespace-pre-line text-xs text-ink-muted">
+          {details}
+        </div>
+      ) : null}
     </div>
   );
 };
@@ -796,9 +802,15 @@ const Accommodations = () => {
       label: "Arrival",
       render: (row) =>
         renderTravelCell(
-          [row.dateOfArrival, row.timeOfArrival].filter(Boolean).join(" "),
+          [
+            row.dateOfArrival,
+            formatTravelTime(row.timeOfArrival) || row.timeOfArrival,
+          ]
+            .filter(Boolean)
+            .join(" "),
           row.modeOfTravel,
           row.arrivalStation,
+          row.arrivalDetails,
         ),
     },
     {
@@ -806,9 +818,15 @@ const Accommodations = () => {
       label: "Departure",
       render: (row) =>
         renderTravelCell(
-          [row.dateOfDeparture, row.timeOfDeparture].filter(Boolean).join(" "),
+          [
+            row.dateOfDeparture,
+            formatTravelTime(row.timeOfDeparture) || row.timeOfDeparture,
+          ]
+            .filter(Boolean)
+            .join(" "),
           row.departureTravelMode,
           row.departureStation,
+          row.departureDetails,
         ),
     },
     {
@@ -1194,6 +1212,10 @@ const Accommodations = () => {
         },
         { label: "Arrival station", value: linkedVisitorView.arrivalStation },
         {
+          label: "Arrival detail",
+          value: linkedVisitorView.arrivalDetails || "—",
+        },
+        {
           label: "Date of departure",
           value: linkedVisitorView.dateOfDeparture,
         },
@@ -1208,6 +1230,10 @@ const Accommodations = () => {
         {
           label: "Departure station",
           value: linkedVisitorView.departureStation,
+        },
+        {
+          label: "Departure detail",
+          value: linkedVisitorView.departureDetails || "—",
         },
         { label: "Remarks", value: linkedVisitorView.remarks || "—" },
         {

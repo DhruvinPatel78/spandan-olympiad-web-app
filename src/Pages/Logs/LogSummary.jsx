@@ -8,6 +8,7 @@ export const ENTITY_PATHS = {
   accommodation: () => "/accommodations",
   event: (id) => (id ? `/events/${id}/edit` : "/events"),
   visitor: () => "/visitors",
+  paidVisitor: () => "/paid-visitors",
   sportsConvenor: () => "/sports-convenors",
   travel: () => "/travel",
   travelLocation: () => "/travel",

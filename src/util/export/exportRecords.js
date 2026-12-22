@@ -1508,10 +1508,12 @@ export const VISITOR_EXPORT_COLUMNS = [
   { header: "Arrival date", key: "dateOfArrival", minWidth: 14 },
   { header: "Arrival time", key: "timeOfArrival", minWidth: 12 },
   { header: "Arrival station", key: "arrivalStation", minWidth: 16 },
+  { header: "Arrival details", key: "arrivalDetails", minWidth: 20 },
   { header: "Departure mode of travel", key: "departureTravelMode", minWidth: 18 },
   { header: "Departure date", key: "dateOfDeparture", minWidth: 14 },
   { header: "Departure time", key: "timeOfDeparture", minWidth: 14 },
   { header: "Departure station", key: "departureStation", minWidth: 16 },
+  { header: "Departure details", key: "departureDetails", minWidth: 20 },
 ];
 
 const formatTravelExportDate = (value) => {
@@ -1588,8 +1590,10 @@ export const buildTravelRow = (row, index) => ({
 
 
 
-const formatTravelDetails = ({ when, mode, station }) => {
-  const parts = [when, mode, station].filter(Boolean);
+const formatTravelDetails = ({ when, mode, station, details }) => {
+  const parts = [when, mode, station, String(details || "").trim()].filter(
+    Boolean,
+  );
   return parts.length ? parts.join("\n") : "—";
 };
 
@@ -1656,12 +1660,14 @@ export const visitorExportColumns = (tab = "") => {
           "dateOfArrival",
           "timeOfArrival",
           "arrivalStation",
+          "arrivalDetails",
         ])
       : new Set([
           "departureTravelMode",
           "dateOfDeparture",
           "timeOfDeparture",
           "departureStation",
+          "departureDetails",
         ]);
   return VISITOR_EXPORT_COLUMNS.filter((column) => !hidden.has(column.key));
 };
@@ -1683,6 +1689,7 @@ export const buildVisitorRow = (visitor, index) => ({
   memberType: visitor?.memberType || "—",
   familyId: visitor?.familyId || "—",
   region: getRegionLabel(visitor?.regionName) || "—",
+  regionShort: getRegionShortName(visitor?.regionName) || "—",
   city: visitor?.city || "—",
   mobileNo: visitor?.mobileNo || "—",
   membersDesignation: visitor?.membersDesignation || "—",
@@ -1696,16 +1703,19 @@ export const buildVisitorRow = (visitor, index) => ({
   dateOfArrival: visitor?.dateOfArrival || "—",
   timeOfArrival: visitor?.timeOfArrival || "—",
   arrivalStation: visitor?.arrivalStation || "—",
+  arrivalDetails: visitor?.arrivalDetails || "—",
   departureTravelMode: visitor?.departureTravelMode || "—",
   dateOfDeparture: visitor?.dateOfDeparture || "—",
   timeOfDeparture: visitor?.timeOfDeparture || "—",
   departureStation: visitor?.departureStation || "—",
+  departureDetails: visitor?.departureDetails || "—",
   arrival: formatTravelDetails({
     when: [visitor?.dateOfArrival, visitor?.timeOfArrival]
       .filter(Boolean)
       .join(" "),
     mode: visitor?.modeOfTravel,
     station: visitor?.arrivalStation,
+    details: visitor?.arrivalDetails,
   }),
   departure: formatTravelDetails({
     when: [visitor?.dateOfDeparture, visitor?.timeOfDeparture]
@@ -1713,6 +1723,7 @@ export const buildVisitorRow = (visitor, index) => ({
       .join(" "),
     mode: visitor?.departureTravelMode,
     station: visitor?.departureStation,
+    details: visitor?.departureDetails,
   }),
 });
 
@@ -1722,13 +1733,13 @@ export const VISITOR_PDF_COLUMNS = [
   { header: "Register Id", key: "registerId", minWidth: 12, pdfWidth: 18 },
   { header: "Member Name", key: "memberName", minWidth: 28, pdfWidth: 40 },
   { header: "Family Id", key: "familyId", minWidth: 12, pdfWidth: 18 },
-  { header: "Region", key: "region", minWidth: 16, pdfWidth: 30 },
+  { header: "Region", key: "regionShort", minWidth: 8, pdfWidth: 14 },
   { header: "City", key: "city", minWidth: 12, pdfWidth: 22 },
   { header: "Mobile", key: "mobileNo", minWidth: 12, pdfWidth: 22 },
   { header: "Designation", key: "membersDesignation", minWidth: 14, pdfWidth: 24 },
   { header: "Accommodation", key: "accommodation", minWidth: 16, pdfWidth: 24 },
-  { header: "Arrival", key: "arrival", minWidth: 18, pdfWidth: 26 },
-  { header: "Departure", key: "departure", minWidth: 18, pdfWidth: 26 },
+  { header: "Arrival", key: "arrival", minWidth: 18, pdfWidth: 34 },
+  { header: "Departure", key: "departure", minWidth: 18, pdfWidth: 34 },
   { header: "Remarks", key: "remarks", minWidth: 18, pdfWidth: 20 },
 ];
 
@@ -1760,6 +1771,79 @@ export const buildVisitorPdfSheets = (visitors = [], tab = "") => {
     };
   }).filter((sheet) => sheet.rows.length);
 };
+
+export const PAID_VISITOR_EXPORT_COLUMNS = [
+  { header: "#", key: "srNo", minWidth: 6, pdfWidth: 10 },
+  { header: "Register Id", key: "registerId", minWidth: 12 },
+  { header: "Family Id", key: "familyId", minWidth: 12 },
+  { header: "Name", key: "memberName", minWidth: 24 },
+  { header: "Region", key: "region", minWidth: 18 },
+  { header: "City", key: "city", minWidth: 12 },
+  { header: "Mobile", key: "mobileNo", minWidth: 12 },
+  { header: "Date of Arrival", key: "dateOfArrival", minWidth: 14 },
+  { header: "Time of Arrival", key: "timeOfArrival", minWidth: 12 },
+  { header: "Arrival Mode of Travel", key: "modeOfTravel", minWidth: 18 },
+  { header: "Arrival station", key: "arrivalStation", minWidth: 16 },
+  { header: "Date of Departure", key: "dateOfDeparture", minWidth: 14 },
+  { header: "Time of Departure", key: "timeOfDeparture", minWidth: 12 },
+  { header: "Departure Mode of Travel", key: "departureTravelMode", minWidth: 18 },
+  { header: "Departure station", key: "departureStation", minWidth: 16 },
+  { header: "Accommodation", key: "accommodation", minWidth: 14 },
+  { header: "Remarks", key: "remarks", minWidth: 18 },
+];
+
+export const PAID_VISITOR_PDF_COLUMNS = [
+  { header: "#", key: "srNo", minWidth: 6, pdfWidth: 10 },
+  { header: "Register Id", key: "registerId", minWidth: 12, pdfWidth: 18 },
+  { header: "Name", key: "memberName", minWidth: 28, pdfWidth: 40 },
+  { header: "Family Id", key: "familyId", minWidth: 12, pdfWidth: 18 },
+  { header: "Region", key: "regionShort", minWidth: 8, pdfWidth: 14 },
+  { header: "City", key: "city", minWidth: 12, pdfWidth: 22 },
+  { header: "Mobile", key: "mobileNo", minWidth: 12, pdfWidth: 22 },
+  { header: "Accommodation", key: "accommodation", minWidth: 14, pdfWidth: 22 },
+  { header: "Arrival", key: "arrival", minWidth: 18, pdfWidth: 34 },
+  { header: "Departure", key: "departure", minWidth: 18, pdfWidth: 34 },
+  { header: "Remarks", key: "remarks", minWidth: 18, pdfWidth: 20 },
+];
+
+export const buildPaidVisitorRow = (visitor, index) => ({
+  srNo: index + 1,
+  registerId: visitor?.registerId || "—",
+  familyId: visitor?.familyId || "—",
+  memberName: visitor?.memberName || "—",
+  region: getRegionLabel(visitor?.regionName) || visitor?.regionName || "—",
+  regionShort: getRegionShortName(visitor?.regionName) || "—",
+  city: visitor?.city || "—",
+  mobileNo: visitor?.mobileNo || "—",
+  dateOfArrival: visitor?.dateOfArrival || "—",
+  timeOfArrival: visitor?.timeOfArrival || "—",
+  modeOfTravel: visitor?.modeOfTravel || "—",
+  arrivalStation: visitor?.arrivalStation || "—",
+  dateOfDeparture: visitor?.dateOfDeparture || "—",
+  timeOfDeparture: visitor?.timeOfDeparture || "—",
+  departureTravelMode: visitor?.departureTravelMode || "—",
+  departureStation: visitor?.departureStation || "—",
+  accommodation: visitor?.hasAccommodation
+    ? [visitor?.accommodation?.name || "Yes", visitor?.accommodationNote]
+        .filter(Boolean)
+        .join(" — ")
+    : "No",
+  remarks: visitor?.remarks || "—",
+  arrival: formatTravelDetails({
+    when: [visitor?.dateOfArrival, visitor?.timeOfArrival]
+      .filter(Boolean)
+      .join(" "),
+    mode: visitor?.modeOfTravel,
+    station: visitor?.arrivalStation,
+  }),
+  departure: formatTravelDetails({
+    when: [visitor?.dateOfDeparture, visitor?.timeOfDeparture]
+      .filter(Boolean)
+      .join(" "),
+    mode: visitor?.departureTravelMode,
+    station: visitor?.departureStation,
+  }),
+});
 
 /** Meeting list export — same columns as the Meeting page (no check-in flag column). */
 export const MEETING_EXPORT_COLUMNS = [
@@ -2058,6 +2142,7 @@ const rowTravelSummary = (row) => ({
     when: [row?.dateOfArrival, row?.timeOfArrival].filter(Boolean).join(" "),
     mode: row?.modeOfTravel,
     station: row?.arrivalStation,
+    details: row?.arrivalDetails,
   }),
   departure: formatTravelDetails({
     when: [row?.dateOfDeparture, row?.timeOfDeparture]
@@ -2065,6 +2150,7 @@ const rowTravelSummary = (row) => ({
       .join(" "),
     mode: row?.departureTravelMode,
     station: row?.departureStation,
+    details: row?.departureDetails,
   }),
 });
 
