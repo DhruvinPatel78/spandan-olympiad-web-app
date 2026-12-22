@@ -1201,9 +1201,7 @@ export const buildTeamTshirtSheets = (teams = []) => {
     sheets.push({ ...summary, orientation: "landscape" });
   }
 
-  return appendTeamDetailSheets(sheets, list, {
-    columns: TEAM_DATA_EXPORT_COLUMNS,
-  });
+  return appendTeamDetailSheets(sheets, list);
 };
 
 const PREFERRED_SPORT_ORDER = ["cricket", "volleyball", "kabaddi"];
