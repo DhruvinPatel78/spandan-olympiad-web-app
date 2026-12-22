@@ -1,10 +1,20 @@
-import TableActions from "./TableActions";
+import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
+import ModeEditOutlineOutlinedIcon from "@mui/icons-material/ModeEditOutlineOutlined";
+import DeleteOutlineOutlinedIcon from "@mui/icons-material/DeleteOutlineOutlined";
+import PlaceOutlinedIcon from "@mui/icons-material/PlaceOutlined";
+import DirectionsOutlinedIcon from "@mui/icons-material/DirectionsOutlined";
 import SelectionCheckbox from "./SelectionCheckbox";
+import { VisitorPhoneLink } from "./VisitorMobileCard";
+import { mapDirectionsUrl } from "../../util/mapLink";
 
-const Field = ({ label, children }) => (
-  <div className="flex items-start justify-between gap-3 text-sm">
-    <span className="shrink-0 text-ink-muted">{label}</span>
-    <span className="min-w-0 text-right break-words text-ink">{children}</span>
+const CountTile = ({ label, value }) => (
+  <div className="min-w-0 rounded-xl bg-primary-soft/50 px-2 py-2 text-center">
+    <div className="text-lg font-bold leading-none text-ink">
+      {Number(value) || 0}
+    </div>
+    <div className="mt-1 truncate text-[11px] font-semibold text-ink-muted">
+      {label}
+    </div>
   </div>
 );
 
@@ -19,9 +29,9 @@ export default function AccommodationMobileCard({
 }) {
   const name = accommodation?.name || "Accommodation";
   const selectable = typeof onToggleSelect === "function";
-  const hasContact = Boolean(
-    accommodation?.contactPersonName || accommodation?.contactPersonNumber,
-  );
+  const contactName = String(accommodation?.contactPersonName || "").trim();
+  const contactNumber = String(accommodation?.contactPersonNumber || "").trim();
+  const directionsUrl = mapDirectionsUrl(accommodation?.mapLocation);
 
   return (
     <div
@@ -40,47 +50,99 @@ export default function AccommodationMobileCard({
               />
             </div>
           ) : null}
-          <button
-            type="button"
-            onClick={onView}
-            className="min-w-0 flex-1 break-words text-left text-[17px] font-semibold leading-tight text-ink hover:text-primary hover:underline"
-          >
-            {name}
-          </button>
+          <div className="min-w-0 flex-1">
+            <button
+              type="button"
+              onClick={onView}
+              className="block max-w-full break-words text-left text-[16px] font-semibold leading-tight text-ink hover:text-primary hover:underline"
+            >
+              {name}
+            </button>
+            <div className="mt-1 flex min-w-0 items-start gap-1 text-[13px] text-ink-muted">
+              <PlaceOutlinedIcon sx={{ fontSize: 15 }} className="mt-px shrink-0" />
+              <span className="min-w-0 whitespace-pre-line break-words">
+                {accommodation?.address || "—"}
+              </span>
+            </div>
+          </div>
         </div>
 
-        <div className="mt-2 space-y-1.5">
-          <Field label="Address">
-            <span className="whitespace-pre-line">
-              {accommodation?.address || "—"}
-            </span>
-          </Field>
-          <Field label="Contact person">
-            {hasContact ? (
-              <span className="block">
-                <span className="block">{accommodation?.contactPersonName || "—"}</span>
-                <span className="block text-xs text-ink-muted">
-                  {accommodation?.contactPersonNumber || "—"}
-                </span>
-              </span>
-            ) : (
-              "—"
-            )}
-          </Field>
-          <Field label="Teams">{Number(accommodation?.teamCount) || 0}</Field>
-          <Field label="Others">{Number(accommodation?.otherCount) || 0}</Field>
-          <Field label="Visitors">
-            {Number(accommodation?.visitorCount) || 0}
-          </Field>
+        {contactName || contactNumber ? (
+          <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-line px-2.5 py-2">
+            <div className="min-w-0">
+              <div className="text-[11px] font-semibold text-ink-muted">
+                Contact person
+              </div>
+              {contactName ? (
+                <div className="mt-0.5 break-words text-sm font-semibold text-ink">
+                  {contactName}
+                </div>
+              ) : null}
+              {contactNumber ? (
+                <div
+                  className={`break-words ${
+                    contactName
+                      ? "text-[13px] text-ink-muted"
+                      : "mt-0.5 text-sm font-semibold text-ink"
+                  }`}
+                >
+                  {contactNumber}
+                </div>
+              ) : null}
+            </div>
+            <VisitorPhoneLink number={contactNumber} name={contactName || name} />
+          </div>
+        ) : null}
+
+        <div className="mt-3 grid grid-cols-3 gap-2">
+          <CountTile label="Teams" value={accommodation?.teamCount} />
+          <CountTile label="Others" value={accommodation?.otherCount} />
+          <CountTile label="Visitors" value={accommodation?.visitorCount} />
         </div>
       </div>
 
-      <div className="flex justify-end border-t border-line px-3 py-2">
-        <TableActions
-          onView={onView}
-          onEdit={isAdmin ? onEdit : undefined}
-          onDelete={isAdmin ? onDelete : undefined}
-        />
+      <div className="flex flex-col gap-2 border-t border-line px-3 py-2.5">
+        {directionsUrl ? (
+          <a
+            href={directionsUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex h-9 w-full min-w-0 items-center justify-center gap-1.5 rounded-lg border border-primary/40 bg-white px-2 text-[13px] font-semibold !text-primary"
+          >
+            <DirectionsOutlinedIcon sx={{ fontSize: 16 }} className="shrink-0" />
+            <span className="truncate">Directions</span>
+          </a>
+        ) : null}
+        <div className={`grid min-w-0 gap-2 ${isAdmin ? "grid-cols-3" : "grid-cols-1"}`}>
+          <button
+            type="button"
+            onClick={onView}
+            className="inline-flex h-9 min-w-0 items-center justify-center gap-1 rounded-lg bg-primary px-2 text-[13px] font-semibold text-white"
+          >
+            <VisibilityOutlinedIcon sx={{ fontSize: 16 }} className="shrink-0" />
+            <span className="truncate">View</span>
+          </button>
+          {isAdmin ? (
+            <>
+              <button
+                type="button"
+                onClick={onEdit}
+                className="inline-flex h-9 min-w-0 items-center justify-center gap-1 rounded-lg border border-line bg-white px-2 text-[13px] font-semibold text-ink"
+              >
+                <ModeEditOutlineOutlinedIcon sx={{ fontSize: 16 }} className="shrink-0" />
+                <span className="truncate">Edit</span>
+              </button>
+              <button
+                type="button"
+                onClick={onDelete}
+                className="inline-flex h-9 min-w-0 items-center justify-center gap-1 rounded-lg border border-red-200 bg-white px-2 text-[13px] font-semibold text-error"
+              >
+                <DeleteOutlineOutlinedIcon sx={{ fontSize: 16 }} className="shrink-0" />
+                <span className="truncate">Delete</span>
+              </button>
+            </>
+          ) : null}
+        </div>
       </div>
     </div>
   );

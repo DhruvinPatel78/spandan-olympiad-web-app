@@ -4,6 +4,7 @@ import {
   getCouncilLabel,
   getRegionCode,
   getRegionLabel,
+  getRegionShortName,
 } from "../locationOptions";
 import { findPlayerIdByName } from "../teamCaptain";
 import {
@@ -2247,6 +2248,192 @@ export const buildAccommodationSheets = (report) => {
       subtitle: `${section.name}${
         section.address ? ` — ${section.address}` : ""
       } - [Total - ${count} ${noun}]`,
+      columns: meta.columns,
+      rows: section.rows,
+      centerCols: meta.centerCols,
+    });
+  });
+
+  return sheets;
+};
+
+export const ACCOMMODATION_REGION_COLUMNS = [
+  { header: "#", key: "srNo", minWidth: 6, pdfWidth: 12 },
+  { header: "Region", key: "region", minWidth: 30 },
+  { header: "Teams", key: "teamCount", minWidth: 8, pdfWidth: 16 },
+  { header: "Others", key: "otherCount", minWidth: 8, pdfWidth: 14 },
+  { header: "Visitors", key: "visitorCount", minWidth: 9, pdfWidth: 14 },
+  { header: "Accommodations", key: "accommodations", minWidth: 40 },
+];
+
+/** Region sections replace the Region column with the accommodation each row stays at. */
+export const ACCOMMODATION_REGION_TEAM_COLUMNS = [
+  { header: "#", key: "srNo", minWidth: 6, pdfWidth: 8 },
+  { header: "Team Name", key: "teamName", minWidth: 22 },
+  { header: "Sport", key: "sport", minWidth: 13 },
+  { header: "Accommodation", key: "accommodation", minWidth: 20 },
+  { header: "Manager", key: "contactPersonName", minWidth: 18 },
+  { header: "Manager number", key: "contactPersonNumber", minWidth: 15 },
+  { header: "Coach", key: "coachName", minWidth: 18 },
+  { header: "Coach number", key: "coachNumber", minWidth: 15 },
+  { header: "Members", key: "totalPlayers", minWidth: 9, pdfWidth: 14 },
+  { header: "Accommodation note", key: "accommodationNote", minWidth: 24 },
+];
+
+export const ACCOMMODATION_REGION_OTHER_COLUMNS = [
+  { header: "#", key: "srNo", minWidth: 6, pdfWidth: 8 },
+  { header: "Accommodation", key: "accommodation", minWidth: 20 },
+  { header: "Team Name", key: "teamName", minWidth: 22 },
+  { header: "Member Name", key: "name", minWidth: 22 },
+  { header: "Designation", key: "role", minWidth: 12, pdfWidth: 20 },
+  { header: "Gender", key: "gender", minWidth: 9, pdfWidth: 16 },
+  { header: "Mobile No", key: "number", minWidth: 14 },
+  { header: "Accommodation Note", key: "accommodationNote", minWidth: 24 },
+];
+
+export const ACCOMMODATION_REGION_VISITOR_COLUMNS = [
+  { header: "#", key: "srNo", minWidth: 6, pdfWidth: 8 },
+  { header: "Accommodation", key: "accommodation", minWidth: 20 },
+  { header: "Register Id", key: "registerId", minWidth: 12, pdfWidth: 16 },
+  { header: "Member Name", key: "memberName", minWidth: 22 },
+  { header: "City", key: "city", minWidth: 12 },
+  { header: "Mobile", key: "mobileNo", minWidth: 12, pdfWidth: 14 },
+  { header: "Designation", key: "membersDesignation", minWidth: 14 },
+  { header: "Arrival", key: "arrival", minWidth: 16 },
+  { header: "Departure", key: "departure", minWidth: 16 },
+  { header: "Accommodation note", key: "accommodationNote", minWidth: 24 },
+];
+
+const ACCOMMODATION_REGION_SECTION_META = {
+  teams: { ...ACCOMMODATION_SECTION_META.teams, columns: ACCOMMODATION_REGION_TEAM_COLUMNS },
+  others: { ...ACCOMMODATION_SECTION_META.others, columns: ACCOMMODATION_REGION_OTHER_COLUMNS },
+  visitors: {
+    ...ACCOMMODATION_SECTION_META.visitors,
+    columns: ACCOMMODATION_REGION_VISITOR_COLUMNS,
+  },
+};
+
+const NO_REGION = "No region";
+
+/**
+ * Region-wise accommodations report: teams, others, and visitors staying at
+ * the given accommodations, grouped by their region, each row naming its
+ * accommodation. Regions sort by code; records without one come last.
+ */
+export const buildAccommodationRegionReport = (
+  accommodations = [],
+  teams = [],
+  visitors = [],
+  { others = collectSeparateStays(teams) } = {},
+) => {
+  const accommodationNames = new Map(
+    accommodations.map((row) => [
+      String(idOfRef(row) || ""),
+      String(row?.name || "").trim() || "—",
+    ]),
+  );
+  const nameOf = (ref) => accommodationNames.get(String(idOfRef(ref) || ""));
+  const regions = new Map();
+  const regionOf = (code) => {
+    const key = String(code || "").trim() || NO_REGION;
+    if (!regions.has(key)) {
+      regions.set(key, { teams: [], others: [], visitors: [], places: new Set() });
+    }
+    return regions.get(key);
+  };
+  const add = (kind, code, record, accommodation) => {
+    const group = regionOf(code);
+    group[kind].push({ record, accommodation });
+    group.places.add(accommodation);
+  };
+
+  teams.forEach((team) => {
+    const accommodation = team?.hasAccommodation ? nameOf(team.accommodation) : null;
+    if (accommodation) add("teams", getRegionCode(team?.region), team, accommodation);
+  });
+  others.forEach((person) => {
+    const accommodation = nameOf(person?.accommodation);
+    if (accommodation) add("others", getRegionCode(person?.region), person, accommodation);
+  });
+  visitors.forEach((visitor) => {
+    const accommodation = visitor?.hasAccommodation ? nameOf(visitor.accommodation) : null;
+    if (accommodation) {
+      add("visitors", getRegionShortName(visitor?.regionName), visitor, accommodation);
+    }
+  });
+
+  const byPlace = (nameKey) => (a, b) =>
+    a.accommodation.localeCompare(b.accommodation) ||
+    String(a.record?.[nameKey] || "").localeCompare(String(b.record?.[nameKey] || ""));
+  const builders = {
+    teams: { build: buildAccommodationTeamRow, nameKey: "teamName" },
+    others: { build: buildAccommodationOtherRow, nameKey: "name" },
+    visitors: { build: buildAccommodationVisitorRow, nameKey: "memberName" },
+  };
+
+  const regionKeys = [...regions.keys()].sort((a, b) =>
+    a === NO_REGION ? 1 : b === NO_REGION ? -1 : a.localeCompare(b),
+  );
+  const sections = [];
+  const listRows = regionKeys.map((key, index) => {
+    const group = regions.get(key);
+    const label = key === NO_REGION ? NO_REGION : getRegionLabel(key) || key;
+    Object.entries(builders).forEach(([kind, { build, nameKey }]) => {
+      if (!group[kind].length) return;
+      sections.push({
+        kind,
+        code: key,
+        name: label,
+        address: "",
+        rows: [...group[kind]]
+          .sort(byPlace(nameKey))
+          .map(({ record, accommodation }, rowIndex) => ({
+            ...build(record, rowIndex),
+            accommodation,
+          })),
+      });
+    });
+    return {
+      srNo: index + 1,
+      region: label,
+      teamCount: String(group.teams.length),
+      otherCount: String(group.others.length),
+      visitorCount: String(group.visitors.length),
+      accommodations: [...group.places].sort().join(", "),
+    };
+  });
+
+  return { listRows, sections };
+};
+
+/** Excel: sheet 1 = regions summary, then team/other/visitor sheets per region. */
+export const buildAccommodationRegionSheets = (report) => {
+  const sheets = [
+    {
+      name: "Regions",
+      title: "Accommodations Region Wise Report",
+      subtitle: `Regions - [Total - ${report.listRows.length}]`,
+      columns: ACCOMMODATION_REGION_COLUMNS,
+      rows: report.listRows,
+      centerCols: [0, 2, 3, 4],
+    },
+  ];
+
+  const usedNames = new Set(["regions"]);
+  report.sections.forEach((section) => {
+    const count = section.rows.length;
+    const meta = ACCOMMODATION_REGION_SECTION_META[section.kind];
+    const noun = count === 1 ? meta.one : meta.many;
+    let sheetName = excelSheetName(`${section.code} ${meta.label}`);
+    if (usedNames.has(sheetName.toLowerCase())) {
+      sheetName = excelSheetName(`${sheetName} ${count}`);
+    }
+    usedNames.add(sheetName.toLowerCase());
+
+    sheets.push({
+      name: sheetName,
+      title: `${section.name} — ${noun}`,
+      subtitle: `${section.name} - [Total - ${count} ${noun}]`,
       columns: meta.columns,
       rows: section.rows,
       centerCols: meta.centerCols,
