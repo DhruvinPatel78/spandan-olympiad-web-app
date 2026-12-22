@@ -49,3 +49,4 @@ export { default as EventDateWarningModal } from "./EventDateWarningModal";
 export { default as PhotoPreviewModal } from "./PhotoPreviewModal";
 export { default as MediaUploadModal } from "./MediaUploadModal";
 export { default as TravelFieldsGrid } from "./TravelFieldsGrid";
+export { default as VisitorTravelCell } from "./VisitorTravelCell";

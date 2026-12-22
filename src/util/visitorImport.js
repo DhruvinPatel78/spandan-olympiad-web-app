@@ -1,4 +1,10 @@
 import * as XLSX from "xlsx-js-style";
+import {
+  fromDateInputValue,
+  toDateInputValue,
+  toTimeInputValue,
+  toTravelModeValue,
+} from "./travelUtils";
 
 const HEADER_MAP = {
   "register id": "registerId",
@@ -10,15 +16,23 @@ const HEADER_MAP = {
   "members designation": "membersDesignation",
   "other member": "otherMember",
   "date of arrival": "dateOfArrival",
+  "arrival date": "dateOfArrival",
   "time of arrival": "timeOfArrival",
+  "arrival time": "timeOfArrival",
   "mode of travel": "modeOfTravel",
   "arrival mode of travel": "modeOfTravel",
+  "arrival travel through": "modeOfTravel",
   "arrival station": "arrivalStation",
+  "arrival travel details": "arrivalDetails",
   "date of departure": "dateOfDeparture",
+  "departure date": "dateOfDeparture",
   "time of departure": "timeOfDeparture",
+  "departure time": "timeOfDeparture",
   "departure travel mode": "departureTravelMode",
   "departure mode of travel": "departureTravelMode",
+  "departure travel through": "departureTravelMode",
   "departure station": "departureStation",
+  "departure travel details": "departureDetails",
   accomodation: "accommodation",
   accommodation: "accommodation",
   "event name": "eventName",
@@ -41,6 +55,27 @@ const cellText = (value) => {
     ).slice(-2)}`;
   }
   return String(value).trim();
+};
+
+/** Same date (dd-mm-yy) and time (HH:MM) formats the visitor form saves; unparseable text is kept. */
+const normalizeDate = (value) => {
+  const text = cellText(value);
+  const iso = toDateInputValue(text);
+  return iso ? fromDateInputValue(iso) : text;
+};
+
+const normalizeTime = (value) => {
+  const text = cellText(value);
+  return toTimeInputValue(text) || text;
+};
+
+const FIELD_NORMALIZERS = {
+  dateOfArrival: normalizeDate,
+  dateOfDeparture: normalizeDate,
+  timeOfArrival: normalizeTime,
+  timeOfDeparture: normalizeTime,
+  modeOfTravel: (value) => toTravelModeValue(cellText(value)),
+  departureTravelMode: (value) => toTravelModeValue(cellText(value)),
 };
 
 /** 00001 → 1, 000102 → 102, 000102-1 → 102-1 (keeps a lone 0). */
@@ -140,10 +175,12 @@ const rowsFromMatrix = (matrix = []) => {
       timeOfArrival: "",
       modeOfTravel: "",
       arrivalStation: "",
+      arrivalDetails: "",
       dateOfDeparture: "",
       timeOfDeparture: "",
       departureTravelMode: "",
       departureStation: "",
+      departureDetails: "",
       eventName: "",
       hasAccommodation: false,
       accommodation: false,
@@ -156,6 +193,8 @@ const rowsFromMatrix = (matrix = []) => {
         visitor.accommodation = needs;
       } else if (field === "registerId") {
         visitor.registerId = normalizeRegisterId(raw);
+      } else if (FIELD_NORMALIZERS[field]) {
+        visitor[field] = FIELD_NORMALIZERS[field](raw);
       } else {
         visitor[field] = cellText(raw);
       }
@@ -188,42 +227,136 @@ const looksLikeTsv = (text) => {
   );
 };
 
-/**
- * Parse visitor import files (.xls/.xlsx/.csv or TSV-as-.xls).
- * Returns normalized visitor payloads for bulk-import.
- */
-export const parseVisitorImportFile = async (file) => {
+/** Header row + data rows from .xls/.xlsx/.csv or TSV-as-.xls. */
+const readImportMatrix = async (file) => {
   if (!file) throw new Error("Choose an Excel file to import.");
 
   const buffer = await file.arrayBuffer();
   const asText = new TextDecoder("utf-8").decode(buffer);
 
   if (looksLikeTsv(asText)) {
-    return rowsFromMatrix(parseTsvText(asText));
+    return parseTsvText(asText);
   }
 
   try {
+    // CSV cells stay as typed text so "06-01-2027" is not guessed as a US date.
+    const isCsv = /\.csv$/i.test(file.name || "");
     const workbook = XLSX.read(buffer, {
       type: "array",
       cellDates: true,
-      raw: false,
+      raw: isCsv,
     });
     const sheetName = workbook.SheetNames[0];
     if (!sheetName) throw new Error("The Excel file has no sheets.");
     const sheet = workbook.Sheets[sheetName];
-    const matrix = XLSX.utils.sheet_to_json(sheet, {
+    return XLSX.utils.sheet_to_json(sheet, {
       header: 1,
       defval: "",
       raw: false,
       blankrows: false,
     });
-    return rowsFromMatrix(matrix);
   } catch (error) {
     if (looksLikeTsv(asText)) {
-      return rowsFromMatrix(parseTsvText(asText));
+      return parseTsvText(asText);
     }
     throw new Error(
       error?.message || "Could not read that file. Use .xls, .xlsx, or .csv.",
     );
   }
+};
+
+/**
+ * Parse visitor import files (.xls/.xlsx/.csv or TSV-as-.xls).
+ * Returns normalized visitor payloads for bulk-import.
+ */
+export const parseVisitorImportFile = async (file) =>
+  rowsFromMatrix(await readImportMatrix(file));
+
+const PAID_HEADER_FIELDS = new Set([
+  "registerId",
+  "familyId",
+  "memberName",
+  "regionName",
+  "city",
+  "mobileNo",
+  "otherMember",
+  "dateOfArrival",
+  "timeOfArrival",
+  "modeOfTravel",
+  "arrivalStation",
+  "dateOfDeparture",
+  "timeOfDeparture",
+  "departureTravelMode",
+  "departureStation",
+  "accommodation",
+]);
+
+const PAID_HEADER_MAP = {
+  ...Object.fromEntries(
+    Object.entries(HEADER_MAP).filter(([, field]) => PAID_HEADER_FIELDS.has(field)),
+  ),
+  name: "memberName",
+  region: "regionName",
+  mobile: "mobileNo",
+};
+
+/**
+ * Paid visitor import: same file formats and Other Member expansion, no member type.
+ * Accommodation is Yes only when the cell says DGR.
+ */
+export const parsePaidVisitorImportFile = async (file) => {
+  const matrix = await readImportMatrix(file);
+  if (!matrix.length) return [];
+  const fieldIndexes = [];
+  (matrix[0] || []).forEach((header, index) => {
+    const field = PAID_HEADER_MAP[normalizeHeader(header)];
+    if (field) fieldIndexes.push({ field, index });
+  });
+  if (!fieldIndexes.some((item) => item.field === "registerId")) {
+    throw new Error('Missing required column "Register Id".');
+  }
+  if (!fieldIndexes.some((item) => item.field === "memberName")) {
+    throw new Error('Missing required column "Member Name".');
+  }
+
+  const rawRows = [];
+  for (let rowIndex = 1; rowIndex < matrix.length; rowIndex += 1) {
+    const row = matrix[rowIndex] || [];
+    if (!row.some((cell) => cellText(cell))) continue;
+    const visitor = {
+      registerId: "",
+      familyId: "",
+      memberName: "",
+      regionName: "",
+      city: "",
+      mobileNo: "",
+      otherMember: "",
+      dateOfArrival: "",
+      timeOfArrival: "",
+      modeOfTravel: "",
+      arrivalStation: "",
+      dateOfDeparture: "",
+      timeOfDeparture: "",
+      departureTravelMode: "",
+      departureStation: "",
+      hasAccommodation: false,
+      remarks: "",
+    };
+    fieldIndexes.forEach(({ field, index }) => {
+      const raw = row[index];
+      if (field === "accommodation") {
+        visitor.hasAccommodation = cellText(raw).toUpperCase() === "DGR";
+      } else if (field === "registerId") {
+        visitor.registerId = normalizeRegisterId(raw);
+      } else if (FIELD_NORMALIZERS[field]) {
+        visitor[field] = FIELD_NORMALIZERS[field](raw);
+      } else {
+        visitor[field] = cellText(raw);
+      }
+    });
+    const hasOther = !isPlaceholderOther(visitor.otherMember);
+    if (!visitor.registerId && !visitor.memberName && !hasOther) continue;
+    rawRows.push(visitor);
+  }
+  return expandOtherMembers(rawRows).map(({ otherMember, ...visitor }) => visitor);
 };
