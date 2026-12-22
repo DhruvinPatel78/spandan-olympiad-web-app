@@ -178,6 +178,36 @@ const TEAM_PLAYER_OPTIONS = [
   { value: TEAM_PLAYERS_ONLY, label: "Players only" },
 ];
 
+const ACCOMMODATION_EXPORT_OPTIONS = [
+  { value: "accommodation", label: "Accommodation Wise" },
+  { value: "region", label: "Region Wise" },
+];
+
+/** Per-module export option picker shown above the formats, or null when the module has none. */
+const getExportOptionConfig = (module, state, actions) => {
+  if (module === "teams") {
+    return {
+      title: "Team Export Option",
+      caption: "Team list, team players, or players only",
+      ariaLabel: "Team export player option",
+      options: TEAM_PLAYER_OPTIONS,
+      value: state.includeTeamPlayers,
+      onChange: actions.setIncludeTeamPlayers,
+    };
+  }
+  if (module === "accommodations") {
+    return {
+      title: "Accommodation Export Option",
+      caption: "Teams, others, and visitors grouped by accommodation or region",
+      ariaLabel: "Accommodation export option",
+      options: ACCOMMODATION_EXPORT_OPTIONS,
+      value: state.accommodationGrouping,
+      onChange: actions.setAccommodationGrouping,
+    };
+  }
+  return null;
+};
+
 /**
  * The Export control of a list page. It is rendered at the end of the page's filter
  * card (see `SearchToolbar`), is always enabled, and exports everything matching the
@@ -188,13 +218,20 @@ const TEAM_PLAYER_OPTIONS = [
  * registration the button renders nothing.
  */
 export default function ExportButton({ className = "" }) {
-  const { registration, job, includeTeamPlayers } = useExportState();
-  const { setIncludeTeamPlayers, startExport, cancelExport } = useExportActions();
+  const exportState = useExportState();
+  const exportActions = useExportActions();
+  const { registration, job, includeTeamPlayers } = exportState;
+  const { startExport, cancelExport } = exportActions;
   const [anchorEl, setAnchorEl] = useState(null);
 
   if (!registration || !isExportableModule(registration.module)) return null;
 
   const isTeams = registration.module === "teams";
+  const optionConfig = getExportOptionConfig(
+    registration.module,
+    exportState,
+    exportActions,
+  );
   const label = getExportModuleLabel(registration.module);
   const total = Number(registration.total) || 0;
   const filtered = hasUserFilters(registration.params);
@@ -261,20 +298,20 @@ export default function ExportButton({ className = "" }) {
               </MenuItem>,
             ]
           : [
-              ...(isTeams
+              ...(optionConfig
                 ? [
                     <SectionTitle
-                      key="team-player-option-title"
-                      title="Team Export Option"
-                      caption="Team list, team players, or players only"
+                      key="export-option-title"
+                      title={optionConfig.title}
+                      caption={optionConfig.caption}
                     />,
-                    ...TEAM_PLAYER_OPTIONS.map((option) => {
-                      const selected = includeTeamPlayers === option.value;
+                    ...optionConfig.options.map((option) => {
+                      const selected = optionConfig.value === option.value;
                       return (
                         <MenuItem
                           key={option.label}
                           selected={selected}
-                          onClick={() => setIncludeTeamPlayers(option.value)}
+                          onClick={() => optionConfig.onChange(option.value)}
                           sx={{ minHeight: 40, pl: 4 }}
                         >
                           <ListItemIcon>
@@ -296,7 +333,7 @@ export default function ExportButton({ className = "" }) {
                         </MenuItem>
                       );
                     }),
-                    <Divider key="team-option-divider" sx={{ my: 0.5 }} />,
+                    <Divider key="export-option-divider" sx={{ my: 0.5 }} />,
                   ]
                 : []),
               <SectionTitle
@@ -333,13 +370,20 @@ export default function ExportButton({ className = "" }) {
  * it shows the progress and a Cancel button instead.
  */
 export function SelectionExportButtons() {
-  const { registration, job, includeTeamPlayers } = useExportState();
-  const { setIncludeTeamPlayers, startExport, cancelExport } = useExportActions();
+  const exportState = useExportState();
+  const exportActions = useExportActions();
+  const { registration, job, includeTeamPlayers } = exportState;
+  const { startExport, cancelExport } = exportActions;
 
   if (!registration || !isExportableModule(registration.module)) return null;
   if (registration.selectedIds.length === 0) return null;
 
   const isTeams = registration.module === "teams";
+  const optionConfig = getExportOptionConfig(
+    registration.module,
+    exportState,
+    exportActions,
+  );
   const buttonClass =
     "inline-flex h-9 items-center gap-1.5 rounded-lg border border-line bg-white px-3 text-xs font-semibold text-primary transition-colors hover:border-primary hover:bg-primary-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25 disabled:cursor-not-allowed disabled:opacity-50";
 
@@ -362,20 +406,20 @@ export function SelectionExportButtons() {
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {isTeams ? (
+      {optionConfig ? (
         <div
           className="inline-flex h-9 items-center rounded-lg border border-line bg-surface-muted p-0.5"
           role="group"
-          aria-label="Team export player option"
+          aria-label={optionConfig.ariaLabel}
         >
-          {TEAM_PLAYER_OPTIONS.map((option) => {
-            const selected = includeTeamPlayers === option.value;
+          {optionConfig.options.map((option) => {
+            const selected = optionConfig.value === option.value;
             return (
               <button
                 key={option.label}
                 type="button"
                 aria-pressed={selected}
-                onClick={() => setIncludeTeamPlayers(option.value)}
+                onClick={() => optionConfig.onChange(option.value)}
                 className={`h-8 rounded-md px-2.5 text-xs font-semibold transition-colors ${
                   selected
                     ? "bg-primary text-white shadow-xs"

@@ -52,6 +52,7 @@ import {
   REGION_OPTIONS,
   getRegionLabel,
   getRegionShortName,
+  regionQueryValues,
 } from "../../util/locationOptions";
 import usePagination, { getListSeed } from "../../util/usePagination";
 import useRowSelection from "../../util/useRowSelection";
@@ -184,23 +185,6 @@ const PickedUpActionButton = ({ pickedUp, disabled, onClick }) => (
     {pickedUp ? "Undo Picked Up" : "Picked Up"}
   </button>
 );
-
-/** Expand region codes into code + label aliases for free-text regionName matching. */
-const regionQueryValues = (codes = []) => {
-  const values = [];
-  codes.forEach((code) => {
-    const key = String(code || "").trim().toUpperCase();
-    if (!key) return;
-    values.push(key);
-    const region = REGION_DATA[key];
-    if (region?.label) {
-      values.push(region.label);
-      const namePart = region.label.split(" - ").slice(1).join(" - ").trim();
-      if (namePart) values.push(namePart);
-    }
-  });
-  return [...new Set(values)];
-};
 
 const MEMBER_TYPE_OPTIONS = [
   { value: "SAMAJ", label: "SAMAJ" },

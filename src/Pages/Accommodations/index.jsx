@@ -1,18 +1,23 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useSelector } from "react-redux";
 import { useFormik } from "formik";
 import * as Yup from "yup";
+import { InputAdornment, TextField } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
+import SearchIcon from "@mui/icons-material/Search";
 import { PageShell } from "../../Component/layout";
 import {
+  AccommodationDetailHeader,
   Button,
   ConfirmModal,
+  CustomAutocomplete,
   CustomInput,
   AccommodationMobileCard,
   DataTable,
   DetailModal,
   FormModal,
   getDeleteDescription,
+  MapLinkButton,
   PageHeader,
   PhotoPreviewModal,
   PlayerSelectCard,
@@ -20,8 +25,12 @@ import {
   SearchToolbar,
   TableActions,
   TeamAccommodationModal,
+  TeamDetailInfo,
+  TeamMobileCard,
   VisitorAccommodationModal,
+  VisitorMobileCard,
   OtherAccommodationModal,
+  OtherStayMobileCard,
 } from "../../Component/UI";
 import {
   addAccommodation,
@@ -35,15 +44,17 @@ import { listVisitors } from "../../util/visitorApi";
 import { listPlayers } from "../../util/playerApi";
 import { invalidateCache } from "../../util/apiCache";
 import {
-  getCouncilLabel,
   getRegionCode,
   getRegionLabel,
+  getRegionShortName,
 } from "../../util/locationOptions";
 import {
   findPlayerIdByName,
   sortTeamPlayersByRole,
 } from "../../util/teamCaptain";
 import toPascalCase from "../../util/toPascalCase";
+import { isWebUrl } from "../../util/mapLink";
+import { REGION_OPTIONS, regionQueryValues } from "../../util/locationOptions";
 import { useExportRegistration } from "../../util/export/exportContext";
 import {
   accommodationSectionMeta,
@@ -55,11 +66,59 @@ import {
 import usePagination, { getListSeed } from "../../util/usePagination";
 import useRowSelection from "../../util/useRowSelection";
 
+/** Compact search row for the linked lists inside the accommodation view. */
+const LinkedSearch = ({ value, placeholder, onChange, onApply, onReset }) => (
+  <form
+    className="mb-3 flex min-w-0 items-center gap-2"
+    onSubmit={(event) => {
+      event.preventDefault();
+      onApply();
+    }}
+  >
+    <TextField
+      size="small"
+      fullWidth
+      value={value}
+      onChange={onChange}
+      placeholder={placeholder}
+      className="sm:max-w-sm"
+      slotProps={{
+        input: {
+          startAdornment: (
+            <InputAdornment position="start">
+              <SearchIcon fontSize="small" className="text-ink-muted" />
+            </InputAdornment>
+          ),
+        },
+      }}
+    />
+    <Button type="submit" className="shrink-0">
+      Search
+    </Button>
+    {value ? (
+      <Button variant="secondary" className="shrink-0" onClick={onReset}>
+        Clear
+      </Button>
+    ) : null}
+  </form>
+);
+
+/** Tab label with a count badge. */
+const CountTabLabel = ({ label, count }) => (
+  <span className="inline-flex items-center gap-1.5">
+    {label}
+    <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-primary-soft px-1.5 text-[11px] font-bold text-primary">
+      {count}
+    </span>
+  </span>
+);
+
 const emptyForm = {
   name: "",
   address: "",
   contactPersonName: "",
   contactPersonNumber: "",
+  mapLocation: "",
 };
 
 const idOf = (value) =>
@@ -95,6 +154,11 @@ const Accommodations = () => {
   const [total, setTotal] = useState(listSeed.total);
   const [loading, setLoading] = useState(!listSeed.hit);
   const [q, setQ] = useState("");
+  const [regions, setRegions] = useState([]);
+  const regionsRef = useRef([]);
+  // Region values of the loaded list; linked tabs use them so counts agree.
+  const appliedRegionRef = useRef("");
+  const [appliedRegions, setAppliedRegions] = useState([]);
   const [error, setError] = useState("");
   const [appliedParams, setAppliedParams] = useState({});
   const {
@@ -205,7 +269,9 @@ const Accommodations = () => {
       }
       setLinkedOthersLoading(true);
       try {
-        const res = await listAccommodationOthers(accommodationId);
+        const res = await listAccommodationOthers(accommodationId, {
+          region: appliedRegionRef.current || undefined,
+        });
         const others = Array.isArray(res?.data) ? res.data : [];
         setLinkedOthers(others);
         syncLinkCounts(accommodationId, { otherCount: others.length });
@@ -228,6 +294,7 @@ const Accommodations = () => {
     try {
       const res = await listTeams({
         accommodation: accommodationId,
+        region: appliedRegionRef.current || undefined,
         q: search || undefined,
         limit: 100,
       });
@@ -249,6 +316,7 @@ const Accommodations = () => {
     try {
       const res = await listVisitors({
         accommodation: accommodationId,
+        region: appliedRegionRef.current || undefined,
         q: search || undefined,
         limit: 100,
       });
@@ -275,9 +343,10 @@ const Accommodations = () => {
       setLinkedTeamsLoading(true);
       setLinkedVisitorsLoading(true);
       try {
+        const region = appliedRegionRef.current || undefined;
         const [teamsRes, visitorsRes] = await Promise.all([
-          listTeams({ accommodation: accommodationId, limit: 100 }),
-          listVisitors({ accommodation: accommodationId, limit: 100 }),
+          listTeams({ accommodation: accommodationId, region, limit: 100 }),
+          listVisitors({ accommodation: accommodationId, region, limit: 100 }),
         ]);
         const teams = Array.isArray(teamsRes?.data) ? teamsRes.data : [];
         const visitors = Array.isArray(visitorsRes?.data)
@@ -356,7 +425,8 @@ const Accommodations = () => {
     ) => {
       setError("");
       try {
-        const params = { q: search || undefined };
+        const region = regionQueryValues(regionsRef.current).join(",");
+        const params = { q: search || undefined, region: region || undefined };
         const result = await loadPage(
           listAccommodations,
           params,
@@ -365,6 +435,8 @@ const Accommodations = () => {
           { setLoading },
         );
         if (result.aborted) return;
+        appliedRegionRef.current = region;
+        setAppliedRegions(regionsRef.current);
         setAppliedParams(params);
         setRows(result.rows);
         setTotal(result.total);
@@ -396,6 +468,13 @@ const Accommodations = () => {
           message: "Enter a valid 10-digit mobile number",
           excludeEmptyString: true,
         }),
+      mapLocation: Yup.string()
+        .trim()
+        .test(
+          "map-link",
+          "Enter a valid link starting with http:// or https://",
+          (value) => !value || isWebUrl(value),
+        ),
     }),
     onSubmit: async (values, { setSubmitting }) => {
       setFormError("");
@@ -404,6 +483,7 @@ const Accommodations = () => {
         address: values.address.trim(),
         contactPersonName: values.contactPersonName.trim(),
         contactPersonNumber: values.contactPersonNumber.trim(),
+        mapLocation: values.mapLocation.trim(),
       };
       try {
         if (editingRow?.id) {
@@ -446,6 +526,7 @@ const Accommodations = () => {
         address: row.address || "",
         contactPersonName: row.contactPersonName || "",
         contactPersonNumber: row.contactPersonNumber || "",
+        mapLocation: row.mapLocation || "",
       },
     });
     setFormOpen(true);
@@ -468,7 +549,17 @@ const Accommodations = () => {
 
   const resetList = () => {
     setQ("");
+    regionsRef.current = [];
+    setRegions([]);
     loadAccommodations("", 1);
+  };
+
+  const handleRegionFilter = (next) => {
+    const list = Array.isArray(next) ? next : [];
+    const hadRegions = regionsRef.current.length > 0;
+    regionsRef.current = list;
+    setRegions(list);
+    if (hadRegions && !list.length) loadAccommodations(q, 1);
   };
 
   const columns = [
@@ -485,6 +576,11 @@ const Accommodations = () => {
           {row.name}
         </button>
       ),
+    },
+    {
+      key: "map",
+      label: "Map",
+      render: (row) => <MapLinkButton mapLocation={row.mapLocation} />,
     },
     {
       key: "address",
@@ -674,7 +770,11 @@ const Accommodations = () => {
     {
       key: "regionName",
       label: "Region",
-      render: (row) => getRegionLabel(row.regionName) || "—",
+      render: (row) => (
+        <span title={getRegionLabel(row.regionName) || undefined}>
+          {getRegionShortName(row.regionName) || "—"}
+        </span>
+      ),
     },
     {
       key: "city",
@@ -729,7 +829,11 @@ const Accommodations = () => {
     {
       key: "region",
       label: "Region",
-      render: (row) => getRegionLabel(row.region) || "—",
+      render: (row) => (
+        <span title={getRegionLabel(row.region) || undefined}>
+          {getRegionCode(row.region) || "—"}
+        </span>
+      ),
     },
     {
       key: "teamName",
@@ -784,11 +888,13 @@ const Accommodations = () => {
         { label: "Contact number", value: viewRow.contactPersonNumber },
       ]
     : [];
+  const viewExportItems = viewRow?.mapLocation
+    ? [...viewItems, { label: "Map location", value: viewRow.mapLocation }]
+    : viewItems;
 
   const linkedTeamsContent = (
     <div className="min-w-0">
-      <SearchToolbar
-        className="mb-3"
+      <LinkedSearch
         placeholder="Search teams"
         value={linkedTeamQ}
         onChange={(e) => {
@@ -811,14 +917,21 @@ const Accommodations = () => {
         loading={linkedTeamsLoading}
         loadingText="Loading teams..."
         emptyText="No teams linked to this accommodation."
+        renderMobileCard={(row) => (
+          <TeamMobileCard
+            team={row}
+            onView={() => openLinkedTeamView(row)}
+            onAccommodation={() => setAccommodationTeam(row)}
+            onPreviewPhoto={setPreviewImage}
+          />
+        )}
       />
     </div>
   );
 
   const linkedVisitorsContent = (
     <div className="min-w-0">
-      <SearchToolbar
-        className="mb-3"
+      <LinkedSearch
         placeholder="Search visitors"
         value={linkedVisitorQ}
         onChange={(e) => {
@@ -841,6 +954,16 @@ const Accommodations = () => {
         loading={linkedVisitorsLoading}
         loadingText="Loading visitors..."
         emptyText="No visitors linked to this accommodation."
+        renderMobileCard={(row) => (
+          <VisitorMobileCard
+            visitor={row}
+            canManage
+            shortRegion
+            stayNoteOnly
+            onView={() => setLinkedVisitorView(row)}
+            onAccommodation={() => setAccommodationVisitor(row)}
+          />
+        )}
       />
     </div>
   );
@@ -853,6 +976,12 @@ const Accommodations = () => {
         loading={linkedOthersLoading}
         loadingText="Loading others..."
         emptyText="No managers, coaches, caretakers, or players staying here separately."
+        renderMobileCard={(row) => (
+          <OtherStayMobileCard
+            member={row}
+            onAccommodation={() => setAccommodationOther(row)}
+          />
+        )}
       />
     </div>
   );
@@ -890,90 +1019,6 @@ const Accommodations = () => {
   const linkedTeamRecord = linkedTeamView
     ? buildTeamRecord(linkedTeamView)
     : null;
-  const linkedTeamViewItems = linkedTeamView
-    ? [
-        {
-          label: "Team type",
-          value: toPascalCase(linkedTeamView.teamType) || "—",
-        },
-        { label: "Sport", value: linkedTeamView.sport?.sportName || "—" },
-        { label: "Sponsor", value: linkedTeamView.sponsor },
-        {
-          label: "Accommodation",
-          value: linkedTeamView.hasAccommodation
-            ? linkedTeamView.accommodation?.name || "Yes"
-            : "No",
-        },
-        ...(linkedTeamView.hasAccommodation &&
-        linkedTeamView.accommodation?.address
-          ? [
-              {
-                label: "Accommodation address",
-                value: linkedTeamView.accommodation.address,
-              },
-            ]
-          : []),
-        ...(linkedTeamView.hasAccommodation && linkedTeamView.accommodationNote
-          ? [
-              {
-                label: "Accommodation note",
-                value: linkedTeamView.accommodationNote,
-              },
-            ]
-          : []),
-        { label: "Region", value: getRegionLabel(linkedTeamView.region) },
-        { label: "Council", value: getCouncilLabel(linkedTeamView.council) },
-        { label: "Captain", value: linkedTeamView.captain },
-        { label: "Vice captain", value: linkedTeamView.viceCaptain },
-        {
-          label: "Manager",
-          value:
-            linkedTeamView.managerName || linkedTeamView.contactPersonName,
-        },
-        {
-          label: "Manager number",
-          value:
-            linkedTeamView.managerNumber || linkedTeamView.contactPersonNumber,
-        },
-        {
-          label: "Manager T-shirt size",
-          value: linkedTeamView.managerTShirtSize || "—",
-        },
-        {
-          label: "Manager T-shirt Quantity",
-          value: linkedTeamView.managerTShirtSize
-            ? String(
-                Math.max(
-                  1,
-                  Math.floor(Number(linkedTeamView.managerTShirtQuantity) || 1),
-                ),
-              )
-            : "—",
-        },
-        { label: "Coach", value: linkedTeamView.coachName || "—" },
-        { label: "Coach number", value: linkedTeamView.coachNumber || "—" },
-        {
-          label: "Coach T-shirt size",
-          value:
-            linkedTeamView.coachName || linkedTeamView.coachNumber
-              ? linkedTeamView.coachTShirtSize || "M"
-              : "—",
-        },
-        {
-          label: "Coach T-shirt Quantity",
-          value:
-            linkedTeamView.coachName || linkedTeamView.coachNumber
-              ? String(
-                  Math.max(
-                    1,
-                    Math.floor(Number(linkedTeamView.coachTShirtQuantity) || 1),
-                  ),
-                )
-              : "—",
-        },
-      ]
-    : [];
-
   const linkedTeamPlayersContent = linkedViewPlayers.length ? (
     <div className="grid gap-3 sm:grid-cols-2">
       {linkedViewPlayers.map((player) => (
@@ -1001,7 +1046,7 @@ const Accommodations = () => {
           alt: linkedTeamView.teamName || "Team photo",
         })
       }
-      className="mx-auto block h-40 w-40 shrink-0 cursor-zoom-in overflow-hidden rounded-xl border border-line bg-surface-muted p-0"
+      className="block h-20 w-20 shrink-0 cursor-zoom-in overflow-hidden rounded-xl border border-line bg-surface-muted p-0 sm:h-24 sm:w-24"
       aria-label="View team photo full screen"
     >
       <img
@@ -1011,7 +1056,7 @@ const Accommodations = () => {
       />
     </button>
   ) : (
-    <div className="mx-auto flex h-40 w-40 shrink-0 items-center justify-center rounded-xl border border-line bg-surface-muted text-sm text-ink-muted">
+    <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-xl border border-line bg-surface-muted text-xs text-ink-muted sm:h-24 sm:w-24">
       No photo
     </div>
   );
@@ -1219,7 +1264,20 @@ const Accommodations = () => {
         }}
         onApply={() => loadAccommodations(q, 1)}
         onReset={resetList}
-      />
+        mobileFilterModal
+        activeFilterCount={regions.length}
+      >
+        <CustomAutocomplete
+          multiple
+          selectOnlyOnMobile
+          size="small"
+          label="Region"
+          placeholder="All regions"
+          value={regions}
+          options={REGION_OPTIONS}
+          onChange={handleRegionFilter}
+        />
+      </SearchToolbar>
 
       {error ? <p className="mb-3 text-sm text-red-600">{error}</p> : null}
 
@@ -1261,11 +1319,18 @@ const Accommodations = () => {
         open={Boolean(viewRow)}
         onClose={closeView}
         title={viewRow?.name || "Accommodation details"}
-        items={viewItems}
+        headerContent={
+          viewRow ? (
+            <AccommodationDetailHeader
+              accommodation={viewRow}
+              regions={appliedRegions}
+            />
+          ) : null
+        }
         exportItems={
           viewRow
             ? [
-                ...viewItems,
+                ...viewExportItems,
                 {
                   label: "Teams linked",
                   value: Number(viewRow.teamCount) || linkedTeams.length || 0,
@@ -1284,10 +1349,11 @@ const Accommodations = () => {
         }
         prepareExport={async () => {
           if (!viewRow?.id) return { extraTables: [] };
+          const region = appliedRegionRef.current || undefined;
           const [teamsRes, visitorsRes, othersRes] = await Promise.all([
-            listTeams({ accommodation: viewRow.id, limit: 100 }),
-            listVisitors({ accommodation: viewRow.id, limit: 100 }),
-            listAccommodationOthers(viewRow.id),
+            listTeams({ accommodation: viewRow.id, region, limit: 100 }),
+            listVisitors({ accommodation: viewRow.id, region, limit: 100 }),
+            listAccommodationOthers(viewRow.id, { region }),
           ]);
           const report = buildAccommodationReport(
             [viewRow],
@@ -1314,17 +1380,36 @@ const Accommodations = () => {
         tabs={[
           {
             id: "teams",
-            label: `Teams linked (${Number(viewRow?.teamCount) || linkedTeams.length})`,
+            label: (
+              <CountTabLabel
+                label="Teams"
+                count={Number(viewRow?.teamCount) || linkedTeams.length}
+              />
+            ),
             content: linkedTeamsContent,
           },
           {
             id: "others",
-            label: `Others (${linkedOthersLoading ? Number(viewRow?.otherCount) || 0 : linkedOthers.length})`,
+            label: (
+              <CountTabLabel
+                label="Others"
+                count={
+                  linkedOthersLoading
+                    ? Number(viewRow?.otherCount) || 0
+                    : linkedOthers.length
+                }
+              />
+            ),
             content: linkedOthersContent,
           },
           {
             id: "visitors",
-            label: `Visitors linked (${Number(viewRow?.visitorCount) || linkedVisitors.length})`,
+            label: (
+              <CountTabLabel
+                label="Visitors"
+                count={Number(viewRow?.visitorCount) || linkedVisitors.length}
+              />
+            ),
             content: linkedVisitorsContent,
           },
         ]}
@@ -1343,14 +1428,20 @@ const Accommodations = () => {
         }
         loading={linkedTeamViewLoading}
         loadingText="Loading team..."
-        items={linkedTeamViewItems}
         topContent={
           linkedTeamView && !linkedTeamViewLoading
             ? linkedTeamPhotoContent
             : null
         }
         tabs={[
-          { id: "info", label: "Info" },
+          {
+            id: "info",
+            label: "Info",
+            content:
+              linkedTeamView && !linkedTeamViewLoading ? (
+                <TeamDetailInfo team={linkedTeamView} />
+              ) : null,
+          },
           {
             id: "players",
             label: `Players (${linkedViewPlayers.length})`,
@@ -1364,6 +1455,7 @@ const Accommodations = () => {
         exportExtraTables={linkedTeamRecord?.extraTables || []}
         stickyHeader
         inlineBadge
+        compact
         maxWidth="760px"
         fullScreenOnMobile
       />
@@ -1559,6 +1651,20 @@ const Accommodations = () => {
               }
             />
           </div>
+          <CustomInput
+            label="Map location"
+            name="mapLocation"
+            inputMode="url"
+            placeholder="https://maps.app.goo.gl/..."
+            value={formik.values.mapLocation}
+            onChange={formik.handleChange}
+            onBlur={formik.handleBlur}
+            error={formik.touched.mapLocation && formik.errors.mapLocation}
+            helperText={
+              (formik.touched.mapLocation && formik.errors.mapLocation) ||
+              "Optional. Paste a Google Maps share link."
+            }
+          />
         </form>
       </FormModal>
 

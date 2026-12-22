@@ -38,6 +38,8 @@ export default function DetailModal({
   fullScreen = false,
   fullScreenOnMobile = false,
   topContent = null,
+  // Rendered between the title and the tabs (fixed, not scrolled).
+  headerContent = null,
   bottomContent = null,
   scrollBottomOnly = false,
   stickyHeader = false,
@@ -286,6 +288,9 @@ export default function DetailModal({
             />
           ))}
         </div>
+      ) : null}
+      {headerContent ? (
+        <div className="mt-3 min-w-0 shrink-0">{headerContent}</div>
       ) : null}
 
       {hasTabs ? (
