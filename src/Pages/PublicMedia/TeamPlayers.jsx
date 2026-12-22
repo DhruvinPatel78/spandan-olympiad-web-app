@@ -27,6 +27,7 @@ export default function PublicMediaTeamPlayers() {
   const [region, setRegion] = useState("");
   const [teamName, setTeamName] = useState("");
   const [players, setPlayers] = useState([]);
+  const [uploadEnabled, setUploadEnabled] = useState(true);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [crop, setCrop] = useState(null);
@@ -41,6 +42,7 @@ export default function PublicMediaTeamPlayers() {
     return getPublicRegionTeam(token, teamId)
       .then((res) => {
         setRegion(res?.data?.region || "");
+        setUploadEnabled(res?.data?.uploadEnabled !== false);
         setTeamName(res?.data?.team?.teamName || "Team");
         setPlayers(Array.isArray(res?.data?.players) ? res.data.players : []);
       })
@@ -95,7 +97,8 @@ export default function PublicMediaTeamPlayers() {
         ),
       );
     } catch (err) {
-      setError(err.response?.data?.message || "Could not upload photo.");
+      if (err.response?.status === 403) setUploadEnabled(false);
+      else setError(err.response?.data?.message || "Could not upload photo.");
     } finally {
       setUploadingId("");
       setProgress(null);
@@ -118,7 +121,8 @@ export default function PublicMediaTeamPlayers() {
         ),
       );
     } catch (err) {
-      setError(err.response?.data?.message || "Could not remove photo.");
+      if (err.response?.status === 403) setUploadEnabled(false);
+      else setError(err.response?.data?.message || "Could not remove photo.");
       await load();
     } finally {
       setUploadingId("");
@@ -132,6 +136,11 @@ export default function PublicMediaTeamPlayers() {
         description={region ? getRegionLabel(region) : ""}
         onBack={() => navigate(`/m/${token}`)}
       />
+      {!loading && !uploadEnabled ? (
+        <p className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-error">
+          Photo upload is closed for this region. You can only view photos.
+        </p>
+      ) : null}
       {error ? <p className="mb-3 text-sm text-error">{error}</p> : null}
       {loading ? (
         <LoadingSpinner label="Loading players..." />
@@ -170,49 +179,68 @@ export default function PublicMediaTeamPlayers() {
                 key={player.id}
                 className="flex flex-col items-center rounded-xl border border-line bg-white p-4 shadow-card"
               >
-                <div className="flex w-full flex-col items-center">
-                  <ImageDropZone
-                    label="Photo"
-                    name={`photo-${player.id}`}
-                    previewUrl={photoUrl}
-                    emptyHint="or click to browse · passport size"
-                    helperText={
-                      photoUrl
-                        ? "Remove to clear, or drop/click to replace"
-                        : ""
-                    }
-                    frameClassName="aspect-[35/45] w-36"
-                    align="center"
-                    disabled={busy && uploadingId !== player.id}
-                    uploading={uploadingId === player.id}
-                    progress={uploadingId === player.id ? progress : null}
-                    onFile={(file) => openCrop(player, file)}
-                    onRemove={
-                      photoUrl ? () => handleRemovePhoto(player) : undefined
-                    }
-                    removeDisabled={busy}
-                  />
-                  {photoUrl ? (
+                {!uploadEnabled ? (
+                  <button
+                    type="button"
+                    disabled={!photoUrl}
+                    className="flex aspect-[35/45] w-36 items-center justify-center overflow-hidden rounded-2xl border border-line bg-surface-muted text-xs text-ink-muted disabled:cursor-default"
+                    onClick={() => setPreview({ url: photoUrl, alt: player.name })}
+                  >
+                    {photoUrl ? (
+                      <img
+                        src={photoUrl}
+                        alt={player.name}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      "No photo"
+                    )}
+                  </button>
+                ) : (
+                  <div className="flex w-full flex-col items-center">
+                    <ImageDropZone
+                      label="Photo"
+                      name={`photo-${player.id}`}
+                      previewUrl={photoUrl}
+                      emptyHint="or click to browse · passport size"
+                      helperText={
+                        photoUrl
+                          ? "Remove to clear, or drop/click to replace"
+                          : ""
+                      }
+                      frameClassName="aspect-[35/45] w-36"
+                      align="center"
+                      disabled={busy && uploadingId !== player.id}
+                      uploading={uploadingId === player.id}
+                      progress={uploadingId === player.id ? progress : null}
+                      onFile={(file) => openCrop(player, file)}
+                      onRemove={
+                        photoUrl ? () => handleRemovePhoto(player) : undefined
+                      }
+                      removeDisabled={busy}
+                    />
+                    {photoUrl ? (
+                      <Button
+                        variant="secondary"
+                        className="mt-1 w-36"
+                        disabled={busy}
+                        onClick={() =>
+                          setPreview({ url: photoUrl, alt: player.name })
+                        }
+                      >
+                        View photo
+                      </Button>
+                    ) : null}
                     <Button
                       variant="secondary"
                       className="mt-1 w-36"
                       disabled={busy}
-                      onClick={() =>
-                        setPreview({ url: photoUrl, alt: player.name })
-                      }
+                      onClick={() => setCameraPlayer(player)}
                     >
-                      View photo
+                      {photoUrl ? "Retake photo" : "Take photo"}
                     </Button>
-                  ) : null}
-                  <Button
-                    variant="secondary"
-                    className="mt-1 w-36"
-                    disabled={busy}
-                    onClick={() => setCameraPlayer(player)}
-                  >
-                    {photoUrl ? "Retake photo" : "Take photo"}
-                  </Button>
-                </div>
+                  </div>
+                )}
                 <p className="mt-3 text-center text-sm font-semibold text-ink">
                   {player.name}
                 </p>

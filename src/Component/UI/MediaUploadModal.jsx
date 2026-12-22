@@ -6,6 +6,7 @@ import {
   generateRegionMediaLinks,
   listRegionMediaLinks,
   regionMediaUrl,
+  setRegionMediaLinkActive,
 } from "../../util/regionMediaApi";
 
 const linksFromResponse = (rows = []) => {
@@ -16,21 +17,70 @@ const linksFromResponse = (rows = []) => {
   return next;
 };
 
+const activeFromResponse = (rows = []) => {
+  const next = {};
+  rows.forEach((item) => {
+    if (item?.region) next[item.region] = item.active !== false;
+  });
+  return next;
+};
+
 const photoCountLabel = (count) =>
   `${Number(count?.uploaded) || 0}/${Number(count?.total) || 0}`;
 
+function UploadStatus({ token, active }) {
+  if (!token) return <span className="text-ink-muted">—</span>;
+  return (
+    <span
+      className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+        active ? "bg-green-50 text-green-700" : "bg-red-50 text-error"
+      }`}
+    >
+      {active ? "Upload on" : "View only"}
+    </span>
+  );
+}
+
 export default function MediaUploadModal({ open, onClose }) {
   const [links, setLinks] = useState({});
+  const [active, setActive] = useState({});
   const [counts, setCounts] = useState({});
   const [loading, setLoading] = useState(false);
   const [generating, setGenerating] = useState(false);
+  const [togglingRegion, setTogglingRegion] = useState("");
   const [copiedRegion, setCopiedRegion] = useState("");
   const [error, setError] = useState("");
 
   const applyResponse = (res) => {
     setLinks(linksFromResponse(res?.data));
+    setActive(activeFromResponse(res?.data));
     setCounts(res?.counts && typeof res.counts === "object" ? res.counts : {});
   };
+
+  const handleToggle = async (region) => {
+    if (!links[region] || togglingRegion) return;
+    setTogglingRegion(region);
+    setError("");
+    try {
+      applyResponse(await setRegionMediaLinkActive(region, !active[region]));
+    } catch (err) {
+      setError(err.response?.data?.message || "Could not update the link.");
+    } finally {
+      setTogglingRegion("");
+    }
+  };
+
+  const toggleButton = (region, extra = {}) => (
+    <Button
+      variant={active[region] ? "danger" : "primary"}
+      disabled={!links[region] || Boolean(togglingRegion)}
+      loading={togglingRegion === region}
+      onClick={() => handleToggle(region)}
+      {...extra}
+    >
+      {active[region] ? "Disable" : "Enable"}
+    </Button>
+  );
 
   useEffect(() => {
     if (!open) return undefined;
@@ -108,6 +158,7 @@ export default function MediaUploadModal({ open, onClose }) {
             <h2 className="text-xl font-semibold text-primary">Media Upload</h2>
             <p className="mt-1 text-sm text-ink-muted">
               Create a public link for each region so players can upload photos.
+              Disable a link to make it view only.
             </p>
           </div>
           <div className="flex shrink-0 gap-2">
@@ -140,6 +191,9 @@ export default function MediaUploadModal({ open, onClose }) {
                     <span className="text-ink-muted">Photos </span>
                     {loading ? "Loading..." : photoCountLabel(counts[region.value])}
                   </p>
+                  <div className="mt-2">
+                    <UploadStatus token={token} active={active[region.value]} />
+                  </div>
                   <div className="mt-3 grid grid-cols-2 gap-2">
                     <Button
                       variant="secondary"
@@ -157,6 +211,10 @@ export default function MediaUploadModal({ open, onClose }) {
                     >
                       Share
                     </Button>
+                    {toggleButton(region.value, {
+                      fullWidth: true,
+                      className: "col-span-2",
+                    })}
                   </div>
                 </div>
               );
@@ -169,6 +227,7 @@ export default function MediaUploadModal({ open, onClose }) {
                   <th className="px-3 py-3 font-semibold">Region</th>
                   <th className="w-[7.5rem] min-w-[7.5rem] px-3 py-3 text-center font-semibold">Photos</th>
                   <th className="px-3 py-3 font-semibold">Link</th>
+                  <th className="px-3 py-3 text-center font-semibold">Upload</th>
                   <th className="px-3 py-3 font-semibold">Action</th>
                 </tr>
               </thead>
@@ -187,14 +246,24 @@ export default function MediaUploadModal({ open, onClose }) {
                       <td className="max-w-[420px] break-all px-3 py-3 text-ink-muted">
                         {loading ? "Loading..." : url || "—"}
                       </td>
+                      <td className="whitespace-nowrap px-3 py-3 text-center">
+                        {loading ? "Loading..." : (
+                          <UploadStatus token={token} active={active[region.value]} />
+                        )}
+                      </td>
                       <td className="px-3 py-3">
-                        <Button
-                          variant="secondary"
-                          disabled={!token}
-                          onClick={() => handleCopy(region.value)}
-                        >
-                          {copiedRegion === region.value ? "Copied" : "Copy"}
-                        </Button>
+                        <div className="flex gap-2">
+                          <Button
+                            variant="secondary"
+                            disabled={!token}
+                            onClick={() => handleCopy(region.value)}
+                          >
+                            {copiedRegion === region.value ? "Copied" : "Copy"}
+                          </Button>
+                          {toggleButton(region.value, {
+                            className: "min-w-[6rem]",
+                          })}
+                        </div>
                       </td>
                     </tr>
                   );

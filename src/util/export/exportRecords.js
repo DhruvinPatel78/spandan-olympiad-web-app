@@ -2474,8 +2474,6 @@ export const TEAM_EXPORT_COLUMNS = [
   { header: "Coach number", key: "coachNumber", minWidth: 14 },
   { header: "Coach T-shirt size", key: "coachTShirtSize", minWidth: 16 },
   { header: "Coach T-shirt Quantity", key: "coachTShirtQuantity", minWidth: 18 },
-  { header: "Sports Convenor", key: "sportsConvenorName", minWidth: 18 },
-  { header: "Sports Convenor number", key: "sportsConvenorNumber", minWidth: 16 },
   { header: "Total players", key: "totalPlayers", minWidth: 12, pdfWidth: 11 },
   { header: "Accommodation", key: "accommodation", minWidth: 15 },
   { header: "Accommodation note", key: "accommodationNote", minWidth: 18 },
@@ -2553,8 +2551,6 @@ const buildTeamListRow = (team, index) => {
         coachTShirtQuantity: shirt.tShirtQuantity,
       };
     })(),
-    sportsConvenorName: convenorNames(team),
-    sportsConvenorNumber: convenorNumbers(team),
     totalPlayers: String(players.length),
     accommodation: team?.hasAccommodation
       ? cellText(team?.accommodation?.name || "Yes")
@@ -2602,7 +2598,7 @@ export const buildTeamSheets = (
         subtitle: `${sportName} Teams Records - [Total - ${rows.length}]`,
         columns: TEAM_EXPORT_COLUMNS,
         rows,
-        centerCols: [0, 17],
+        centerCols: [0, 15],
       });
     }
 
@@ -2641,14 +2637,6 @@ export const buildTeamSheets = (
                     1,
                     Math.floor(Number(teamMeta.coachTShirtQuantity) || 1),
                   )}`
-                : ""
-            }`
-          : "",
-        teamMeta.sportsConvenorName && teamMeta.sportsConvenorName !== "—"
-          ? `Sports Convenor: ${teamMeta.sportsConvenorName}${
-              teamMeta.sportsConvenorNumber &&
-              teamMeta.sportsConvenorNumber !== "—"
-                ? ` (${teamMeta.sportsConvenorNumber})`
                 : ""
             }`
           : "",

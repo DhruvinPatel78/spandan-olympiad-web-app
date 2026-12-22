@@ -10,6 +10,7 @@ export default function PublicMediaTeams() {
   const { token } = useParams();
   const [region, setRegion] = useState("");
   const [teams, setTeams] = useState([]);
+  const [uploadEnabled, setUploadEnabled] = useState(true);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -21,6 +22,7 @@ export default function PublicMediaTeams() {
       .then((res) => {
         if (cancelled) return;
         setRegion(res?.data?.region || "");
+        setUploadEnabled(res?.data?.uploadEnabled !== false);
         setTeams(Array.isArray(res?.data?.teams) ? res.data.teams : []);
       })
       .catch((err) => {
@@ -40,8 +42,17 @@ export default function PublicMediaTeams() {
     <PageShell>
       <PageHeader
         title={region ? getRegionLabel(region) : "Teams"}
-        description="Select a team to upload player photos."
+        description={
+          uploadEnabled
+            ? "Select a team to upload player photos."
+            : "Select a team to view player photos."
+        }
       />
+      {!loading && !uploadEnabled ? (
+        <p className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-error">
+          Photo upload is closed for this region. You can only view photos.
+        </p>
+      ) : null}
       {error ? <p className="mb-3 text-sm text-error">{error}</p> : null}
       {loading ? (
         <LoadingSpinner label="Loading teams..." />
