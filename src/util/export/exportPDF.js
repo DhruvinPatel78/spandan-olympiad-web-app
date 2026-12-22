@@ -2059,7 +2059,12 @@ const renderRowsTable = (
     )
     .filter((idx) => idx >= 0);
   const leftover = printableWidth - assignedWidth;
-  if (flexIdxs.length && leftover > 0.5) {
+  if (flexIdxs.length === 1 && leftover > 0.5) {
+    columnStyles[flexIdxs[0]] = {
+      ...columnStyles[flexIdxs[0]],
+      halign: "center",
+    };
+  } else if (flexIdxs.length > 1 && leftover > 0.5) {
     const each = Math.floor((leftover / flexIdxs.length) * 100) / 100;
     flexIdxs.forEach((idx) => {
       columnStyles[idx] = {
@@ -2068,6 +2073,12 @@ const renderRowsTable = (
         halign: "center",
       };
     });
+  } else if (flexIdxs.length === 0 && leftover > 0.5 && activeColumns.length) {
+    const lastIdx = activeColumns.length - 1;
+    if (columnStyles[lastIdx]) {
+      const { cellWidth: _unused, ...rest } = columnStyles[lastIdx];
+      columnStyles[lastIdx] = rest;
+    }
   }
 
   if (nameIdx >= 0) {
