@@ -15,6 +15,13 @@ export const generateRegionMediaLinks = async () => {
   return response.data;
 };
 
+export const setRegionMediaLinkActive = async (region, active) => {
+  const response = await axios.patch(`/region-media/${region}/status`, {
+    active,
+  });
+  return response.data;
+};
+
 export const getPublicRegionTeams = async (token) => {
   const response = await publicClient.get(`/region-media/public/${token}`);
   return response.data;
