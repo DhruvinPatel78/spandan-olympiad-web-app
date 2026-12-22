@@ -69,12 +69,13 @@ const InfoTile = ({ label, value }) => (
   </div>
 );
 
-const TravelBlock = ({ label, date, time, mode, station }) => {
+const TravelBlock = ({ label, date, time, mode, station, note }) => {
   const when = [formatVisitorDate(date), formatTravelTime(time)]
     .filter(Boolean)
     .join(" · ");
   const details = [mode, station].filter(Boolean).join(" · ");
-  if (!when && !details) {
+  const travelNote = String(note || "").trim();
+  if (!when && !details && !travelNote) {
     return (
       <div className="rounded-xl border border-line px-2.5 py-2">
         <div className="text-[11px] font-semibold text-ink-muted">{label}</div>
@@ -94,6 +95,11 @@ const TravelBlock = ({ label, date, time, mode, station }) => {
           <span className="min-w-0 break-words">{details}</span>
         </div>
       ) : null}
+      {travelNote ? (
+        <div className="mt-0.5 whitespace-pre-line break-words text-[13px] text-ink-muted">
+          {travelNote}
+        </div>
+      ) : null}
     </div>
   );
 };
@@ -107,6 +113,7 @@ export default function VisitorMobileCard({
   canMarkPickedUp = false,
   shortRegion = false,
   stayNoteOnly = false,
+  showDesignation = true,
   pickedUpBusy = false,
   selected = false,
   onToggleSelect,
@@ -281,9 +288,11 @@ export default function VisitorMobileCard({
                 </span>
               ) : null}
             </div>
-            <p className="mt-1 line-clamp-2 text-[13px] text-ink-muted">
-              {visitor?.membersDesignation || "—"}
-            </p>
+            {showDesignation ? (
+              <p className="mt-1 line-clamp-2 text-[13px] text-ink-muted">
+                {visitor?.membersDesignation || "—"}
+              </p>
+            ) : null}
             {!isMeeting && visitor?.memberType ? (
               <span className="mt-1.5 inline-flex max-w-full rounded-full bg-primary-soft px-2 py-0.5 text-[11px] font-semibold leading-none text-primary">
                 <span className="truncate">{visitor.memberType}</span>
@@ -339,6 +348,7 @@ export default function VisitorMobileCard({
                 time={visitor?.timeOfArrival}
                 mode={visitor?.modeOfTravel}
                 station={visitor?.arrivalStation}
+                note={visitor?.arrivalDetails}
               />
             )}
             {travelTab === "arrival" ? null : (
@@ -348,6 +358,7 @@ export default function VisitorMobileCard({
                 time={visitor?.timeOfDeparture}
                 mode={visitor?.departureTravelMode}
                 station={visitor?.departureStation}
+                note={visitor?.departureDetails}
               />
             )}
           </div>

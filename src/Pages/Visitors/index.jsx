@@ -30,6 +30,7 @@ import {
   VisitorAccommodationModal,
   VisitorMobileCard,
   VisitorPhoneLink,
+  VisitorTravelCell,
 } from "../../Component/UI";
 import {
   addVisitor,
@@ -115,12 +116,19 @@ const emptyVisitorFilters = {
   arrivalStations: [],
   departureStations: [],
   designations: [],
+  hasAccommodation: "",
   dateOfArrival: "",
   dateOfDeparture: "",
 };
 
+const ACCOMMODATION_FILTER_OPTIONS = [
+  { value: "yes", label: "Yes" },
+  { value: "no", label: "No" },
+];
+
 const visitorFiltersEmpty = (value = emptyVisitorFilters) =>
   !value.regions.length &&
+  !value.hasAccommodation &&
   !value.memberTypes?.length &&
   !value.designations?.length &&
   !value.modeOfTravel?.length &&
@@ -134,6 +142,7 @@ const visitorFilterCount = (value = emptyVisitorFilters, travelTab = "") =>
   (value.regions?.length || 0) +
   (value.memberTypes?.length || 0) +
   (value.designations?.length || 0) +
+  (value.hasAccommodation ? 1 : 0) +
   (travelTab === "departure" ? 0 : value.modeOfTravel?.length || 0) +
   (travelTab === "arrival" ? 0 : value.departureTravelMode?.length || 0) +
   (travelTab === "departure" ? 0 : value.arrivalStations?.length || 0) +
@@ -406,6 +415,10 @@ const Visitors = ({ variant = "visitors" } = {}) => {
           designation: applied.designations?.length
             ? applied.designations.join("|")
             : undefined,
+          hasAccommodation:
+            !isMeeting && applied.hasAccommodation
+              ? applied.hasAccommodation
+              : undefined,
           modeOfTravel:
             !isMeeting &&
             (!travelTabs || tabRef.current === "arrival") &&
@@ -571,6 +584,11 @@ const Visitors = ({ variant = "visitors" } = {}) => {
   const handleRegionFilter = (regions) => {
     const previous = filtersRef.current;
     commitVisitorFilters(previous, { ...previous, regions });
+  };
+
+  const handleAccommodationFilter = (hasAccommodation) => {
+    const previous = filtersRef.current;
+    commitVisitorFilters(previous, { ...previous, hasAccommodation });
   };
 
   const handleMemberTypeFilter = (memberTypes) => {
@@ -1039,10 +1057,11 @@ const Visitors = ({ variant = "visitors" } = {}) => {
         {
           key: "regionName",
           label: "Region",
-          render: (row) =>
-            (isTravelUser
-              ? getRegionShortName(row.regionName)
-              : getRegionLabel(row.regionName)) || "—",
+          render: (row) => (
+            <span title={getRegionLabel(row.regionName) || undefined}>
+              {getRegionShortName(row.regionName) || "—"}
+            </span>
+          ),
         },
         {
           key: "memberName",
@@ -1092,30 +1111,70 @@ const Visitors = ({ variant = "visitors" } = {}) => {
           key: "registerId",
           label: "Register Id",
           cardTitle: true,
-          render: (row) => row.registerId || "—",
+          render: (row) =>
+            row.registerId ? (
+              <span className="inline-flex whitespace-nowrap rounded-full bg-primary-soft px-2 py-0.5 text-xs font-semibold text-primary">
+                {row.registerId}
+              </span>
+            ) : (
+              "—"
+            ),
         },
         {
           key: "memberName",
-          label: "Member name",
-          render: (row) => row.memberName || "—",
+          label: "Member",
+          minWidth: 170,
+          render: (row) => (
+            <div className="min-w-0">
+              <div className="font-semibold leading-snug text-ink">
+                {row.memberName || "—"}
+              </div>
+              {row.membersDesignation ? (
+                <div className="mt-0.5 text-xs leading-snug text-ink-muted">
+                  {row.membersDesignation}
+                </div>
+              ) : null}
+            </div>
+          ),
         },
         {
           key: "memberType",
-          label: "Member Type",
-          render: (row) => row.memberType || "—",
-        },
-        {
-          key: "familyId",
-          label: "Family Id",
-          render: (row) => row.familyId || "—",
+          label: "Type",
+          nowrap: true,
+          render: (row) => (
+            <div className="space-y-1">
+              {row.memberType ? (
+                <span className="inline-flex rounded-full border border-line px-2 py-0.5 text-[11px] font-semibold text-ink">
+                  {row.memberType}
+                </span>
+              ) : (
+                <div>—</div>
+              )}
+              {row.familyId ? (
+                <div className="text-xs text-ink-muted">
+                  Family {row.familyId}
+                </div>
+              ) : null}
+            </div>
+          ),
         },
         {
           key: "regionName",
           label: "Region",
-          render: (row) =>
-            (isTravelUser
-              ? getRegionShortName(row.regionName)
-              : getRegionLabel(row.regionName)) || "—",
+          nowrap: true,
+          render: (row) => {
+            const short = getRegionShortName(row.regionName);
+            return short ? (
+              <span
+                title={getRegionLabel(row.regionName) || undefined}
+                className="inline-flex rounded-md bg-primary-soft/60 px-1.5 py-0.5 text-xs font-semibold text-ink"
+              >
+                {short}
+              </span>
+            ) : (
+              "—"
+            );
+          },
         },
         {
           key: "city",
@@ -1125,12 +1184,13 @@ const Visitors = ({ variant = "visitors" } = {}) => {
         {
           key: "mobileNo",
           label: "Mobile",
-          render: (row) => row.mobileNo || "—",
-        },
-        {
-          key: "membersDesignation",
-          label: "Designation",
-          render: (row) => row.membersDesignation || "—",
+          nowrap: true,
+          render: (row) =>
+            row.mobileNo ? (
+              <span className="tabular-nums">{row.mobileNo}</span>
+            ) : (
+              "—"
+            ),
         },
         ...(travelTabs && tab === "arrival"
           ? [
@@ -1151,12 +1211,18 @@ const Visitors = ({ variant = "visitors" } = {}) => {
               ? row.accommodation?.name || "Yes"
               : "";
             const note = row.hasAccommodation ? row.accommodationNote : "";
-            if (!name && !note) return "—";
+            if (!name && !note) {
+              return <span className="text-ink-muted">No</span>;
+            }
             return (
-              <div>
-                <div>{name || "—"}</div>
+              <div className="space-y-0.5">
+                <span className="inline-flex rounded-full bg-green-50 px-2 py-0.5 text-xs font-semibold text-green-700">
+                  {name || "Yes"}
+                </span>
                 {note ? (
-                  <div className="text-xs text-ink-muted">{note}</div>
+                  <div className="text-xs leading-snug text-ink-muted">
+                    {note}
+                  </div>
                 ) : null}
               </div>
             );
@@ -1165,61 +1231,34 @@ const Visitors = ({ variant = "visitors" } = {}) => {
         {
           key: "dateOfArrival",
           label: "Arrival",
+          minWidth: 150,
           sortable: !travelTabs,
           sortDirection: travelTabs ? "asc" : arrivalSort,
           onSort: travelTabs ? undefined : toggleArrivalSort,
-          render: (row) => {
-            const when = [row.dateOfArrival, row.timeOfArrival]
-              .filter(Boolean)
-              .join(" ");
-            const parts = [
-              when || null,
-              row.modeOfTravel || null,
-              row.arrivalStation || null,
-            ].filter(Boolean);
-            if (!parts.length) return "—";
-            return (
-              <div className="space-y-0.5">
-                {when ? <div>{when}</div> : null}
-                {row.modeOfTravel ? (
-                  <div className="text-xs text-ink-muted">{row.modeOfTravel}</div>
-                ) : null}
-                {row.arrivalStation ? (
-                  <div className="text-xs text-ink-muted">
-                    {row.arrivalStation}
-                  </div>
-                ) : null}
-              </div>
-            );
-          },
+          render: (row) => (
+            <VisitorTravelCell
+              date={row.dateOfArrival}
+              time={row.timeOfArrival}
+              mode={row.modeOfTravel}
+              station={row.arrivalStation}
+              details={row.arrivalDetails}
+            />
+          ),
         },
         {
           key: "dateOfDeparture",
           label: "Departure",
+          minWidth: 150,
           sortable: false,
-          render: (row) => {
-            const when = [row.dateOfDeparture, row.timeOfDeparture]
-              .filter(Boolean)
-              .join(" ");
-            if (!when && !row.departureTravelMode && !row.departureStation) {
-              return "—";
-            }
-            return (
-              <div className="space-y-0.5">
-                {when ? <div>{when}</div> : null}
-                {row.departureTravelMode ? (
-                  <div className="text-xs text-ink-muted">
-                    {row.departureTravelMode}
-                  </div>
-                ) : null}
-                {row.departureStation ? (
-                  <div className="text-xs text-ink-muted">
-                    {row.departureStation}
-                  </div>
-                ) : null}
-              </div>
-            );
-          },
+          render: (row) => (
+            <VisitorTravelCell
+              date={row.dateOfDeparture}
+              time={row.timeOfDeparture}
+              mode={row.departureTravelMode}
+              station={row.departureStation}
+              details={row.departureDetails}
+            />
+          ),
         },
         {
           key: "action",
@@ -1300,6 +1339,7 @@ const Visitors = ({ variant = "visitors" } = {}) => {
         { label: "Time of arrival", value: viewRow.timeOfArrival },
         { label: "Arrival Mode of Travel", value: viewRow.modeOfTravel },
         { label: "Arrival station", value: viewRow.arrivalStation },
+        { label: "Arrival detail", value: viewRow.arrivalDetails || "—" },
         ...(travelTabs
           ? [
               {
@@ -1312,6 +1352,7 @@ const Visitors = ({ variant = "visitors" } = {}) => {
         { label: "Time of departure", value: viewRow.timeOfDeparture },
         { label: "Departure travel mode", value: viewRow.departureTravelMode },
         { label: "Departure station", value: viewRow.departureStation },
+        { label: "Departure detail", value: viewRow.departureDetails || "—" },
         { label: "Remarks", value: viewRow.remarks || "—" },
         {
           label: "Accommodation",
@@ -1554,6 +1595,15 @@ const Visitors = ({ variant = "visitors" } = {}) => {
               noOptionsText="No designations available."
               onChange={handleDesignationFilter}
             />
+            <CustomSelect
+              label="Accommodation"
+              name="hasAccommodationFilter"
+              value={filters.hasAccommodation || ""}
+              onChange={(event) => handleAccommodationFilter(event.target.value)}
+              options={ACCOMMODATION_FILTER_OPTIONS}
+              placeholder="All"
+              helperText=""
+            />
             {!travelTabs || tab === "arrival" ? (
               <CustomAutocomplete
                 multiple
@@ -1684,7 +1734,7 @@ const Visitors = ({ variant = "visitors" } = {}) => {
             isAdmin={isAdmin}
             canManage={canSetAccommodation}
             canMarkPickedUp={isTravelUser && tab === "arrival"}
-            shortRegion={isTravelUser}
+            shortRegion
             pickedUpBusy={pickedUpBusyId === String(row.id)}
             selected={Boolean(selection?.selected)}
             onToggleSelect={selection?.toggle}

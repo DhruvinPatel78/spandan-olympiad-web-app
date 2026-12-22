@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useSelector } from "react-redux";
+import { useMediaQuery } from "@mui/material";
 import GroupsOutlinedIcon from "@mui/icons-material/GroupsOutlined";
 import SportsSoccerOutlinedIcon from "@mui/icons-material/SportsSoccerOutlined";
 import EventOutlinedIcon from "@mui/icons-material/EventOutlined";
 import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
+import PaymentsOutlinedIcon from "@mui/icons-material/PaymentsOutlined";
 import ForumOutlinedIcon from "@mui/icons-material/ForumOutlined";
 import PeopleAltOutlinedIcon from "@mui/icons-material/PeopleAltOutlined";
 import HistoryOutlinedIcon from "@mui/icons-material/HistoryOutlined";
@@ -44,6 +46,7 @@ const Dashboard = () => {
   const travelAccess = canAccessTravel(role);
   const sports = roleIsSports(role);
   const isAdmin = roleIsAdmin(role);
+  const isMobile = useMediaQuery("(max-width:767.95px)");
 
   const emptyVisitorTypes = {
     SAMAJ: null,
@@ -105,6 +108,7 @@ const Dashboard = () => {
             MAHILASANGH: toCount(types.MAHILASANGH),
             YUVASANGH: toCount(types.YUVASANGH),
           },
+          paidVisitors: toCount(data.paidVisitors),
           users: toCount(data.users),
           logs: toCount(data.logs),
           sportsConvenors: toCount(data.sportsConvenors),
@@ -211,6 +215,23 @@ const Dashboard = () => {
     }
 
     if (visitorAccess) {
+      cards.push({
+        title: "Paid Visitors",
+        value: formatCount(counts.paidVisitors, loading),
+        icon: PaymentsOutlinedIcon,
+        onClick: () => navigate("/paid-visitors"),
+      });
+    }
+
+    if (staff) {
+      cards.push({
+        title: "Meeting",
+        icon: ForumOutlinedIcon,
+        onClick: () => navigate("/meeting"),
+      });
+    }
+
+    if (visitorAccess) {
       const visitorTypes = counts.visitorTypes || {};
       const visitorBreakdown = hideVisitorBreakdown
         ? undefined
@@ -237,12 +258,13 @@ const Dashboard = () => {
       });
     }
 
-    if (staff) {
-      cards.push({
-        title: "Meeting",
-        icon: ForumOutlinedIcon,
-        onClick: () => navigate("/meeting"),
-      });
+    if (isMobile) {
+      const meetingIndex = cards.findIndex((card) => card.title === "Meeting");
+      const visitorsIndex = cards.findIndex((card) => card.title === "Visitors");
+      if (meetingIndex !== -1 && visitorsIndex > meetingIndex) {
+        const [meeting] = cards.splice(meetingIndex, 1);
+        cards.splice(visitorsIndex, 0, meeting);
+      }
     }
 
     if (isAdmin) {
@@ -265,6 +287,7 @@ const Dashboard = () => {
   }, [
     counts,
     isAdmin,
+    isMobile,
     loading,
     lodging,
     navigate,

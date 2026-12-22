@@ -11,6 +11,7 @@ const optionsWithValue = (current) =>
 export default function TravelFieldsGrid({
   formik,
   disabled = false,
+  showDetails = true,
   children = null,
 }) {
   return (
@@ -50,6 +51,21 @@ export default function TravelFieldsGrid({
         onBlur={formik.handleBlur}
         disabled={disabled}
       />
+      {showDetails ? (
+        <div className="sm:col-span-2">
+          <CustomInput
+            label="Arrival detail"
+            name="arrivalDetails"
+            placeholder="Optional. e.g. train number, flight, coach"
+            value={formik.values.arrivalDetails}
+            onChange={formik.handleChange}
+            onBlur={formik.handleBlur}
+            disabled={disabled}
+            multiline
+            rows={2}
+          />
+        </div>
+      ) : null}
       <CustomInput
         label="Date of departure"
         name="dateOfDeparture"
@@ -85,6 +101,21 @@ export default function TravelFieldsGrid({
         onBlur={formik.handleBlur}
         disabled={disabled}
       />
+      {showDetails ? (
+        <div className="sm:col-span-2">
+          <CustomInput
+            label="Departure detail"
+            name="departureDetails"
+            placeholder="Optional. e.g. train number, flight, coach"
+            value={formik.values.departureDetails}
+            onChange={formik.handleChange}
+            onBlur={formik.handleBlur}
+            disabled={disabled}
+            multiline
+            rows={2}
+          />
+        </div>
+      ) : null}
       {children}
     </div>
   );

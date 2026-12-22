@@ -64,10 +64,12 @@ export const emptyTravelFormValues = {
   timeOfArrival: "",
   modeOfTravel: "",
   arrivalStation: "",
+  arrivalDetails: "",
   dateOfDeparture: "",
   timeOfDeparture: "",
   departureTravelMode: "",
   departureStation: "",
+  departureDetails: "",
 };
 
 export const travelFormValuesFromRow = (row) => ({
@@ -75,10 +77,12 @@ export const travelFormValuesFromRow = (row) => ({
   timeOfArrival: toTimeInputValue(row?.timeOfArrival),
   modeOfTravel: toTravelModeValue(row?.modeOfTravel),
   arrivalStation: row?.arrivalStation || "",
+  arrivalDetails: row?.arrivalDetails || "",
   dateOfDeparture: toDateInputValue(row?.dateOfDeparture),
   timeOfDeparture: toTimeInputValue(row?.timeOfDeparture),
   departureTravelMode: toTravelModeValue(row?.departureTravelMode),
   departureStation: row?.departureStation || "",
+  departureDetails: row?.departureDetails || "",
 });
 
 export const travelPayloadFromValues = (values = {}) => ({
@@ -86,8 +90,10 @@ export const travelPayloadFromValues = (values = {}) => ({
   timeOfArrival: String(values.timeOfArrival || "").trim(),
   modeOfTravel: String(values.modeOfTravel || "").trim(),
   arrivalStation: String(values.arrivalStation || "").trim(),
+  arrivalDetails: String(values.arrivalDetails || "").trim(),
   dateOfDeparture: fromDateInputValue(values.dateOfDeparture),
   timeOfDeparture: String(values.timeOfDeparture || "").trim(),
   departureTravelMode: String(values.departureTravelMode || "").trim(),
   departureStation: String(values.departureStation || "").trim(),
+  departureDetails: String(values.departureDetails || "").trim(),
 });

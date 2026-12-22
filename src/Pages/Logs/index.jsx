@@ -38,6 +38,7 @@ const ENTITY_OPTIONS = [
   { value: "accommodation", label: "Accommodation" },
   { value: "event", label: "Event" },
   { value: "visitor", label: "Visitor" },
+  { value: "paidVisitor", label: "Paid Visitor" },
   { value: "sportsConvenor", label: "Members" },
   { value: "travel", label: "Travel" },
   { value: "travelLocation", label: "Location" },

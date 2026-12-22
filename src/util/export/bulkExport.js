@@ -6,6 +6,7 @@ import { listPlayers } from "../playerApi";
 import { listTeams } from "../teamApi";
 import { listUsers } from "../userApi";
 import { listVisitors } from "../visitorApi";
+import { listPaidVisitors } from "../paidVisitorApi";
 import { listTravel } from "../travelApi";
 import { listTshirts } from "../tshirtApi";
 import {
@@ -24,6 +25,9 @@ import {
   travelExportColumns,
   VISITOR_EXPORT_COLUMNS,
   visitorExportColumns,
+  PAID_VISITOR_EXPORT_COLUMNS,
+  PAID_VISITOR_PDF_COLUMNS,
+  buildPaidVisitorRow,
   buildAccommodationReport,
   buildAccommodationSheets,
   buildAccommodationRegionReport,
@@ -164,6 +168,18 @@ const EXPORT_MODULES = {
     buildRow: buildVisitorRow,
     pdfHeader: "bar",
     excel: { sheetName: "Visitors", title: "Visitors Report" },
+  },
+  paidVisitors: {
+    label: "Paid Visitors",
+    kind: "table",
+    listFn: listPaidVisitors,
+    maxRecords: 5000,
+    columns: PAID_VISITOR_EXPORT_COLUMNS,
+    pdfColumns: PAID_VISITOR_PDF_COLUMNS,
+    buildRow: buildPaidVisitorRow,
+    pdfHeader: "bar",
+    pdfOrientation: "landscape",
+    excel: { sheetName: "Paid Visitors", title: "Paid Visitors Report" },
   },
   travel: {
     label: "Travel",
@@ -565,7 +581,9 @@ export const runBulkExport = async ({
             ? travelExportColumns(travelTab)
             : module === "visitors"
               ? visitorExportColumns(visitorTravelTab)
-              : config.columns,
+              : isPdf && config.pdfColumns
+                ? config.pdfColumns
+                : config.columns,
         rows: rows.map((row, index) => config.buildRow(row, index)),
         centerCols: [0],
       },
