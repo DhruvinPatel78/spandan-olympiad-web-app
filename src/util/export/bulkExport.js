@@ -13,6 +13,10 @@ import {
   ACCOMMODATION_TEAM_COLUMNS,
   ACCOMMODATION_OTHER_COLUMNS,
   ACCOMMODATION_VISITOR_COLUMNS,
+  ACCOMMODATION_REGION_COLUMNS,
+  ACCOMMODATION_REGION_TEAM_COLUMNS,
+  ACCOMMODATION_REGION_OTHER_COLUMNS,
+  ACCOMMODATION_REGION_VISITOR_COLUMNS,
   SPORTS_CONVENOR_EXPORT_COLUMNS,
   TEAM_EXPORT_COLUMNS,
   USER_EXPORT_COLUMNS,
@@ -22,6 +26,8 @@ import {
   visitorExportColumns,
   buildAccommodationReport,
   buildAccommodationSheets,
+  buildAccommodationRegionReport,
+  buildAccommodationRegionSheets,
   buildEventScheduleSections,
   buildEventSheets,
   buildMeetingSheets,
@@ -259,6 +265,7 @@ export const runBulkExport = async ({
   params = {},
   user = null,
   includeTeamPlayers = true,
+  accommodationGrouping = "accommodation",
   onProgress,
   signal,
 }) => {
@@ -357,23 +364,72 @@ export const runBulkExport = async ({
         : "All records";
 
   if (config.kind === "accommodationSections") {
+    const regionParams = params?.region ? { region: params.region } : {};
     report("Fetching teams");
     const teams = await fetchAllPages(
       (params = {}) => listTeams({ ...params, includePlayers: 1 }),
-      {},
+      regionParams,
       { signal, onProgress: (done, total) => report("Fetching teams", done, total) },
     );
     throwIfAborted(signal);
     report("Fetching visitors");
     const visitors = await fetchAllPages(
       (params = {}) => listVisitors(params),
-      {},
+      regionParams,
       {
         signal,
         onProgress: (done, total) => report("Fetching visitors", done, total),
       },
     );
     throwIfAborted(signal);
+
+    if (accommodationGrouping === "region") {
+      const regionReport = buildAccommodationRegionReport(rows, teams, visitors);
+      if (!regionReport.listRows.length) {
+        throw new Error(
+          "No teams, others, or visitors are staying at these accommodations.",
+        );
+      }
+      const regionFileBase = `Accommodations_Region_Wise_${
+        scope === "selected" ? "Selected" : "All"
+      }`;
+      const regionCount = regionReport.listRows.length;
+      if (isPdf) {
+        const { exportAccommodationReportToPDF } = await import("./exportPDF");
+        const fileName = await exportAccommodationReportToPDF({
+          listColumns: ACCOMMODATION_REGION_COLUMNS,
+          listRows: regionReport.listRows,
+          teamColumns: ACCOMMODATION_REGION_TEAM_COLUMNS,
+          otherColumns: ACCOMMODATION_REGION_OTHER_COLUMNS,
+          visitorColumns: ACCOMMODATION_REGION_VISITOR_COLUMNS,
+          sections: regionReport.sections,
+          subtitle: `${scopeLabel} • ${rows.length} ${config.label} • ${regionCount} ${
+            regionCount === 1 ? "Region" : "Regions"
+          }`,
+          listTitle: "Accommodations Region Wise",
+          sectionTitlePrefix: "Region",
+          headerVariant: config.pdfHeader || "banner",
+          orientation: config.pdfOrientation || "portrait",
+          fileBase: regionFileBase,
+          filtered,
+          signal,
+          onProgress: (done, total) => report("Building PDF", done, total),
+        });
+        return { fileName, count: rows.length };
+      }
+      const { exportSheetsToExcel } = await import("./exportExcel");
+      const fileName = await exportSheetsToExcel({
+        sheets: buildAccommodationRegionSheets(regionReport),
+        fileBase: regionFileBase,
+        filtered,
+        generatedBy,
+        scopeLabel,
+        signal,
+        onProgress: (done, total) => report("Building Excel", done, total),
+      });
+      return { fileName, count: rows.length };
+    }
+
     const accommodationReport = buildAccommodationReport(
       rows,
       teams,

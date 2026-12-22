@@ -219,6 +219,23 @@ export const councilsForRegions = (regionCodes = []) => [
 export const regionsForCouncils = (councilNames = []) =>
   new Set(councilNames.flatMap((name) => getCouncil(name)?.region || []));
 
+/** Expand region codes into code + label aliases for free-text regionName matching. */
+export const regionQueryValues = (codes = []) => {
+  const values = [];
+  codes.forEach((code) => {
+    const key = String(code || "").trim().toUpperCase();
+    if (!key) return;
+    values.push(key);
+    const region = REGION_DATA[key];
+    if (region?.label) {
+      values.push(region.label);
+      const namePart = region.label.split(" - ").slice(1).join(" - ").trim();
+      if (namePart) values.push(namePart);
+    }
+  });
+  return [...new Set(values)];
+};
+
 export const REGION_OPTIONS = Object.values(REGION_DATA).map((region) => ({
   value: region.code,
   name: region.label,

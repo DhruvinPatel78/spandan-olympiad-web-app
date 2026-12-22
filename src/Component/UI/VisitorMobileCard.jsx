@@ -52,7 +52,7 @@ export const VisitorPhoneLink = ({ number, name = "visitor" }) => {
     <a
       href={`tel:${phone}`}
       aria-label={`Call ${name}`}
-      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary"
+      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary-soft !text-primary"
       onClick={(event) => event.stopPropagation()}
     >
       <CallOutlinedIcon sx={{ fontSize: 16 }} />
@@ -106,6 +106,7 @@ export default function VisitorMobileCard({
   canManage = false,
   canMarkPickedUp = false,
   shortRegion = false,
+  stayNoteOnly = false,
   pickedUpBusy = false,
   selected = false,
   onToggleSelect,
@@ -317,7 +318,13 @@ export default function VisitorMobileCard({
           <InfoTile label="City" value={visitor?.city || "—"} />
         </div>
 
-        {!isMeeting && !isTravel ? (
+        {stayNoteOnly ? (
+          visitor?.accommodationNote ? (
+            <div className="mt-2">
+              <InfoTile label="Accommodation note" value={visitor.accommodationNote} />
+            </div>
+          ) : null
+        ) : !isMeeting && !isTravel ? (
           <div className="mt-2">
             <InfoTile label="Accommodation" value={accommodationLabel} />
           </div>

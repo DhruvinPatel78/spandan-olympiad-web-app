@@ -21,6 +21,7 @@ import {
   SearchToolbar,
   TableActions,
   TeamAccommodationModal,
+  TeamDetailInfo,
   TeamMobileCard,
 } from "../../Component/UI";
 import { deleteTeams, getTeam, listTeams } from "../../util/teamApi";
@@ -35,7 +36,6 @@ import {
   COUNCIL_OPTIONS,
   REGION_OPTIONS,
   councilsForRegions,
-  getCouncilLabel,
   getRegionCode,
   getRegionLabel,
   regionsForCouncils,
@@ -133,57 +133,6 @@ const teamFiltersEmpty = (value = emptyTeamFilters) =>
   !value.councils.length &&
   !value.sports.length &&
   !value.teamTypes.length;
-
-/** Separate stay rows for players whose gender differs from a male/female team. */
-const playerAccommodationItems = (team) => {
-  const teamType = String(team?.teamType || "").toLowerCase();
-  if (!team?.hasAccommodation || (teamType !== "male" && teamType !== "female")) {
-    return [];
-  }
-  const stays = new Map(
-    (team.playerAccommodations || []).map((entry) => [String(entry.player), entry]),
-  );
-  return (Array.isArray(team.players) ? team.players : []).flatMap((player) => {
-    const gender = String(player?.gender || "").toLowerCase();
-    if (!player || typeof player !== "object" || !gender || gender === teamType) {
-      return [];
-    }
-    const name =
-      [player.firstName, player.lastName].filter(Boolean).join(" ") || "Player";
-    const stay = stays.get(String(player.id || player._id));
-    return [
-      {
-        label: `${name} (${toPascalCase(gender)} player) accommodation`,
-        value: stay?.accommodation?.name || "Not set",
-      },
-      ...(stay?.accommodation?.address
-        ? [
-            {
-              label: `${name} accommodation address`,
-              value: stay.accommodation.address,
-            },
-          ]
-        : []),
-      ...(stay?.accommodationNote
-        ? [{ label: `${name} accommodation note`, value: stay.accommodationNote }]
-        : []),
-    ];
-  });
-};
-
-/** Separate stay rows for a manager/coach whose gender differs from the team. */
-const staffAccommodationItems = (team, role, label) => {
-  if (!team?.[`${role}GenderMismatch`] || !team?.hasAccommodation) return [];
-  const stay = team[`${role}Accommodation`];
-  const note = team[`${role}AccommodationNote`];
-  return [
-    { label: `${label} accommodation`, value: stay?.name || "Not set" },
-    ...(stay?.address
-      ? [{ label: `${label} accommodation address`, value: stay.address }]
-      : []),
-    ...(note ? [{ label: `${label} accommodation note`, value: note }] : []),
-  ];
-};
 
 const Teams = () => {
   const navigate = useNavigate();
@@ -631,170 +580,6 @@ const Teams = () => {
 
   // Same builder as the bulk Export, so the card and the exports never drift apart.
   const viewRecord = viewRow ? buildTeamRecord(viewRow) : null;
-  // const viewItems = viewRecord?.items || [];
-  const viewItems = viewRow
-    ? [
-        {
-          label: "Team type",
-          value: toPascalCase(viewRow.teamType) || "—",
-        },
-        { label: "Sport", value: viewRow.sport?.sportName || "—" },
-        { label: "Sponsor", value: viewRow.sponsor },
-        {
-          label: "Accommodation",
-          value: viewRow.hasAccommodation
-            ? viewRow.accommodation?.name || "Yes"
-            : "No",
-        },
-        ...(viewRow.hasAccommodation && viewRow.accommodation?.address
-          ? [
-              {
-                label: "Accommodation address",
-                value: viewRow.accommodation.address,
-              },
-            ]
-          : []),
-        ...(viewRow.hasAccommodation && viewRow.accommodationNote
-          ? [
-              {
-                label: "Accommodation note",
-                value: viewRow.accommodationNote,
-              },
-            ]
-          : []),
-        { label: "Region", value: getRegionLabel(viewRow.region) },
-        { label: "Council", value: getCouncilLabel(viewRow.council) },
-        { label: "Captain", value: viewRow.captain },
-        { label: "Vice captain", value: viewRow.viceCaptain },
-        {
-          label: "Manager",
-          value: viewRow.managerName || viewRow.contactPersonName,
-        },
-        {
-          label: "Manager number",
-          value: viewRow.managerNumber || viewRow.contactPersonNumber,
-        },
-        {
-          label: "Manager gender",
-          value: toPascalCase(viewRow.managerGender) || "—",
-        },
-        ...staffAccommodationItems(viewRow, "manager", "Manager"),
-        {
-          label: "Manager T-shirt size",
-          value: viewRow.managerTShirtSize || "—",
-        },
-        {
-          label: "Manager T-shirt Quantity",
-          value: viewRow.managerTShirtSize
-            ? String(Math.max(1, Math.floor(Number(viewRow.managerTShirtQuantity) || 1)))
-            : "—",
-        },
-        { label: "Coach", value: viewRow.coachName || "—" },
-        { label: "Coach number", value: viewRow.coachNumber || "—" },
-        {
-          label: "Coach gender",
-          value: toPascalCase(viewRow.coachGender) || "—",
-        },
-        ...staffAccommodationItems(viewRow, "coach", "Coach"),
-        {
-          label: "Coach T-shirt size",
-          value:
-            viewRow.coachName || viewRow.coachNumber
-              ? viewRow.coachTShirtSize || "M"
-              : "—",
-        },
-        {
-          label: "Coach T-shirt Quantity",
-          value:
-            viewRow.coachName || viewRow.coachNumber
-              ? String(
-                  Math.max(
-                    1,
-                    Math.floor(Number(viewRow.coachTShirtQuantity) || 1),
-                  ),
-                )
-              : "—",
-        },
-        ...(Array.isArray(viewRow.caretakers) ? viewRow.caretakers : []).flatMap(
-          (caretaker, index, list) => [
-            {
-              label: list.length > 1 ? `Caretaker ${index + 1}` : "Caretaker",
-              value: caretaker?.name || "—",
-            },
-            {
-              label:
-                list.length > 1
-                  ? `Caretaker ${index + 1} number`
-                  : "Caretaker number",
-              value: caretaker?.number || "—",
-            },
-            {
-              label:
-                list.length > 1
-                  ? `Caretaker ${index + 1} gender`
-                  : "Caretaker gender",
-              value: toPascalCase(caretaker?.gender) || "—",
-            },
-            {
-              label:
-                list.length > 1
-                  ? `Caretaker ${index + 1} T-shirt size`
-                  : "Caretaker T-shirt size",
-              value: caretaker?.tShirtSize || "—",
-            },
-            {
-              label:
-                list.length > 1
-                  ? `Caretaker ${index + 1} T-shirt Quantity`
-                  : "Caretaker T-shirt Quantity",
-              value: caretaker?.tShirtSize
-                ? String(
-                    Math.max(
-                      1,
-                      Math.floor(Number(caretaker?.tShirtQuantity) || 1),
-                    ),
-                  )
-                : "—",
-            },
-            ...(caretaker?.genderMismatch && viewRow.hasAccommodation
-              ? [
-                  {
-                    label:
-                      list.length > 1
-                        ? `Caretaker ${index + 1} accommodation`
-                        : "Caretaker accommodation",
-                    value: caretaker?.accommodation?.name || "Not set",
-                  },
-                  ...(caretaker?.accommodation?.address
-                    ? [
-                        {
-                          label:
-                            list.length > 1
-                              ? `Caretaker ${index + 1} accommodation address`
-                              : "Caretaker accommodation address",
-                          value: caretaker.accommodation.address,
-                        },
-                      ]
-                    : []),
-                  ...(caretaker?.accommodationNote
-                    ? [
-                        {
-                          label:
-                            list.length > 1
-                              ? `Caretaker ${index + 1} accommodation note`
-                              : "Caretaker accommodation note",
-                          value: caretaker.accommodationNote,
-                        },
-                      ]
-                    : []),
-                ]
-              : []),
-          ],
-        ),
-        ...playerAccommodationItems(viewRow),
-      ]
-    : [];
-
   const downloadPlayerHdImages = async () => {
     if (!viewRow || downloadingHd) return;
     const playersWithHd = viewPlayers.filter((player) =>
@@ -958,7 +743,7 @@ const Teams = () => {
           alt: viewRow.teamName || "Team photo",
         })
       }
-      className="mx-auto block h-40 w-40 shrink-0 cursor-zoom-in overflow-hidden rounded-xl border border-line bg-surface-muted p-0"
+      className="block h-20 w-20 shrink-0 cursor-zoom-in overflow-hidden rounded-xl border border-line bg-surface-muted p-0 sm:h-24 sm:w-24"
       aria-label="View team photo full screen"
     >
       <img
@@ -968,7 +753,7 @@ const Teams = () => {
       />
     </button>
   ) : (
-    <div className="mx-auto flex h-40 w-40 shrink-0 items-center justify-center rounded-xl border border-line bg-surface-muted text-sm text-ink-muted">
+    <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-xl border border-line bg-surface-muted text-xs text-ink-muted sm:h-24 sm:w-24">
       No photo
     </div>
   );
@@ -1151,10 +936,14 @@ const Teams = () => {
         }
         loading={viewLoading}
         loadingText="Loading team..."
-        items={viewItems}
         topContent={viewRow && !viewLoading ? viewPhotoContent : null}
         tabs={[
-          { id: "info", label: "Info" },
+          {
+            id: "info",
+            label: "Info",
+            content:
+              viewRow && !viewLoading ? <TeamDetailInfo team={viewRow} /> : null,
+          },
           {
             id: "players",
             label: `Players (${viewPlayers.length})`,
@@ -1182,6 +971,7 @@ const Teams = () => {
         }
         stickyHeader
         inlineBadge
+        compact
         maxWidth="760px"
         fullScreenOnMobile
       />

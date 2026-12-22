@@ -2865,6 +2865,8 @@ export const exportAccommodationReportToPDF = async ({
   visitorColumns = [],
   sections = [],
   subtitle = "",
+  listTitle = "Accommodations",
+  sectionTitlePrefix = "Accommodation",
   headerVariant = "banner",
   orientation = "portrait",
   fileBase = "Accommodations",
@@ -2886,7 +2888,7 @@ export const exportAccommodationReportToPDF = async ({
   const emptyThumbs = new Map();
 
   renderRowsTable(doc, {
-    title: "Accommodations",
+    title: listTitle,
     pillText: subtitle || "",
     columns: listColumns,
     rows: listRows,
@@ -2897,9 +2899,14 @@ export const exportAccommodationReportToPDF = async ({
   });
 
   const sectionKinds = {
-    teams: { title: "Accommodation Teams", one: "Team", many: "Teams", columns: teamColumns },
-    others: { title: "Accommodation Others", one: "Member", many: "Members", columns: otherColumns },
-    visitors: { title: "Accommodation Visitors", one: "Visitor", many: "Visitors", columns: visitorColumns },
+    teams: { title: `${sectionTitlePrefix} Teams`, one: "Team", many: "Teams", columns: teamColumns },
+    others: { title: `${sectionTitlePrefix} Others`, one: "Member", many: "Members", columns: otherColumns },
+    visitors: {
+      title: `${sectionTitlePrefix} Visitors`,
+      one: "Visitor",
+      many: "Visitors",
+      columns: visitorColumns,
+    },
   };
 
   for (let i = 0; i < sections.length; i += 1) {

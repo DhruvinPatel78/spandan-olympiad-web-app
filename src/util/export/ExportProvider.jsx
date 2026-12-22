@@ -21,13 +21,17 @@ export default function ExportProvider({ children }) {
   const [registration, setRegistrationState] = useState(null);
   const [job, setJob] = useState(null);
   const [includeTeamPlayers, setIncludeTeamPlayers] = useState(true);
+  const [accommodationGrouping, setAccommodationGrouping] = useState("accommodation");
   const [notice, setNotice] = useState(null);
   const controllerRef = useRef(null);
   const lastProgressRef = useRef(0);
 
   const setRegistration = useCallback((next) => {
     setRegistrationState(next);
-    if (!next) setIncludeTeamPlayers(true);
+    if (!next) {
+      setIncludeTeamPlayers(true);
+      setAccommodationGrouping("accommodation");
+    }
   }, []);
 
   const cancelExport = useCallback(() => {
@@ -40,6 +44,7 @@ export default function ExportProvider({ children }) {
       scope,
       format,
       includeTeamPlayers: includePlayersOverride,
+      accommodationGrouping: groupingOverride,
     }) => {
       if (controllerRef.current || !target) return;
 
@@ -68,6 +73,7 @@ export default function ExportProvider({ children }) {
           params: target.params,
           user: userRef.current,
           includeTeamPlayers: effectiveIncludePlayers,
+          accommodationGrouping: groupingOverride ?? accommodationGrouping,
           signal: controller.signal,
         onProgress: (progress) => {
           const now = Date.now();
@@ -101,21 +107,22 @@ export default function ExportProvider({ children }) {
         setJob(null);
       }
     },
-    [includeTeamPlayers],
+    [includeTeamPlayers, accommodationGrouping],
   );
 
   const actions = useMemo(
     () => ({
       setRegistration,
       setIncludeTeamPlayers,
+      setAccommodationGrouping,
       startExport,
       cancelExport,
     }),
     [setRegistration, startExport, cancelExport],
   );
   const state = useMemo(
-    () => ({ registration, job, includeTeamPlayers }),
-    [registration, job, includeTeamPlayers],
+    () => ({ registration, job, includeTeamPlayers, accommodationGrouping }),
+    [registration, job, includeTeamPlayers, accommodationGrouping],
   );
 
   return (
