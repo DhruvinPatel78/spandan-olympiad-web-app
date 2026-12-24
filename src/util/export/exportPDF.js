@@ -16,7 +16,7 @@ import {
 import { throwIfAborted } from "./exportService";
 import { getCouncilLabel, getRegionCode, getRegionLabel } from "../locationOptions";
 import { formatDisplayDate } from "../formatDate";
-import { formatTShirtLabel } from "./exportRecords";
+import { ageInYears, formatTShirtLabel } from "./exportRecords";
 
 /* -------------------------------------------------------------------------- */
 /*  STADIUM POSTER HELPERS (Matching attached Yuva Khel Mahotsav posters)     */
@@ -1460,6 +1460,37 @@ const drawPlayerTeamCard = (doc, team, thumbInfo, x, y, w, h) => {
   doc.text(regionLines, textX, y + 24.4);
 };
 
+const playerItemValue = (items, label) => {
+  const item = (Array.isArray(items) ? items : []).find(
+    (row) => String(row?.label || "").trim().toLowerCase() === label.toLowerCase(),
+  );
+  const value = String(item?.value ?? "").trim();
+  return value && value !== "—" ? value : "—";
+};
+
+const playerDobLabel = (value) => {
+  const text = String(value || "").trim();
+  if (!text || text === "—") return "—";
+  const dmy = text.match(/^(\d{2})-(\d{2})-(\d{4})$/);
+  const iso = dmy ? `${dmy[3]}-${dmy[2]}-${dmy[1]}` : text;
+  const age = ageInYears(iso);
+  return age === "" ? text : `${text} (${age}y)`;
+};
+
+const drawPlayerInfoTile = (doc, x, y, w, h, label, value) => {
+  doc.setFillColor(...PDF_COLORS.softTint);
+  doc.roundedRect(x, y, w, h, 1.6, 1.6, "F");
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(6.2);
+  doc.setTextColor(...PDF_COLORS.muted);
+  doc.text(String(label).toUpperCase(), x + 2.2, y + 3.5);
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(...PDF_COLORS.ink);
+  fitTextWidth(doc, String(value || "—"), w - 4.4, 8.4, 6.2);
+  const lines = doc.splitTextToSize(String(value || "—"), w - 4.4).slice(0, 2);
+  doc.text(lines, x + 2.2, y + 8.1);
+};
+
 /**
  * PLAYER PROFILE POSTER PDF — Print-safe #6B1A78 theme on white paper, NO Aadhaar Photo.
  */
@@ -1483,94 +1514,128 @@ const renderPlayerPosterPDF = async (
     logoDataUrl,
   });
 
-  // Left: #6B1A78-bordered Player Portrait Card & Right: Player Details Table
   const outerX = 12;
   const outerW = pageWidth - outerX * 2;
   const cardX = outerX;
   const cardY = contentTop;
-  const cardW = 64;
-  const cardH = 88;
+  const cardW = 68;
+  const gap = 6;
+  const rightX = cardX + cardW + gap;
+  const rightW = outerX + outerW - rightX;
+  const tileGap = 2.2;
+  const tileW = (rightW - 8 - tileGap) / 2;
+  const tileH = 12.4;
+  const remarks = playerItemValue(items, "Remarks");
+  const remarksLines =
+    remarks === "—"
+      ? []
+      : doc.splitTextToSize(remarks, rightW - 12).slice(0, 3);
+  const remarksH = remarksLines.length ? 8 + remarksLines.length * 4.2 : 0;
+  const panelH = 10 + tileH * 4 + tileGap * 3 + (remarksH ? remarksH + tileGap : 0) + 4;
+  const cardH = Math.max(92, panelH);
 
-  // Left: #6B1A78-bordered Player Portrait Card (design preserved)
   doc.setFillColor(...PDF_COLORS.white);
   doc.setDrawColor(...PDF_COLORS.primary);
   doc.setLineWidth(0.75);
   doc.roundedRect(cardX, cardY, cardW, cardH, 3, 3, "FD");
 
+  const photoH = cardH - 24;
   if (headerPhoto?.dataUrl) {
-    drawFittedImage(doc, headerPhoto, cardX + 2.5, cardY + 2.5, cardW - 5, 64);
+    drawFittedImage(doc, headerPhoto, cardX + 2.5, cardY + 2.5, cardW - 5, photoH, {
+      cover: true,
+    });
   } else if (silhouetteDataUrl) {
     try {
-      doc.addImage(silhouetteDataUrl, "JPEG", cardX + 2.5, cardY + 2.5, cardW - 5, 64);
+      doc.addImage(
+        silhouetteDataUrl,
+        "JPEG",
+        cardX + 2.5,
+        cardY + 2.5,
+        cardW - 5,
+        photoH,
+      );
     } catch {
       // Ignore
     }
   }
 
+  const nameBarY = cardY + cardH - 22;
   doc.setFillColor(...PDF_COLORS.primary);
   doc.setDrawColor(...PDF_COLORS.primaryDark);
   doc.setLineWidth(0.5);
-  doc.roundedRect(cardX - 1, cardY + 67, cardW + 2, 21, 2.2, 2.2, "FD");
+  doc.roundedRect(cardX - 1, nameBarY, cardW + 2, 22, 2.2, 2.2, "FD");
   doc.setFont("helvetica", "bold");
   doc.setFontSize(10);
   doc.setTextColor(...PDF_COLORS.white);
   const nameLines = doc.splitTextToSize(String(title || "—").toUpperCase(), cardW - 4).slice(0, 2);
-  doc.text(nameLines, cardX + cardW / 2, cardY + 75, { align: "center" });
+  doc.text(nameLines, cardX + cardW / 2, nameBarY + 8.2, { align: "center" });
   if (badge) {
     doc.setFontSize(8);
     doc.setTextColor(...PDF_COLORS.softTint);
-    doc.text(String(badge).toUpperCase(), cardX + cardW / 2, cardY + 84.5, { align: "center" });
+    doc.text(String(badge).toUpperCase(), cardX + cardW / 2, nameBarY + 17.4, {
+      align: "center",
+    });
   }
 
-  // Right: #6B1A78 Player Details Table (excluding Teams & Prepared By)
-  const rightX = cardX + cardW + 8;
-  const rightW = outerX + outerW - rightX;
-  const detailRows = items
-    .filter((item) => !/^(teams|prepared by)$/i.test(String(item?.label || "").trim()))
-    .map((item) => [
-      String(item.label || "—"),
-      String(item.value ?? "—") || "—",
-    ]);
+  doc.setFillColor(...PDF_COLORS.white);
+  doc.setDrawColor(...PDF_COLORS.primary);
+  doc.setLineWidth(0.55);
+  doc.roundedRect(rightX, cardY, rightW, cardH, 3, 3, "FD");
+  doc.setFillColor(...PDF_COLORS.primary);
+  doc.roundedRect(rightX, cardY, rightW, 8.4, 3, 3, "F");
+  doc.rect(rightX, cardY + 5, rightW, 3.4, "F");
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(8);
+  doc.setTextColor(...PDF_COLORS.white);
+  doc.text("PLAYER INFORMATION", rightX + 4, cardY + 5.6);
 
-  autoTable(doc, {
-    startY: cardY,
-    margin: {
-      left: rightX,
-      right: outerX,
-      top: STADIUM_COMPACT_TOP,
-      bottom: STADIUM_BOTTOM_MARGIN,
-    },
-    tableWidth: rightW,
-    head: [["Field", "Player Information"]],
-    body: detailRows,
-    theme: "grid",
-    ...STADIUM_TABLE_STYLES,
-    styles: {
-      ...STADIUM_TABLE_STYLES.styles,
-      fontSize: 8.8,
-      cellPadding: 2.75,
-    },
-    columnStyles: {
-      0: {
-        cellWidth: 38,
-        fontStyle: "bold",
-        textColor: PDF_COLORS.primaryDark,
-      },
-    },
-    willDrawPage: ({ pageNumber }) => {
-      if (pageNumber > 1) {
-        drawStadiumBackground(doc, "team");
-        drawPlayerBannerHeader(doc, {
-          title: title || "PLAYER PROFILE",
-          bannerDataUrl,
-          logoDataUrl,
-          compact: true,
-        });
-      }
-    },
-  });
+  const regionCode = playerItemValue(items, "Region");
+  const tiles = [
+    ["Mobile", playerItemValue(items, "Mobile")],
+    ["Date of birth", playerDobLabel(playerItemValue(items, "Date of birth"))],
+    ["Family ID", playerItemValue(items, "Family ID")],
+    ["YSK No", playerItemValue(items, "YSK No")],
+    ["T-shirt", playerItemValue(items, "T-shirt")],
+    ["Council", playerItemValue(items, "Council")],
+    ["Region", getRegionLabel(regionCode) || regionCode],
+  ];
 
-  const infoBottomY = Math.max(cardY + cardH, doc.lastAutoTable?.finalY || cardY + cardH);
+  let tileY = cardY + 11;
+  for (let i = 0; i < tiles.length; i += 2) {
+    const left = tiles[i];
+    const right = tiles[i + 1];
+    const span = !right;
+    drawPlayerInfoTile(
+      doc,
+      rightX + 4,
+      tileY,
+      span ? rightW - 8 : tileW,
+      tileH,
+      left[0],
+      left[1],
+    );
+    if (right) {
+      drawPlayerInfoTile(doc, rightX + 4 + tileW + tileGap, tileY, tileW, tileH, right[0], right[1]);
+    }
+    tileY += tileH + tileGap;
+  }
+
+  if (remarksLines.length) {
+    doc.setFillColor(...PDF_COLORS.rowAlt);
+    doc.setDrawColor(...PDF_COLORS.border);
+    doc.setLineWidth(0.25);
+    doc.roundedRect(rightX + 4, tileY, rightW - 8, remarksH, 1.6, 1.6, "FD");
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(6.2);
+    doc.setTextColor(...PDF_COLORS.muted);
+    doc.text("REMARKS", rightX + 6.2, tileY + 3.6);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8);
+    doc.setTextColor(...PDF_COLORS.ink);
+    doc.text(remarksLines, rightX + 6.2, tileY + 8);
+  }
+
+  const infoBottomY = cardY + cardH;
 
   // Teams Details List (2-column grid view per row) below Player Info
   const drawTeamsHeader = (y, continued = false) => {
@@ -1591,10 +1656,10 @@ const renderPlayerPosterPDF = async (
 
   let cursorY = infoBottomY + 7;
   const maxContentY = pageHeight - STADIUM_BOTTOM_MARGIN;
-  const teamCols = 2;
+  const teamCols = teams.length === 1 ? 1 : 2;
   const gapX = 5;
   const gapY = 4;
-  const teamCardW = (outerW - gapX) / teamCols;
+  const teamCardW = teamCols === 1 ? outerW : (outerW - gapX) / teamCols;
   const teamCardH = 31;
 
   if (cursorY + 24 > maxContentY) {
