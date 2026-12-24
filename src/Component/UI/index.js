@@ -22,6 +22,7 @@ export { default as PlayerMobileCard } from "./PlayerMobileCard";
 export { default as PlayerSelectCard } from "./PlayerSelectCard";
 export { default as PlayerTeamCard } from "./PlayerTeamCard";
 export { default as PlayerFormModal } from "./PlayerFormModal";
+export { default as PlayerDetailModal } from "./PlayerDetailModal";
 export { default as TeamMobileCard } from "./TeamMobileCard";
 export { default as EventMobileCard } from "./EventMobileCard";
 export { default as AccommodationMobileCard } from "./AccommodationMobileCard";
