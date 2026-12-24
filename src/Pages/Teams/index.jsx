@@ -15,9 +15,9 @@ import {
   getDeleteDescription,
   PageHeader,
   PhotoPreviewModal,
+  PlayerDetailModal,
   PlayerFormModal,
   PlayerSelectCard,
-  PlayerTeamCard,
   SearchToolbar,
   TableActions,
   TeamAccommodationModal,
@@ -37,14 +37,12 @@ import {
   REGION_OPTIONS,
   councilsForRegions,
   getRegionCode,
-  getRegionLabel,
   regionsForCouncils,
 } from "../../util/locationOptions";
 import toPascalCase from "../../util/toPascalCase";
 import { useExportRegistration } from "../../util/export/exportContext";
 import { StandaloneExportButton } from "../../Component/UI/ExportButton";
 import {
-  buildPlayerRecord,
   buildTeamRecord,
   formatTShirtLabel,
 } from "../../util/export/exportRecords";
@@ -636,103 +634,6 @@ const Teams = () => {
     </p>
   );
 
-  const viewPlayerName = viewPlayer
-    ? [viewPlayer.firstName, viewPlayer.middleName, viewPlayer.lastName]
-        .map((part) => String(part || "").trim())
-        .filter(Boolean)
-        .join(" ")
-    : "";
-  const viewPlayerRecord = viewPlayer ? buildPlayerRecord(viewPlayer) : null;
-  const viewPlayerItems = viewPlayerRecord
-    ? viewPlayerRecord.items
-        .filter((item) => item.label !== "Teams")
-        .map((item) =>
-          item.label === "Region"
-            ? { ...item, value: getRegionLabel(viewPlayer.region) }
-            : item,
-        )
-    : [];
-  const viewPlayerTeams = Array.isArray(viewPlayer?.teams)
-    ? viewPlayer.teams
-    : [];
-
-  const viewPlayerTeamsContent = (
-    <div className="grid gap-2.5">
-      {viewPlayerTeams.length ? (
-        viewPlayerTeams.map((team) => (
-          <PlayerTeamCard
-            key={team.id || team.teamName}
-            team={team}
-            onPreviewPhoto={setPreviewImage}
-          />
-        ))
-      ) : (
-        <p className="rounded-xl border border-dashed border-line bg-surface-muted px-3 py-4 text-sm text-ink-muted">
-          No teams linked to this player.
-        </p>
-      )}
-    </div>
-  );
-
-  const viewPlayerPhotoContent = viewPlayer?.photo?.url ? (
-    <button
-      type="button"
-      onClick={() =>
-        setPreviewImage({
-          url: viewPlayer.photo.url,
-          awsId: viewPlayer.photo.awsId || "",
-          alt: viewPlayerName || "Player photo",
-        })
-      }
-      className="mx-auto block h-40 w-40 shrink-0 cursor-zoom-in overflow-hidden rounded-xl border border-line bg-surface-muted p-0"
-      aria-label="View player photo full screen"
-    >
-      <img
-        src={viewPlayer.photo.url}
-        alt={viewPlayerName || "Player photo"}
-        className="h-full w-full object-cover"
-      />
-    </button>
-  ) : (
-    <div className="mx-auto flex h-40 w-40 shrink-0 items-center justify-center rounded-xl border border-line bg-surface-muted text-sm text-ink-muted">
-      No photo
-    </div>
-  );
-
-  const viewPlayerAadhaarContent = (
-    <div>
-      <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-muted">
-        Aadhaar
-      </p>
-      {viewPlayer?.aadharCard?.url ? (
-        <button
-          type="button"
-          onClick={() =>
-            setPreviewImage({
-              url: viewPlayer.aadharCard.url,
-              awsId: viewPlayer.aadharCard.awsId || "",
-              alt: viewPlayerName
-                ? `${viewPlayerName} Aadhaar`
-                : "Aadhaar card",
-            })
-          }
-          className="mt-2 block h-56 w-full cursor-zoom-in overflow-hidden rounded-xl border border-line bg-surface-muted p-0"
-          aria-label="View Aadhaar full screen"
-        >
-          <img
-            src={viewPlayer.aadharCard.url}
-            alt="Aadhaar card"
-            className="h-full w-full object-contain"
-          />
-        </button>
-      ) : (
-        <div className="mt-2 flex h-56 w-full items-center justify-center rounded-xl border border-line bg-surface-muted text-sm text-ink-muted">
-          No Aadhaar image
-        </div>
-      )}
-    </div>
-  );
-
   const viewPhotoContent = viewRow?.photo?.url ? (
     <button
       type="button"
@@ -976,31 +877,10 @@ const Teams = () => {
         fullScreenOnMobile
       />
 
-      <DetailModal
-        key={viewPlayer?.id || "team-player-detail"}
-        open={Boolean(viewPlayer)}
+      <PlayerDetailModal
+        player={viewPlayer}
         onClose={() => setViewPlayer(null)}
-        title={viewPlayerName || "Player details"}
-        badge={toPascalCase(viewPlayer?.gender)}
-        items={viewPlayerItems}
-        topContent={viewPlayer ? viewPlayerPhotoContent : null}
-        bottomContent={viewPlayer ? viewPlayerAadhaarContent : null}
-        tabs={[
-          { id: "info", label: "Info" },
-          {
-            id: "teams",
-            label: `Teams (${viewPlayerTeams.length})`,
-            content: viewPlayerTeamsContent,
-          },
-        ]}
-        exportRecordType="player"
-        exportItems={viewPlayerRecord?.items || []}
-        exportMeta={viewPlayerRecord?.meta || null}
-        exportImages={viewPlayerRecord?.images || []}
-        stickyHeader
-        inlineBadge
-        maxWidth="640px"
-        fullScreenOnMobile
+        onPreviewPhoto={setPreviewImage}
       />
 
       <PlayerFormModal

@@ -7,25 +7,20 @@ import {
     ConfirmModal,
     CustomAutocomplete,
     DataTable,
-    DetailModal,
     getDeleteDescription,
     PageHeader,
     PhotoPreviewModal,
+    PlayerDetailModal,
     PlayerFormModal,
     PlayerMobileCard,
-    PlayerTeamCard,
     SearchToolbar,
     TableActions,
 } from "../../Component/UI";
 import { deletePlayers, listPlayers } from "../../util/playerApi";
 import { formatDisplayDate } from "../../util/formatDate";
 import { playerFullName } from "../../util/teamCaptain";
-import toPascalCase from "../../util/toPascalCase.js";
 import { useExportRegistration } from "../../util/export/exportContext";
-import {
-    buildPlayerRecord,
-    formatTShirtLabel,
-} from "../../util/export/exportRecords";
+import { formatTShirtLabel } from "../../util/export/exportRecords";
 import usePagination, {
     getListSeed,
 } from "../../util/usePagination";
@@ -36,7 +31,6 @@ import {
     councilsForRegions,
     getCouncilLabel,
     getRegionCode,
-    getRegionLabel,
     regionsForCouncils,
 } from "../../util/locationOptions";
 
@@ -358,98 +352,6 @@ const Players = () => {
         deleteTarget &&
         playerFullName(deleteTarget);
 
-    const viewName = viewRow
-        ? playerFullName(viewRow)
-        : "";
-
-    // Same builder as the bulk Export, so the card and the exports never drift apart.
-    const viewRecord = viewRow ? buildPlayerRecord(viewRow) : null;
-    const viewItems = viewRecord
-        ? viewRecord.items
-              .filter((item) => item.label !== "Teams")
-              .map((item) =>
-                  item.label === "Region"
-                      ? { ...item, value: getRegionLabel(viewRow.region) }
-                      : item,
-              )
-        : [];
-    const viewTeams = Array.isArray(viewRow?.teams) ? viewRow.teams : [];
-
-    const viewTeamsContent = (
-        <div className="grid gap-2.5">
-            {viewTeams.length ? (
-                viewTeams.map((team) => (
-                    <PlayerTeamCard
-                        key={team.id || team.teamName}
-                        team={team}
-                        onPreviewPhoto={setPreviewImage}
-                    />
-                ))
-            ) : (
-                <p className="rounded-xl border border-dashed border-line bg-surface-muted px-3 py-4 text-sm text-ink-muted">
-                    No teams linked to this player.
-                </p>
-            )}
-        </div>
-    );
-
-    const viewPhotoContent = viewRow?.photo?.url ? (
-        <button
-            type="button"
-            onClick={() =>
-                setPreviewImage({
-                    url: viewRow.photo.url,
-                    awsId: viewRow.photo.awsId || "",
-                    alt: viewName || "Player photo",
-                })
-            }
-            className="mx-auto block h-40 w-40 shrink-0 cursor-zoom-in overflow-hidden rounded-xl border border-line bg-surface-muted p-0"
-            aria-label="View player photo full screen"
-        >
-            <img
-                src={viewRow.photo.url}
-                alt={viewName || "Player photo"}
-                className="h-full w-full object-cover"
-            />
-        </button>
-    ) : (
-        <div className="mx-auto flex h-40 w-40 shrink-0 items-center justify-center rounded-xl border border-line bg-surface-muted text-sm text-ink-muted">
-            No photo
-        </div>
-    );
-
-    const viewAadhaarContent = (
-        <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-muted">
-                Aadhaar
-            </p>
-            {viewRow?.aadharCard?.url ? (
-                <button
-                    type="button"
-                    onClick={() =>
-                        setPreviewImage({
-                            url: viewRow.aadharCard.url,
-                            awsId: viewRow.aadharCard.awsId || "",
-                            alt: viewName ? `${viewName} Aadhaar` : "Aadhaar card",
-                        })
-                    }
-                    className="mt-2 block h-56 w-full cursor-zoom-in overflow-hidden rounded-xl border border-line bg-surface-muted p-0"
-                    aria-label="View Aadhaar full screen"
-                >
-                    <img
-                        src={viewRow.aadharCard.url}
-                        alt="Aadhaar card"
-                        className="h-full w-full object-contain"
-                    />
-                </button>
-            ) : (
-                <div className="mt-2 flex h-56 w-full items-center justify-center rounded-xl border border-line bg-surface-muted text-sm text-ink-muted">
-                    No Aadhaar image
-                </div>
-            )}
-        </div>
-    );
-
     return (
         <PageShell>
             <PageHeader
@@ -584,31 +486,10 @@ const Players = () => {
                 }}
             />
 
-            <DetailModal
-                key={viewRow?.id || "player-detail"}
-                open={Boolean(viewRow)}
+            <PlayerDetailModal
+                player={viewRow}
                 onClose={() => setViewRow(null)}
-                title={viewName || "Player details"}
-                badge={toPascalCase(viewRow?.gender)}
-                items={viewItems}
-                topContent={viewRow ? viewPhotoContent : null}
-                bottomContent={viewRow ? viewAadhaarContent : null}
-                tabs={[
-                    { id: "info", label: "Info" },
-                    {
-                        id: "teams",
-                        label: `Teams (${viewTeams.length})`,
-                        content: viewTeamsContent,
-                    },
-                ]}
-                exportRecordType="player"
-                exportItems={viewRecord?.items || []}
-                exportMeta={viewRecord?.meta || null}
-                exportImages={viewRecord?.images || []}
-                stickyHeader
-                inlineBadge
-                maxWidth="640px"
-                fullScreenOnMobile
+                onPreviewPhoto={setPreviewImage}
             />
 
             <ConfirmModal

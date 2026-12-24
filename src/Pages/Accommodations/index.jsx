@@ -20,8 +20,8 @@ import {
   MapLinkButton,
   PageHeader,
   PhotoPreviewModal,
+  PlayerDetailModal,
   PlayerSelectCard,
-  PlayerTeamCard,
   SearchToolbar,
   TableActions,
   TeamAccommodationModal,
@@ -60,7 +60,6 @@ import { useExportRegistration } from "../../util/export/exportContext";
 import {
   accommodationSectionMeta,
   buildAccommodationReport,
-  buildPlayerRecord,
   buildTeamRecord,
   formatTShirtLabel,
 } from "../../util/export/exportRecords";
@@ -1079,105 +1078,6 @@ const Accommodations = () => {
     </div>
   );
 
-  const linkedViewPlayerName = linkedViewPlayer
-    ? [linkedViewPlayer.firstName, linkedViewPlayer.middleName, linkedViewPlayer.lastName]
-        .map((part) => String(part || "").trim())
-        .filter(Boolean)
-        .join(" ")
-    : "";
-  const linkedViewPlayerRecord = linkedViewPlayer
-    ? buildPlayerRecord(linkedViewPlayer)
-    : null;
-  const linkedViewPlayerItems = linkedViewPlayerRecord
-    ? linkedViewPlayerRecord.items
-        .filter((item) => item.label !== "Teams")
-        .map((item) =>
-          item.label === "Region"
-            ? { ...item, value: getRegionLabel(linkedViewPlayer.region) }
-            : item,
-        )
-    : [];
-  const linkedViewPlayerTeams = Array.isArray(linkedViewPlayer?.teams)
-    ? linkedViewPlayer.teams
-    : [];
-
-  const linkedViewPlayerTeamsContent = (
-    <div className="grid gap-2.5">
-      {linkedViewPlayerTeams.length ? (
-        linkedViewPlayerTeams.map((team) => (
-          <PlayerTeamCard
-            key={team.id || team.teamName}
-            team={team}
-            onPreviewPhoto={setPreviewImage}
-          />
-        ))
-      ) : (
-        <p className="rounded-xl border border-dashed border-line bg-surface-muted px-3 py-4 text-sm text-ink-muted">
-          No teams linked to this player.
-        </p>
-      )}
-    </div>
-  );
-
-  const linkedViewPlayerPhotoContent = linkedViewPlayer?.photo?.url ? (
-    <button
-      type="button"
-      onClick={() =>
-        setPreviewImage({
-          url: linkedViewPlayer.photo.url,
-          awsId: linkedViewPlayer.photo.awsId || "",
-          alt: linkedViewPlayerName || "Player photo",
-        })
-      }
-      className="mx-auto block h-40 w-40 shrink-0 cursor-zoom-in overflow-hidden rounded-xl border border-line bg-surface-muted p-0"
-      aria-label="View player photo full screen"
-    >
-      <img
-        src={linkedViewPlayer.photo.url}
-        alt={linkedViewPlayerName || "Player photo"}
-        className="h-full w-full object-cover"
-      />
-    </button>
-  ) : (
-    <div className="mx-auto flex h-40 w-40 shrink-0 items-center justify-center rounded-xl border border-line bg-surface-muted text-sm text-ink-muted">
-      No photo
-    </div>
-  );
-
-  const linkedViewPlayerAadhaarContent = (
-    <div>
-      <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-muted">
-        Aadhaar
-      </p>
-      {linkedViewPlayer?.aadharCard?.url ? (
-        <button
-          type="button"
-          onClick={() =>
-            setPreviewImage({
-              url: linkedViewPlayer.aadharCard.url,
-              awsId: linkedViewPlayer.aadharCard.awsId || "",
-              alt: linkedViewPlayerName
-                ? `${linkedViewPlayerName} Aadhaar`
-                : "Aadhaar card",
-            })
-          }
-          className="mt-2 block h-56 w-full cursor-zoom-in overflow-hidden rounded-xl border border-line bg-surface-muted p-0"
-          aria-label="View Aadhaar full screen"
-        >
-          <img
-            src={linkedViewPlayer.aadharCard.url}
-            alt="Aadhaar card"
-            className="h-full w-full object-contain"
-          />
-        </button>
-      ) : (
-        <div className="mt-2 flex h-56 w-full items-center justify-center rounded-xl border border-line bg-surface-muted text-sm text-ink-muted">
-          No Aadhaar image
-        </div>
-      )}
-    </div>
-  );
-
   const linkedVisitorViewItems = linkedVisitorView
     ? [
         { label: "Register Id", value: linkedVisitorView.registerId },
@@ -1486,33 +1386,10 @@ const Accommodations = () => {
         fullScreenOnMobile
       />
 
-      <DetailModal
-        key={linkedViewPlayer?.id || "linked-team-player-detail"}
-        open={Boolean(linkedViewPlayer)}
+      <PlayerDetailModal
+        player={linkedViewPlayer}
         onClose={() => setLinkedViewPlayer(null)}
-        title={linkedViewPlayerName || "Player details"}
-        badge={toPascalCase(linkedViewPlayer?.gender)}
-        items={linkedViewPlayerItems}
-        topContent={linkedViewPlayer ? linkedViewPlayerPhotoContent : null}
-        bottomContent={
-          linkedViewPlayer ? linkedViewPlayerAadhaarContent : null
-        }
-        tabs={[
-          { id: "info", label: "Info" },
-          {
-            id: "teams",
-            label: `Teams (${linkedViewPlayerTeams.length})`,
-            content: linkedViewPlayerTeamsContent,
-          },
-        ]}
-        exportRecordType="player"
-        exportItems={linkedViewPlayerRecord?.items || []}
-        exportMeta={linkedViewPlayerRecord?.meta || null}
-        exportImages={linkedViewPlayerRecord?.images || []}
-        stickyHeader
-        inlineBadge
-        maxWidth="640px"
-        fullScreenOnMobile
+        onPreviewPhoto={setPreviewImage}
       />
 
       <DetailModal
