@@ -6,13 +6,20 @@ export const TRAVEL_MODE_OPTIONS = [
   "By Trains/Rail",
 ].map((mode) => ({ value: mode, label: mode, name: mode }));
 
+const TRAVEL_MODE_ALIASES = {
+  "by gov.bus": "By Gov/Luxury Bus",
+  "by gov. bus": "By Gov/Luxury Bus",
+  "by gov bus": "By Gov/Luxury Bus",
+};
+
 export const toTravelModeValue = (value) => {
   const text = String(value || "").trim();
   if (!text) return "";
+  const key = text.toLowerCase().replace(/\s+/g, " ");
   const match = TRAVEL_MODE_OPTIONS.find(
-    (option) => option.value.toLowerCase() === text.toLowerCase(),
+    (option) => option.value.toLowerCase() === key,
   );
-  return match?.value || text;
+  return match?.value || TRAVEL_MODE_ALIASES[key] || text;
 };
 
 export const toDateInputValue = (value) => {
