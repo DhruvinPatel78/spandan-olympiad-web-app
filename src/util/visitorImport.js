@@ -24,6 +24,7 @@ const HEADER_MAP = {
   "arrival travel through": "modeOfTravel",
   "arrival station": "arrivalStation",
   "arrival travel details": "arrivalDetails",
+  "arrival flight/train/bus name": "arrivalDetails",
   "date of departure": "dateOfDeparture",
   "departure date": "dateOfDeparture",
   "time of departure": "timeOfDeparture",
@@ -33,6 +34,7 @@ const HEADER_MAP = {
   "departure travel through": "departureTravelMode",
   "departure station": "departureStation",
   "departure travel details": "departureDetails",
+  "departure flight/train/bus name": "departureDetails",
   accomodation: "accommodation",
   accommodation: "accommodation",
   "event name": "eventName",
@@ -46,20 +48,95 @@ const normalizeHeader = (value) =>
     .replace(/\s+/g, " ")
     .toLowerCase();
 
+const pad2 = (n) => String(n).padStart(2, "0");
+
+/** Excel serial day → dd-mm-yy, using the 1899-12-30 epoch. */
+const excelSerialToDateText = (serial) => {
+  const days = Math.round(Number(serial));
+  if (!Number.isFinite(days)) return "";
+  const date = new Date(Date.UTC(1899, 11, 30) + days * 86400000);
+  return `${pad2(date.getUTCDate())}-${pad2(date.getUTCMonth() + 1)}-${String(
+    date.getUTCFullYear(),
+  ).slice(-2)}`;
+};
+
+/** Excel time fraction → HH:MM. */
+const excelSerialToTimeText = (serial) => {
+  const fraction = ((Number(serial) % 1) + 1) % 1;
+  if (!Number.isFinite(fraction)) return "";
+  const totalMinutes = Math.round(fraction * 24 * 60) % (24 * 60);
+  return `${pad2(Math.floor(totalMinutes / 60))}:${pad2(totalMinutes % 60)}`;
+};
+
+const isExcelDateFormat = (format) => {
+  const text = String(format || "");
+  return /[dy]/i.test(text) && !/^general$/i.test(text);
+};
+
+const isExcelTimeFormat = (format) => {
+  const text = String(format || "");
+  return /[hs]/i.test(text) && !/[dy]/i.test(text);
+};
+
+/** Rewrite Excel date/time serials to the visitor form's dd-mm-yy and HH:MM. */
+const normalizeSheetDateTimes = (sheet) => {
+  if (!sheet) return;
+  Object.keys(sheet).forEach((address) => {
+    if (address.startsWith("!")) return;
+    const cell = sheet[address];
+    if (!cell || cell.t !== "n" || typeof cell.v !== "number") return;
+    if (isExcelDateFormat(cell.z)) {
+      const text = excelSerialToDateText(cell.v);
+      cell.t = "s";
+      cell.v = text;
+      cell.w = text;
+      return;
+    }
+    if (isExcelTimeFormat(cell.z)) {
+      const text = excelSerialToTimeText(cell.v);
+      cell.t = "s";
+      cell.v = text;
+      cell.w = text;
+    }
+  });
+};
+
+const dateFromJsDate = (value) => {
+  const rounded = new Date(Math.round(value.getTime() / 86400000) * 86400000);
+  return `${pad2(rounded.getUTCDate())}-${pad2(rounded.getUTCMonth() + 1)}-${String(
+    rounded.getUTCFullYear(),
+  ).slice(-2)}`;
+};
+
 const cellText = (value) => {
   if (value === null || value === undefined) return "";
   if (value instanceof Date && !Number.isNaN(value.getTime())) {
-    const pad = (n) => String(n).padStart(2, "0");
-    return `${pad(value.getDate())}-${pad(value.getMonth() + 1)}-${String(
-      value.getFullYear(),
-    ).slice(-2)}`;
+    return dateFromJsDate(value);
   }
   return String(value).trim();
 };
 
+/** Excel m/d/yy (`1/6/27`) → dd-mm-yy. Padded slash dates stay day-first. */
+const parseUsSlashDate = (text) => {
+  const match = String(text || "")
+    .trim()
+    .match(/^(\d{1,2})\/(\d{1,2})\/(\d{2})$/);
+  if (!match) return "";
+  if (match[1].length === 2 && match[2].length === 2) return "";
+  const month = Number(match[1]);
+  const day = Number(match[2]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return "";
+  return `${pad2(day)}-${pad2(month)}-${match[3]}`;
+};
+
 /** Same date (dd-mm-yy) and time (HH:MM) formats the visitor form saves; unparseable text is kept. */
 const normalizeDate = (value) => {
+  if (value instanceof Date && !Number.isNaN(value.getTime())) {
+    return dateFromJsDate(value);
+  }
   const text = cellText(value);
+  const usDate = parseUsSlashDate(text);
+  if (usDate) return usDate;
   const iso = toDateInputValue(text);
   return iso ? fromDateInputValue(iso) : text;
 };
@@ -243,12 +320,14 @@ const readImportMatrix = async (file) => {
     const isCsv = /\.csv$/i.test(file.name || "");
     const workbook = XLSX.read(buffer, {
       type: "array",
-      cellDates: true,
+      cellDates: false,
+      cellNF: true,
       raw: isCsv,
     });
     const sheetName = workbook.SheetNames[0];
     if (!sheetName) throw new Error("The Excel file has no sheets.");
     const sheet = workbook.Sheets[sheetName];
+    if (!isCsv) normalizeSheetDateTimes(sheet);
     return XLSX.utils.sheet_to_json(sheet, {
       header: 1,
       defval: "",
