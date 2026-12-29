@@ -1951,15 +1951,15 @@ export const buildMeetingSheets = (visitors = [], locations = []) => {
 };
 
 export const ACCOMMODATION_EXPORT_COLUMNS = [
-  { header: "#", key: "srNo", minWidth: 6, pdfWidth: 12 },
-  { header: "Name", key: "name", minWidth: 24 },
-  { header: "Address", key: "address", minWidth: 40 },
-  { header: "Contact Person", key: "contactPersonName", minWidth: 20 },
-  { header: "Contact Number", key: "contactPersonNumber", minWidth: 16 },
-  { header: "Players", key: "playerCount", minWidth: 9, pdfWidth: 14 },
-  { header: "Members", key: "memberCount", minWidth: 10, pdfWidth: 14 },
-  { header: "Convenors", key: "convenorCount", minWidth: 10, pdfWidth: 14 },
-  { header: "Visitors", key: "visitorCount", minWidth: 9, pdfWidth: 14 },
+  { header: "#", key: "srNo", minWidth: 6, pdfWidth: 8 },
+  { header: "Name", key: "name", minWidth: 24, pdfWidth: 28 },
+  { header: "Address", key: "address", minWidth: 40, pdfWidth: 20 },
+  { header: "Contact Person", key: "contactPersonName", minWidth: 20, pdfWidth: 26 },
+  { header: "Contact Number", key: "contactPersonNumber", minWidth: 16, pdfWidth: 26 },
+  { header: "Players", key: "playerCount", minWidth: 9, pdfWidth: 15 },
+  { header: "Members", key: "memberCount", minWidth: 10, pdfWidth: 17 },
+  { header: "Visitors", key: "visitorCount", minWidth: 9, pdfWidth: 16 },
+  { header: "Remarks", key: "remarks", minWidth: 18, pdfWidth: 18, blank: true },
 ];
 
 export const buildAccommodationRow = (
@@ -1981,42 +1981,44 @@ export const buildAccommodationRow = (
   teamCount: String(Number(playerCount) + Number(memberCount)),
   otherCount: String(convenorCount),
   visitorCount: String(visitorCount),
+  remarks: "",
 });
 
 /** Columns of the team people staying at this accommodation. */
 export const ACCOMMODATION_TEAM_COLUMNS = [
-  { header: "#", key: "srNo", minWidth: 6, pdfWidth: 8 },
-  { header: "Region", key: "region", minWidth: 16 },
-  { header: "Team Name", key: "teamName", minWidth: 22 },
-  { header: "Member Name", key: "name", minWidth: 22 },
-  { header: "Designation", key: "role", minWidth: 12, pdfWidth: 20 },
-  { header: "Gender", key: "gender", minWidth: 9, pdfWidth: 16 },
-  { header: "Mobile No", key: "number", minWidth: 14 },
-  { header: "Accommodation Note", key: "accommodationNote", minWidth: 24 },
+  { header: "Region", key: "region", minWidth: 10, pdfWidth: 16 },
+  { header: "Room", key: "accommodationNote", minWidth: 12, fitContent: true },
+  { header: "Member Name", key: "name", minWidth: 22, pdfWidth: 34 },
+  { header: "Team Name", key: "teamName", minWidth: 22, pdfWidth: 48 },
+  { header: "Gender", key: "gender", minWidth: 9, pdfWidth: 17 },
+  { header: "Mobile No", key: "number", minWidth: 14, pdfWidth: 24 },
+  { header: "Remarks", key: "remarks", minWidth: 18, pdfWidth: 19, blank: true },
 ];
 
 /** Columns of the "visitors staying at this accommodation" tables. */
 export const ACCOMMODATION_VISITOR_COLUMNS = [
   { header: "#", key: "srNo", minWidth: 6, pdfWidth: 8 },
   { header: "Register Id", key: "registerId", minWidth: 12, pdfWidth: 16 },
-  { header: "Member Name", key: "memberName", minWidth: 22 },
-  { header: "Region", key: "region", minWidth: 16 },
-  { header: "City", key: "city", minWidth: 12 },
-  { header: "Mobile", key: "mobileNo", minWidth: 12, pdfWidth: 14 },
-  { header: "Designation", key: "membersDesignation", minWidth: 14 },
-  { header: "Arrival", key: "arrival", minWidth: 16 },
-  { header: "Departure", key: "departure", minWidth: 16 },
-  { header: "Accommodation note", key: "accommodationNote", minWidth: 24 },
+  { header: "Member Name", key: "memberName", minWidth: 22, pdfWidth: 26 },
+  { header: "Region", key: "region", minWidth: 10, pdfWidth: 14 },
+  { header: "City", key: "city", minWidth: 12, pdfWidth: 16 },
+  { header: "Mobile", key: "mobileNo", minWidth: 12, pdfWidth: 20 },
+  { header: "Designation", key: "membersDesignation", minWidth: 14, pdfWidth: 18 },
+  { header: "Arrival", key: "arrival", minWidth: 16, pdfWidth: 20 },
+  { header: "Departure", key: "departure", minWidth: 16, pdfWidth: 20 },
+  { header: "Room", key: "accommodationNote", minWidth: 12, fitContent: true },
+  { header: "Remarks", key: "remarks", minWidth: 18, pdfWidth: 18, blank: true },
 ];
 
 /** Columns of the members staying at this accommodation. */
 export const ACCOMMODATION_OTHER_COLUMNS = [
   { header: "#", key: "srNo", minWidth: 6, pdfWidth: 8 },
-  { header: "Region", key: "region", minWidth: 16 },
-  { header: "Name", key: "name", minWidth: 22 },
-  { header: "Designation", key: "designation", minWidth: 18 },
-  { header: "Contact Number", key: "contactNumber", minWidth: 14 },
-  { header: "Accommodation Note", key: "accommodationNote", minWidth: 24 },
+  { header: "Region", key: "region", minWidth: 10, pdfWidth: 18 },
+  { header: "Name", key: "name", minWidth: 22, pdfWidth: 36 },
+  { header: "Designation", key: "designation", minWidth: 18, pdfWidth: 28 },
+  { header: "Contact Number", key: "contactNumber", minWidth: 14, pdfWidth: 32 },
+  { header: "Room", key: "accommodationNote", minWidth: 12, fitContent: true },
+  { header: "Remarks", key: "remarks", minWidth: 18, pdfWidth: 20, blank: true },
 ];
 
 const ACCOMMODATION_SECTION_META = {
@@ -2025,21 +2027,21 @@ const ACCOMMODATION_SECTION_META = {
     label: "Players",
     one: "Player",
     many: "Players",
-    centerCols: [0],
+    centerCols: [],
   },
   members: {
     columns: ACCOMMODATION_TEAM_COLUMNS,
     label: "Members",
     one: "Member",
     many: "Members",
-    centerCols: [0],
+    centerCols: [],
   },
   teams: {
     columns: ACCOMMODATION_TEAM_COLUMNS,
     label: "Members",
     one: "Member",
     many: "Members",
-    centerCols: [0],
+    centerCols: [],
   },
   convenors: {
     columns: ACCOMMODATION_OTHER_COLUMNS,
@@ -2136,22 +2138,24 @@ export const collectSeparateStays = (teams = []) => {
 
 const buildAccommodationMemberRow = (member, index) => ({
   srNo: index + 1,
-  region: cellText(getRegionLabel(member?.region) || member?.region),
+  region: cellText(getRegionShortName(member?.region) || member?.region),
   name: cellText(member?.name),
   designation: cellText(member?.designation),
   contactNumber: cellText(member?.contactNumber),
   accommodationNote: cellText(member?.accommodationNote),
+  remarks: "",
 });
 
 const buildAccommodationOtherRow = (person, index) => ({
   srNo: index + 1,
-  region: cellText(getRegionLabel(person?.region)),
+  region: cellText(getRegionShortName(person?.region)),
   teamName: cellText(person?.teamName),
   name: cellText(person?.name),
   role: cellText(toPascalCase(person?.role)),
   gender: cellText(toPascalCase(person?.gender)),
   number: cellText(person?.number),
   accommodationNote: cellText(person?.accommodationNote),
+  remarks: "",
 });
 
 const namedPerson = (value) => String(value || "").trim();
@@ -2185,18 +2189,20 @@ const buildAccommodationTeamRow = (person, index) =>
         gender: "—",
         number: "—",
         accommodationNote: "—",
+        remarks: "",
       };
 
 const buildAccommodationVisitorRow = (visitor, index) => ({
   srNo: index + 1,
   registerId: cellText(visitor?.registerId),
   memberName: cellText(visitor?.memberName),
-  region: cellText(getRegionLabel(visitor?.regionName)),
+  region: cellText(getRegionShortName(visitor?.regionName)),
   city: cellText(visitor?.city),
   mobileNo: cellText(visitor?.mobileNo),
   membersDesignation: cellText(visitor?.membersDesignation),
   ...rowTravelSummary(visitor),
   accommodationNote: cellText(visitor?.accommodationNote),
+  remarks: "",
 });
 
 const groupByAccommodationId = (rows = [], pickId) => {
@@ -2227,12 +2233,9 @@ export const buildAccommodationReport = (
   accommodations = [],
   teams = [],
   visitors = [],
-  { others = collectSeparateStays(teams), members = [], convenors = members } = {},
+  { others = collectSeparateStays(teams) } = {},
 ) => {
   const visitorsByAccommodation = groupByAccommodationId(visitors, (row) =>
-    idOfRef(row.accommodation),
-  );
-  const convenorsByAccommodation = groupByAccommodationId(convenors, (row) =>
     idOfRef(row.accommodation),
   );
   const othersByAccommodation = new Map();
@@ -2265,12 +2268,6 @@ export const buildAccommodationReport = (
       String(a?.memberName || "").localeCompare(String(b?.memberName || "")),
     );
 
-    const accommodationConvenors = [
-      ...(convenorsByAccommodation.get(accommodationId) || []),
-    ].sort((a, b) =>
-      String(a?.name || "").localeCompare(String(b?.name || "")),
-    );
-
     if (accommodationPlayers.length) {
       sections.push({
         kind: "players",
@@ -2285,14 +2282,6 @@ export const buildAccommodationReport = (
         name: accommodation?.name || "—",
         address: accommodation?.address || "",
         rows: accommodationMembers.map(buildAccommodationTeamRow),
-      });
-    }
-    if (accommodationConvenors.length) {
-      sections.push({
-        kind: "convenors",
-        name: accommodation?.name || "—",
-        address: accommodation?.address || "",
-        rows: accommodationConvenors.map(buildAccommodationMemberRow),
       });
     }
     if (accommodationVisitors.length) {
@@ -2310,7 +2299,6 @@ export const buildAccommodationReport = (
       accommodationPlayers.length,
       accommodationVisitors.length,
       accommodationMembers.length,
-      accommodationConvenors.length,
     );
   });
 
@@ -2325,8 +2313,6 @@ export const buildAccommodationReport = (
     totalTeams: totalOf("players") + totalOf("members"),
     totalPlayers: totalOf("players"),
     totalMembers: totalOf("members"),
-    totalOthers: totalOf("convenors"),
-    totalConvenors: totalOf("convenors"),
     totalVisitors: totalOf("visitors"),
   };
 };
@@ -2340,7 +2326,7 @@ export const buildAccommodationSheets = (report) => {
       subtitle: `Accommodations Records - [Total - ${report.listRows.length}]`,
       columns: ACCOMMODATION_EXPORT_COLUMNS,
       rows: report.listRows,
-      centerCols: [0, 5, 6, 7, 8],
+      centerCols: [0, 5, 6, 7],
     },
   ];
 
@@ -2371,47 +2357,50 @@ export const buildAccommodationSheets = (report) => {
 };
 
 export const ACCOMMODATION_REGION_COLUMNS = [
-  { header: "#", key: "srNo", minWidth: 6, pdfWidth: 12 },
-  { header: "Region", key: "region", minWidth: 30 },
-  { header: "Players", key: "playerCount", minWidth: 9, pdfWidth: 14 },
-  { header: "Members", key: "memberCount", minWidth: 10, pdfWidth: 14 },
-  { header: "Convenors", key: "convenorCount", minWidth: 10, pdfWidth: 14 },
-  { header: "Visitors", key: "visitorCount", minWidth: 9, pdfWidth: 14 },
-  { header: "Accommodations", key: "accommodations", minWidth: 40 },
+  { header: "#", key: "srNo", minWidth: 6, pdfWidth: 8 },
+  { header: "Region", key: "region", minWidth: 16, pdfWidth: 20 },
+  { header: "Players", key: "playerCount", minWidth: 9, pdfWidth: 16 },
+  { header: "Members", key: "memberCount", minWidth: 10, pdfWidth: 18 },
+  { header: "Visitors", key: "visitorCount", minWidth: 9, pdfWidth: 16 },
+  { header: "Accommodations", key: "accommodations", minWidth: 40, pdfWidth: 98 },
+  { header: "Remarks", key: "remarks", minWidth: 18, pdfWidth: 18, blank: true },
 ];
 
 /** Region sections replace the Region column with the accommodation each row stays at. */
 export const ACCOMMODATION_REGION_TEAM_COLUMNS = [
   { header: "#", key: "srNo", minWidth: 6, pdfWidth: 8 },
-  { header: "Accommodation", key: "accommodation", minWidth: 20 },
-  { header: "Team Name", key: "teamName", minWidth: 22 },
-  { header: "Member Name", key: "name", minWidth: 22 },
+  { header: "Accommodation", key: "accommodation", minWidth: 20, pdfWidth: 26 },
+  { header: "Team Name", key: "teamName", minWidth: 22, pdfWidth: 40 },
+  { header: "Member Name", key: "name", minWidth: 22, pdfWidth: 28 },
   { header: "Designation", key: "role", minWidth: 12, pdfWidth: 20 },
-  { header: "Gender", key: "gender", minWidth: 9, pdfWidth: 16 },
-  { header: "Mobile No", key: "number", minWidth: 14 },
-  { header: "Accommodation Note", key: "accommodationNote", minWidth: 24 },
+  { header: "Gender", key: "gender", minWidth: 9, pdfWidth: 14 },
+  { header: "Mobile No", key: "number", minWidth: 14, pdfWidth: 22 },
+  { header: "Room", key: "accommodationNote", minWidth: 12, fitContent: true },
+  { header: "Remarks", key: "remarks", minWidth: 18, pdfWidth: 16, blank: true },
 ];
 
 export const ACCOMMODATION_REGION_OTHER_COLUMNS = [
   { header: "#", key: "srNo", minWidth: 6, pdfWidth: 8 },
-  { header: "Accommodation", key: "accommodation", minWidth: 20 },
-  { header: "Name", key: "name", minWidth: 22 },
-  { header: "Designation", key: "designation", minWidth: 18 },
-  { header: "Contact Number", key: "contactNumber", minWidth: 14 },
-  { header: "Accommodation Note", key: "accommodationNote", minWidth: 24 },
+  { header: "Accommodation", key: "accommodation", minWidth: 20, pdfWidth: 32 },
+  { header: "Name", key: "name", minWidth: 22, pdfWidth: 34 },
+  { header: "Designation", key: "designation", minWidth: 18, pdfWidth: 26 },
+  { header: "Contact Number", key: "contactNumber", minWidth: 14, pdfWidth: 32 },
+  { header: "Room", key: "accommodationNote", minWidth: 12, fitContent: true },
+  { header: "Remarks", key: "remarks", minWidth: 18, pdfWidth: 20, blank: true },
 ];
 
 export const ACCOMMODATION_REGION_VISITOR_COLUMNS = [
   { header: "#", key: "srNo", minWidth: 6, pdfWidth: 8 },
-  { header: "Accommodation", key: "accommodation", minWidth: 20 },
+  { header: "Accommodation", key: "accommodation", minWidth: 20, pdfWidth: 22 },
   { header: "Register Id", key: "registerId", minWidth: 12, pdfWidth: 16 },
-  { header: "Member Name", key: "memberName", minWidth: 22 },
-  { header: "City", key: "city", minWidth: 12 },
-  { header: "Mobile", key: "mobileNo", minWidth: 12, pdfWidth: 14 },
-  { header: "Designation", key: "membersDesignation", minWidth: 14 },
-  { header: "Arrival", key: "arrival", minWidth: 16 },
-  { header: "Departure", key: "departure", minWidth: 16 },
-  { header: "Accommodation note", key: "accommodationNote", minWidth: 24 },
+  { header: "Member Name", key: "memberName", minWidth: 22, pdfWidth: 24 },
+  { header: "City", key: "city", minWidth: 12, pdfWidth: 16 },
+  { header: "Mobile", key: "mobileNo", minWidth: 12, pdfWidth: 20 },
+  { header: "Designation", key: "membersDesignation", minWidth: 14, pdfWidth: 18 },
+  { header: "Arrival", key: "arrival", minWidth: 16, pdfWidth: 16 },
+  { header: "Departure", key: "departure", minWidth: 16, pdfWidth: 16 },
+  { header: "Room", key: "accommodationNote", minWidth: 12, fitContent: true },
+  { header: "Remarks", key: "remarks", minWidth: 18, pdfWidth: 18, blank: true },
 ];
 
 const ACCOMMODATION_REGION_SECTION_META = {
@@ -2437,7 +2426,7 @@ export const buildAccommodationRegionReport = (
   accommodations = [],
   teams = [],
   visitors = [],
-  { others = collectSeparateStays(teams), members = [], convenors = members } = {},
+  { others = collectSeparateStays(teams) } = {},
 ) => {
   const accommodationNames = new Map(
     accommodations.map((row) => [
@@ -2453,7 +2442,6 @@ export const buildAccommodationRegionReport = (
       regions.set(key, {
         players: [],
         members: [],
-        convenors: [],
         visitors: [],
         places: new Set(),
       });
@@ -2476,10 +2464,6 @@ export const buildAccommodationRegionReport = (
       accommodation,
     );
   });
-  convenors.forEach((member) => {
-    const accommodation = member?.hasAccommodation ? nameOf(member.accommodation) : null;
-    if (accommodation) add("convenors", getRegionCode(member?.region), member, accommodation);
-  });
   visitors.forEach((visitor) => {
     const accommodation = visitor?.hasAccommodation ? nameOf(visitor.accommodation) : null;
     if (accommodation) {
@@ -2493,7 +2477,6 @@ export const buildAccommodationRegionReport = (
   const builders = {
     players: { build: buildAccommodationTeamRow, nameKey: "teamName" },
     members: { build: buildAccommodationTeamRow, nameKey: "teamName" },
-    convenors: { build: buildAccommodationMemberRow, nameKey: "name" },
     visitors: { build: buildAccommodationVisitorRow, nameKey: "memberName" },
   };
 
@@ -2503,7 +2486,7 @@ export const buildAccommodationRegionReport = (
   const sections = [];
   const listRows = regionKeys.map((key, index) => {
     const group = regions.get(key);
-    const label = key === NO_REGION ? NO_REGION : getRegionLabel(key) || key;
+    const label = key === NO_REGION ? NO_REGION : getRegionShortName(key) || key;
     Object.entries(builders).forEach(([kind, { build, nameKey }]) => {
       if (!group[kind].length) return;
       sections.push({
@@ -2524,11 +2507,10 @@ export const buildAccommodationRegionReport = (
       region: label,
       playerCount: String(group.players.length),
       memberCount: String(group.members.length),
-      convenorCount: String(group.convenors.length),
       teamCount: String(group.players.length + group.members.length),
-      otherCount: String(group.convenors.length),
       visitorCount: String(group.visitors.length),
       accommodations: [...group.places].sort().join(", "),
+      remarks: "",
     };
   });
 
@@ -2544,7 +2526,7 @@ export const buildAccommodationRegionSheets = (report) => {
       subtitle: `Regions - [Total - ${report.listRows.length}]`,
       columns: ACCOMMODATION_REGION_COLUMNS,
       rows: report.listRows,
-      centerCols: [0, 2, 3, 4, 5],
+      centerCols: [0, 2, 3, 4],
     },
   ];
 
