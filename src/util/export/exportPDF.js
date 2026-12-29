@@ -2970,9 +2970,9 @@ export const exportAccommodationReportToPDF = async ({
     convenors: { title: `${sectionTitlePrefix} Convenors`, one: "Convenor", many: "Convenors", columns: otherColumns },
     others: { title: `${sectionTitlePrefix} Convenors`, one: "Convenor", many: "Convenors", columns: otherColumns },
     visitors: {
-      title: `${sectionTitlePrefix} Visitors`,
-      one: "Visitor",
-      many: "Visitors",
+      title: `${sectionTitlePrefix} Karykartas`,
+      one: "Karykarta",
+      many: "Karykartas",
       columns: visitorColumns,
     },
   };

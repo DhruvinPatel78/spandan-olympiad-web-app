@@ -262,7 +262,7 @@ const PaidVisitors = () => {
         setRows(result.rows);
         setTotal(result.total);
       } catch (err) {
-        setError(err.response?.data?.message || "Could not load paid visitors.");
+        setError(err.response?.data?.message || "Could not load paid karykartas.");
         setRows([]);
         setTotal(0);
       }
@@ -411,8 +411,8 @@ const PaidVisitors = () => {
         setFormError(
           err.response?.data?.message ||
             (formMode === "create"
-              ? "Could not create paid visitor."
-              : "Could not update paid visitor."),
+              ? "Could not create paid karykarta."
+              : "Could not update paid karykarta."),
         );
       } finally {
         setSubmitting(false);
@@ -432,7 +432,7 @@ const PaidVisitors = () => {
       clearSelection();
       await loadPaidVisitors(q);
     } catch (err) {
-      setError(err.response?.data?.message || "Could not delete paid visitor.");
+      setError(err.response?.data?.message || "Could not delete paid karykarta.");
       setDeleteTarget(null);
     }
   };
@@ -447,7 +447,7 @@ const PaidVisitors = () => {
       clearSelection();
       await loadPaidVisitors(q);
     } catch (err) {
-      setError(err.response?.data?.message || "Could not delete paid visitors.");
+      setError(err.response?.data?.message || "Could not delete paid karykartas.");
       setBulkDeleteOpen(false);
     }
   };
@@ -477,7 +477,7 @@ const PaidVisitors = () => {
     try {
       const visitors = await parsePaidVisitorImportFile(file);
       if (!visitors.length) {
-        throw new Error("No paid visitor rows found in that file.");
+        throw new Error("No paid karykarta rows found in that file.");
       }
       const result = await bulkImportPaidVisitors(visitors);
       setImportResult({
@@ -490,7 +490,7 @@ const PaidVisitors = () => {
       setImportError(
         err.response?.data?.message ||
           err.message ||
-          "Could not import paid visitors.",
+          "Could not import paid karykartas.",
       );
     } finally {
       setImporting(false);
@@ -651,7 +651,7 @@ const PaidVisitors = () => {
               <span>{viewRow.mobileNo}</span>
               <VisitorPhoneLink
                 number={viewRow.mobileNo}
-                name={viewRow.memberName || "paid visitor"}
+                name={viewRow.memberName || "paid karykarta"}
               />
             </span>
           ) : (
@@ -695,13 +695,13 @@ const PaidVisitors = () => {
   return (
     <PageShell>
       <PageHeader
-        title="Paid Visitors"
-        description={`${total} total paid visitors`}
+        title="Paid Karykartas"
+        description={`${total} total paid karykartas`}
         actions={
           <div className="flex flex-wrap gap-2">
             {canAdd ? (
               <Button icon={<AddIcon fontSize="small" />} onClick={openCreate}>
-                Add paid visitor
+                Add paid karykarta
               </Button>
             ) : null}
             {canImport ? (
@@ -826,8 +826,8 @@ const PaidVisitors = () => {
         columns={columns}
         rows={rows}
         loading={loading}
-        loadingText="Loading paid visitors..."
-        emptyText="No paid visitors found."
+        loadingText="Loading paid karykartas..."
+        emptyText="No paid karykartas found."
         selectable
         embedMobileSelection
         selectedIds={selectedIds}
@@ -905,7 +905,7 @@ const PaidVisitors = () => {
       <DetailModal
         open={Boolean(viewRow)}
         onClose={() => setViewRow(null)}
-        title={viewRow?.memberName || "Paid visitor details"}
+        title={viewRow?.memberName || "Paid karykarta details"}
         badge={viewRow?.registerId ? `ID ${viewRow.registerId}` : undefined}
         items={viewItems}
         exportable={false}
@@ -923,7 +923,7 @@ const PaidVisitors = () => {
         visitors={accommodationTargets.length > 1 ? accommodationTargets : null}
         saveOne={setPaidVisitorAccommodation}
         saveMany={setPaidVisitorsAccommodation}
-        noun="paid visitor"
+        noun="paid karykarta"
         onClose={() => setAccommodationTargets([])}
         onSuccess={(updated, meta) => {
           const list = meta?.bulk ? updated || [] : updated?.id ? [updated] : [];
@@ -943,7 +943,7 @@ const PaidVisitors = () => {
       <FormModal
         open={formOpen}
         onClose={closeForm}
-        title={formMode === "create" ? "Add paid visitor" : "Edit paid visitor"}
+        title={formMode === "create" ? "Add paid karykarta" : "Edit paid karykarta"}
         maxWidth="720px"
         fullScreenOnMobile
         footer={
@@ -962,7 +962,7 @@ const PaidVisitors = () => {
               loading={formik.isSubmitting}
               disabled={formMode === "create" && !formik.values.registerId}
             >
-              {formMode === "create" ? "Add paid visitor" : "Update paid visitor"}
+              {formMode === "create" ? "Add paid karykarta" : "Update paid karykarta"}
             </Button>
           </>
         }
@@ -1060,7 +1060,7 @@ const PaidVisitors = () => {
               <CustomInput
                 label="Remarks"
                 name="remarks"
-                placeholder="Notes about this paid visitor"
+                placeholder="Notes about this paid karykarta"
                 value={formik.values.remarks}
                 onChange={formik.handleChange}
                 onBlur={formik.handleBlur}
@@ -1089,7 +1089,7 @@ const PaidVisitors = () => {
 
       <ConfirmModal
         open={Boolean(deleteTarget)}
-        title="Delete paid visitor?"
+        title="Delete paid karykarta?"
         description={getDeleteDescription(deleteTarget?.memberName)}
         onClose={() => setDeleteTarget(null)}
         onConfirm={handleDelete}
@@ -1099,8 +1099,8 @@ const PaidVisitors = () => {
         open={bulkDeleteOpen}
         title={
           selectedIds.length === 1
-            ? "Delete paid visitor?"
-            : `Delete ${selectedIds.length} paid visitors?`
+            ? "Delete paid karykarta?"
+            : `Delete ${selectedIds.length} paid karykartas?`
         }
         description={
           selectedIds.length === 1
@@ -1108,7 +1108,7 @@ const PaidVisitors = () => {
                 rows.find((row) => String(row.id) === String(selectedIds[0]))
                   ?.memberName,
               )
-            : `Are you sure you want to delete ${selectedIds.length} selected paid visitors? This action cannot be undone.`
+            : `Are you sure you want to delete ${selectedIds.length} selected paid karykartas? This action cannot be undone.`
         }
         onClose={() => setBulkDeleteOpen(false)}
         onConfirm={handleBulkDelete}
@@ -1117,14 +1117,14 @@ const PaidVisitors = () => {
       <FormModal
         open={importOpen}
         onClose={closeImport}
-        title="Import paid visitors"
+        title="Import paid karykartas"
         maxWidth="520px"
         fullScreenOnMobile
       >
         <div className="flex flex-col gap-4">
           <p className="text-sm text-ink-muted">
-            Upload an Excel file with paid visitor rows. Other members become
-            separate paid visitors with Register Ids like 1-1, 1-2.
+            Upload an Excel file with paid karykarta rows. Other members become
+            separate paid karykartas with Register Ids like 1-1, 1-2.
             Accommodation is set to Yes when the Accomodation column says DGR,
             and No otherwise. Duplicate Register Ids are skipped.
           </p>
@@ -1191,7 +1191,7 @@ const PaidVisitors = () => {
           </div>
 
           {importing ? (
-            <p className="text-sm text-ink-muted">Importing paid visitors…</p>
+            <p className="text-sm text-ink-muted">Importing paid karykartas…</p>
           ) : null}
           {importError ? (
             <p className="text-sm text-red-600">{importError}</p>

@@ -66,6 +66,7 @@ export default function TshirtMobileCard({
           <Field label="Extra t-shirts">
             {countEntries(tshirt?.extraTshirts) || "—"}
           </Field>
+          <Field label="Remarks">{tshirt?.remarks || "—"}</Field>
         </div>
       </div>
 

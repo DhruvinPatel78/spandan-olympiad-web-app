@@ -470,7 +470,7 @@ const Visitors = ({ variant = "visitors" } = {}) => {
         setRows(result.rows);
         setTotal(result.total);
       } catch (err) {
-        setError(err.response?.data?.message || "Could not load visitors.");
+        setError(err.response?.data?.message || "Could not load karykartas.");
         setRows([]);
         setTotal(0);
       }
@@ -643,7 +643,7 @@ const Visitors = ({ variant = "visitors" } = {}) => {
       applyPickedUp(row.id, true);
     } catch (err) {
       setError(
-        err.response?.data?.message || "Could not mark visitor as picked up.",
+        err.response?.data?.message || "Could not mark karykarta as picked up.",
       );
     } finally {
       setPickedUpBusyId("");
@@ -848,8 +848,8 @@ const Visitors = ({ variant = "visitors" } = {}) => {
         setFormError(
           err.response?.data?.message ||
             (formMode === "create"
-              ? "Could not create visitor."
-              : "Could not update visitor."),
+              ? "Could not create karykarta."
+              : "Could not update karykarta."),
         );
       } finally {
         setSubmitting(false);
@@ -907,7 +907,7 @@ const Visitors = ({ variant = "visitors" } = {}) => {
       clearSelection();
       await loadVisitors(q);
     } catch (err) {
-      setError(err.response?.data?.message || "Could not delete visitor.");
+      setError(err.response?.data?.message || "Could not delete karykarta.");
       setDeleteTarget(null);
     }
   };
@@ -973,7 +973,7 @@ const Visitors = ({ variant = "visitors" } = {}) => {
       setError(
         err.response?.data?.message ||
           (nextCheckedIn
-            ? "Could not check in visitor."
+            ? "Could not check in karykarta."
             : "Could not undo check-in."),
       );
       setCheckInTarget(null);
@@ -992,7 +992,7 @@ const Visitors = ({ variant = "visitors" } = {}) => {
       }
       await loadVisitors(q);
     } catch (err) {
-      setError(err.response?.data?.message || "Could not delete visitors.");
+      setError(err.response?.data?.message || "Could not delete karykartas.");
       setBulkDeleteOpen(false);
     }
   };
@@ -1020,7 +1020,7 @@ const Visitors = ({ variant = "visitors" } = {}) => {
     try {
       const visitors = await parseVisitorImportFile(file);
       if (!visitors.length) {
-        throw new Error("No visitor rows found in that file.");
+        throw new Error("No karykarta rows found in that file.");
       }
       const result = await bulkImportVisitors(visitors, importMemberType);
       setImportResult({
@@ -1032,7 +1032,7 @@ const Visitors = ({ variant = "visitors" } = {}) => {
       setImportError(
         err.response?.data?.message ||
           err.message ||
-          "Could not import visitors.",
+          "Could not import karykartas.",
       );
     } finally {
       setImporting(false);
@@ -1317,7 +1317,7 @@ const Visitors = ({ variant = "visitors" } = {}) => {
               <span>{viewRow.mobileNo}</span>
               <VisitorPhoneLink
                 number={viewRow.mobileNo}
-                name={viewRow.memberName || "visitor"}
+                name={viewRow.memberName || "karykarta"}
               />
             </span>
           ) : (
@@ -1382,11 +1382,11 @@ const Visitors = ({ variant = "visitors" } = {}) => {
   return (
     <PageShell>
       <PageHeader
-        title={isMeeting ? "Meeting" : "Visitors"}
+        title={isMeeting ? "Meeting" : "Karykartas"}
         description={
           travelTabs
-            ? `${total} ${tab === "departure" ? "departure" : "arrival"} visitors`
-            : `${total} total visitors`
+            ? `${total} ${tab === "departure" ? "departure" : "arrival"} karykartas`
+            : `${total} total karykartas`
         }
         actions={
           isMeeting ? (
@@ -1396,7 +1396,7 @@ const Visitors = ({ variant = "visitors" } = {}) => {
                   icon={<AddIcon fontSize="small" />}
                   onClick={openCreate}
                 >
-                  Add visitor
+                  Add karykarta
                 </Button>
               ) : null}
               <Button
@@ -1414,7 +1414,7 @@ const Visitors = ({ variant = "visitors" } = {}) => {
                   icon={<AddIcon fontSize="small" />}
                   onClick={openCreate}
                 >
-                  Add visitor
+                  Add karykarta
                 </Button>
               ) : null}
               {canImport ? (
@@ -1458,7 +1458,7 @@ const Visitors = ({ variant = "visitors" } = {}) => {
             <p className="pb-0.5 text-xs leading-snug text-ink-muted sm:max-w-md sm:text-right">
               {selectedMeeting ? (
                 <>
-                  Showing open visitors and check-ins for{" "}
+                  Showing open karykartas and check-ins for{" "}
                   <span className="font-semibold text-primary">
                     {selectedMeeting.name}
                   </span>
@@ -1476,7 +1476,7 @@ const Visitors = ({ variant = "visitors" } = {}) => {
         <div
           className="mb-4 grid w-full grid-cols-2 overflow-hidden rounded-xl border border-line bg-white"
           role="tablist"
-          aria-label="Visitor travel sections"
+          aria-label="Karykarta travel sections"
         >
           {VISITOR_TRAVEL_TABS.map((item) => {
             const selected = tab === item.id;
@@ -1690,11 +1690,11 @@ const Visitors = ({ variant = "visitors" } = {}) => {
         columns={columns}
         rows={rows}
         loading={loading}
-        loadingText="Loading visitors..."
+        loadingText="Loading karykartas..."
         emptyText={
           travelTabs
-            ? `No ${tab === "departure" ? "departure" : "arrival"} visitors found.`
-            : "No visitors found."
+            ? `No ${tab === "departure" ? "departure" : "arrival"} karykartas found.`
+            : "No karykartas found."
         }
         getRowClassName={
           isMeeting
@@ -1841,7 +1841,7 @@ const Visitors = ({ variant = "visitors" } = {}) => {
       <DetailModal
         open={Boolean(viewRow)}
         onClose={() => setViewRow(null)}
-        title={viewRow?.memberName || "Visitor details"}
+        title={viewRow?.memberName || "Karykarta details"}
         badge={viewRow?.registerId ? `ID ${viewRow.registerId}` : undefined}
         items={viewItems}
         exportable={false}
@@ -1854,7 +1854,7 @@ const Visitors = ({ variant = "visitors" } = {}) => {
       <FormModal
         open={formOpen}
         onClose={closeForm}
-        title={formMode === "create" ? "Add visitor" : "Edit visitor"}
+        title={formMode === "create" ? "Add karykarta" : "Edit karykarta"}
         maxWidth="720px"
         fullScreenOnMobile
         footer={
@@ -1873,7 +1873,7 @@ const Visitors = ({ variant = "visitors" } = {}) => {
               loading={formik.isSubmitting}
               disabled={formMode === "create" && !formik.values.registerId}
             >
-              {formMode === "create" ? "Add visitor" : "Update visitor"}
+              {formMode === "create" ? "Add karykarta" : "Update karykarta"}
             </Button>
           </>
         }
@@ -2004,7 +2004,7 @@ const Visitors = ({ variant = "visitors" } = {}) => {
                     }}
                     placeholder="Enter a name and press Add"
                     disabled={formik.isSubmitting}
-                    helperText="Each name is saved as its own visitor (Register Id-1, -2, …)."
+                    helperText="Each name is saved as its own karykarta (Register Id-1, -2, …)."
                   />
                 </div>
                 <Button
@@ -2045,7 +2045,7 @@ const Visitors = ({ variant = "visitors" } = {}) => {
               <CustomInput
                 label="Remarks"
                 name="remarks"
-                placeholder="Notes about this visitor"
+                placeholder="Notes about this karykarta"
                 value={formik.values.remarks}
                 onChange={formik.handleChange}
                 onBlur={formik.handleBlur}
@@ -2176,8 +2176,8 @@ const Visitors = ({ variant = "visitors" } = {}) => {
         title="Undo Picked Up?"
         description={
           undoPickedUpTarget
-            ? `Reset picked up for "${undoPickedUpTarget.memberName || "this visitor"}"? They will no longer be marked as picked up.`
-            : "Reset picked up for this visitor?"
+            ? `Reset picked up for "${undoPickedUpTarget.memberName || "this karykarta"}"? They will no longer be marked as picked up.`
+            : "Reset picked up for this karykarta?"
         }
         confirmText="Undo Picked Up"
         confirmVariant="danger"
@@ -2187,7 +2187,7 @@ const Visitors = ({ variant = "visitors" } = {}) => {
 
       <ConfirmModal
         open={Boolean(deleteTarget)}
-        title="Delete visitor?"
+        title="Delete karykarta?"
         description={getDeleteDescription(deleteTarget?.memberName)}
         onClose={() => setDeleteTarget(null)}
         onConfirm={handleDelete}
@@ -2198,23 +2198,23 @@ const Visitors = ({ variant = "visitors" } = {}) => {
         title={
           Array.isArray(checkInTarget?.ids) && checkInTarget.ids.length > 1
             ? checkInTarget?.checkedIn
-              ? `Check in ${checkInTarget.ids.length} visitors?`
-              : `Undo check-in for ${checkInTarget.ids.length} visitors?`
+              ? `Check in ${checkInTarget.ids.length} karykartas?`
+              : `Undo check-in for ${checkInTarget.ids.length} karykartas?`
             : checkInTarget?.checkedIn
-              ? "Check in visitor?"
+              ? "Check in karykarta?"
               : "Undo check-in?"
         }
         description={
           Array.isArray(checkInTarget?.ids) && checkInTarget.ids.length
             ? checkInTarget?.checkedIn
-              ? `Check in ${checkInTarget.ids.length} selected visitor${
+              ? `Check in ${checkInTarget.ids.length} selected karykarta${
                   checkInTarget.ids.length === 1 ? "" : "s"
                 }${
                   selectedMeeting?.name
                     ? ` for "${selectedMeeting.name}"`
                     : " for the selected meeting"
                 }?`
-              : `Remove check-in for ${checkInTarget.ids.length} selected visitor${
+              : `Remove check-in for ${checkInTarget.ids.length} selected karykarta${
                   checkInTarget.ids.length === 1 ? "" : "s"
                 }?`
             : checkInTarget?.checkedIn
@@ -2225,11 +2225,11 @@ const Visitors = ({ variant = "visitors" } = {}) => {
                       : " for the selected meeting"
                   }?`
                 : selectedMeeting?.name
-                  ? `Check in this visitor for "${selectedMeeting.name}"?`
-                  : "Check in this visitor for the selected meeting?"
+                  ? `Check in this karykarta for "${selectedMeeting.name}"?`
+                  : "Check in this karykarta for the selected meeting?"
               : checkInTarget?.visitor?.memberName
                 ? `Remove check-in for "${checkInTarget.visitor.memberName}"?`
-                : "Remove check-in for this visitor?"
+                : "Remove check-in for this karykarta?"
         }
         confirmText={checkInTarget?.checkedIn ? "Check in" : "Undo check-in"}
         confirmVariant={checkInTarget?.checkedIn ? "primary" : "danger"}
@@ -2241,8 +2241,8 @@ const Visitors = ({ variant = "visitors" } = {}) => {
         open={bulkDeleteOpen}
         title={
           selectedIds.length === 1
-            ? "Delete visitor?"
-            : `Delete ${selectedIds.length} visitors?`
+            ? "Delete karykarta?"
+            : `Delete ${selectedIds.length} karykartas?`
         }
         description={
           selectedIds.length === 1
@@ -2250,7 +2250,7 @@ const Visitors = ({ variant = "visitors" } = {}) => {
                 rows.find((row) => String(row.id) === String(selectedIds[0]))
                   ?.memberName,
               )
-            : `Are you sure you want to delete ${selectedIds.length} selected visitors? This action cannot be undone.`
+            : `Are you sure you want to delete ${selectedIds.length} selected karykartas? This action cannot be undone.`
         }
         onClose={() => setBulkDeleteOpen(false)}
         onConfirm={handleBulkDelete}
@@ -2259,14 +2259,14 @@ const Visitors = ({ variant = "visitors" } = {}) => {
       <FormModal
         open={importOpen}
         onClose={closeImport}
-        title="Import visitors"
+        title="Import karykartas"
         maxWidth="520px"
         fullScreenOnMobile
       >
         <div className="flex flex-col gap-4">
           <p className="text-sm text-ink-muted">
-            Upload an Excel file with visitor rows. Other members become
-            separate visitors. Event Name sets the Register Id prefix when it
+            Upload an Excel file with karykarta rows. Other members become
+            separate karykartas. Event Name sets the Register Id prefix when it
             matches, in any letter case: ABKKP SAMAJ KAROBARI SABHA (S),
             MAHILASANGH KAROBARI SABHA (M), Kushal Neo Yuva Khel Mahaotsav (Y).
             Other rows use the member type you selected. Duplicate Register Ids
@@ -2349,7 +2349,7 @@ const Visitors = ({ variant = "visitors" } = {}) => {
           </div>
 
           {importing ? (
-            <p className="text-sm text-ink-muted">Importing visitors…</p>
+            <p className="text-sm text-ink-muted">Importing karykartas…</p>
           ) : null}
           {importError ? (
             <p className="text-sm text-red-600">{importError}</p>
