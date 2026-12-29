@@ -1813,6 +1813,7 @@ const drawRecordPages = async (doc, record, { headerPhoto, logoDataUrl, bannerDa
       meta,
       logoDataUrl,
       bannerDataUrl,
+      plain: true,
     });
   } else if (recordType === "event") {
     await renderEventPosterPDF(doc, {

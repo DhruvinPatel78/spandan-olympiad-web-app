@@ -230,9 +230,14 @@ const AddTeam = () => {
       region: Yup.string().required("Required"),
       council: Yup.string().required("Required"),
       contactPersonName: Yup.string(),
-      contactPersonNumber: Yup.string()
-        .matches(/^\d{10}$/, "Enter a valid 10-digit mobile number")
-        .required("Required"),
+      contactPersonNumber: Yup.string().test(
+        "manager-number",
+        "Enter a valid 10-digit mobile number",
+        (value) => {
+          const number = String(value || "").trim();
+          return !number || /^\d{10}$/.test(number);
+        },
+      ),
       managerTShirtSize: Yup.string(),
       managerTShirtQuantity: Yup.number()
         .transform((value, original) =>
@@ -240,7 +245,7 @@ const AddTeam = () => {
         )
         .typeError("Must be a number")
         .integer("Must be a whole number")
-        .min(1, "Minimum is 1")
+        .min(0, "Minimum is 0")
         .nullable(),
       coachName: Yup.string(),
       coachNumber: Yup.string().test(
@@ -258,7 +263,7 @@ const AddTeam = () => {
         )
         .typeError("Must be a number")
         .integer("Must be a whole number")
-        .min(1, "Minimum is 1")
+        .min(0, "Minimum is 0")
         .nullable(),
       caretakers: Yup.array().of(
         Yup.object({
@@ -344,19 +349,15 @@ const AddTeam = () => {
         managerGender: values.managerGender || "",
         managerTShirtSize: String(values.managerTShirtSize || "").trim(),
         managerTShirtQuantity: String(values.managerTShirtSize || "").trim()
-          ? Math.max(
-              1,
-              Math.floor(Number(values.managerTShirtQuantity) || 1),
-            )
-          : 1,
+          ? Math.max(0, Math.floor(Number(values.managerTShirtQuantity) || 0))
+          : 0,
         coachName: toCapitalName(values.coachName).trim(),
         coachNumber: values.coachNumber.trim(),
         coachGender: values.coachGender || "",
-        coachTShirtSize: values.coachTShirtSize || "M",
-        coachTShirtQuantity: Math.max(
-          1,
-          Math.floor(Number(values.coachTShirtQuantity) || 1),
-        ),
+        coachTShirtSize: String(values.coachTShirtSize || "").trim(),
+        coachTShirtQuantity: String(values.coachTShirtSize || "").trim()
+          ? Math.max(0, Math.floor(Number(values.coachTShirtQuantity) || 0))
+          : 0,
         caretakers: (values.caretakers || [])
           .map((item) => {
             const tShirtSize = String(item?.tShirtSize || "").trim();
@@ -461,18 +462,19 @@ const AddTeam = () => {
               row?.managerNumber || row?.contactPersonNumber || "",
             managerGender: String(row?.managerGender || "").toLowerCase(),
             managerTShirtSize: row?.managerTShirtSize || "",
-            managerTShirtQuantity: Math.max(
-              1,
-              Math.floor(Number(row?.managerTShirtQuantity) || 1),
-            ),
+            managerTShirtQuantity: Number.isFinite(Number(row?.managerTShirtQuantity))
+              ? Math.max(0, Math.floor(Number(row.managerTShirtQuantity)))
+              : 1,
             coachName: toCapitalName(row?.coachName || ""),
             coachNumber: row?.coachNumber || "",
             coachGender: String(row?.coachGender || "").toLowerCase(),
-            coachTShirtSize: row?.coachTShirtSize || "M",
-            coachTShirtQuantity: Math.max(
-              1,
-              Math.floor(Number(row?.coachTShirtQuantity) || 1),
-            ),
+            coachTShirtSize:
+              row?.coachTShirtSize !== undefined && row?.coachTShirtSize !== null
+                ? String(row.coachTShirtSize)
+                : "M",
+            coachTShirtQuantity: Number.isFinite(Number(row?.coachTShirtQuantity))
+              ? Math.max(0, Math.floor(Number(row.coachTShirtQuantity)))
+              : 1,
             caretakers: Array.isArray(row?.caretakers)
               ? row.caretakers
                   .map((item) => ({
@@ -1094,6 +1096,27 @@ const AddTeam = () => {
               </Button>
             </div>
 
+            <div className="flex items-center justify-between gap-2 pt-1">
+              <p className="text-sm font-semibold text-ink">Manager</p>
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={formik.isSubmitting}
+                onClick={() => {
+                  formik.setValues((prev) => ({
+                    ...prev,
+                    contactPersonName: "",
+                    contactPersonNumber: "",
+                    managerGender: "",
+                    managerTShirtSize: "",
+                    managerTShirtQuantity: 0,
+                  }));
+                }}
+              >
+                Reset
+              </Button>
+            </div>
+
             <div className="grid gap-3 sm:grid-cols-2">
               <CustomInput
                 label="Manager name"
@@ -1138,7 +1161,6 @@ const AddTeam = () => {
                   formik.touched.contactPersonNumber &&
                   formik.errors.contactPersonNumber
                 }
-                required
               />
             </div>
 
@@ -1160,6 +1182,8 @@ const AddTeam = () => {
                   const nextSize = event.target.value;
                   formik.setFieldValue("managerTShirtSize", nextSize);
                   if (!String(nextSize || "").trim()) {
+                    formik.setFieldValue("managerTShirtQuantity", 0);
+                  } else if (!Number(formik.values.managerTShirtQuantity)) {
                     formik.setFieldValue("managerTShirtQuantity", 1);
                   }
                 }}
@@ -1193,7 +1217,7 @@ const AddTeam = () => {
                   const next = Math.floor(Number(digits));
                   formik.setFieldValue(
                     "managerTShirtQuantity",
-                    Number.isFinite(next) ? Math.max(1, next) : 1,
+                    Number.isFinite(next) ? Math.max(0, next) : 0,
                   );
                 }}
                 onBlur={(event) => {
@@ -1202,7 +1226,10 @@ const AddTeam = () => {
                     formik.values.managerTShirtQuantity === "" ||
                     !Number.isFinite(Number(formik.values.managerTShirtQuantity))
                   ) {
-                    formik.setFieldValue("managerTShirtQuantity", 1);
+                    formik.setFieldValue(
+                      "managerTShirtQuantity",
+                      String(formik.values.managerTShirtSize || "").trim() ? 1 : 0,
+                    );
                   }
                 }}
                 error={
@@ -1214,6 +1241,27 @@ const AddTeam = () => {
                   formik.errors.managerTShirtQuantity
                 }
               />
+            </div>
+
+            <div className="flex items-center justify-between gap-2 pt-1">
+              <p className="text-sm font-semibold text-ink">Coach</p>
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={formik.isSubmitting}
+                onClick={() => {
+                  formik.setValues((prev) => ({
+                    ...prev,
+                    coachName: "",
+                    coachNumber: "",
+                    coachGender: "",
+                    coachTShirtSize: "",
+                    coachTShirtQuantity: 0,
+                  }));
+                }}
+              >
+                Reset
+              </Button>
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">
@@ -1271,6 +1319,8 @@ const AddTeam = () => {
                   const nextSize = event.target.value;
                   formik.setFieldValue("coachTShirtSize", nextSize);
                   if (!String(nextSize || "").trim()) {
+                    formik.setFieldValue("coachTShirtQuantity", 0);
+                  } else if (!Number(formik.values.coachTShirtQuantity)) {
                     formik.setFieldValue("coachTShirtQuantity", 1);
                   }
                 }}
@@ -1304,7 +1354,7 @@ const AddTeam = () => {
                   const next = Math.floor(Number(digits));
                   formik.setFieldValue(
                     "coachTShirtQuantity",
-                    Number.isFinite(next) ? Math.max(1, next) : 1,
+                    Number.isFinite(next) ? Math.max(0, next) : 0,
                   );
                 }}
                 onBlur={(event) => {
@@ -1313,7 +1363,10 @@ const AddTeam = () => {
                     formik.values.coachTShirtQuantity === "" ||
                     !Number.isFinite(Number(formik.values.coachTShirtQuantity))
                   ) {
-                    formik.setFieldValue("coachTShirtQuantity", 1);
+                    formik.setFieldValue(
+                      "coachTShirtQuantity",
+                      String(formik.values.coachTShirtSize || "").trim() ? 1 : 0,
+                    );
                   }
                 }}
                 error={
