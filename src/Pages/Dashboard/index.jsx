@@ -17,6 +17,7 @@ import EmojiEventsOutlinedIcon from "@mui/icons-material/EmojiEventsOutlined";
 import { PageShell } from "../../Component/layout";
 import { PageHeader, StatCard } from "../../Component/UI";
 import { getDashboardSummary } from "../../util/dashboardApi";
+import { listTeams } from "../../util/teamApi";
 import {
   canAccessTravel,
   canAccessVisitors,
@@ -33,6 +34,18 @@ const formatCount = (value, loading) => {
   if (typeof value !== "number" || Number.isNaN(value)) return "—";
   return String(value);
 };
+
+const countTeamOthers = (teams = []) =>
+  (Array.isArray(teams) ? teams : []).reduce((sum, team) => {
+    const hasManager = Boolean(
+      String(team?.managerName || team?.contactPersonName || "").trim(),
+    );
+    const hasCoach = Boolean(String(team?.coachName || "").trim());
+    const caretakerCount = Array.isArray(team?.caretakers)
+      ? team.caretakers.filter((item) => String(item?.name || "").trim()).length
+      : 0;
+    return sum + (hasManager ? 1 : 0) + (hasCoach ? 1 : 0) + caretakerCount;
+  }, 0);
 
 const Dashboard = () => {
   const navigate = useNavigate();
@@ -55,6 +68,7 @@ const Dashboard = () => {
   };
   const [counts, setCounts] = useState({
     players: null,
+    playerOthers: null,
     teams: null,
     events: null,
     accommodations: null,
@@ -75,6 +89,7 @@ const Dashboard = () => {
       if (!visitorAccess && !travelAccess && !sports) {
         setCounts({
           players: null,
+          playerOthers: null,
           teams: null,
           events: null,
           accommodations: null,
@@ -97,8 +112,35 @@ const Dashboard = () => {
         const toCount = (value) =>
           value === null || value === undefined ? null : Number(value) || 0;
         const types = data.visitorTypes || {};
+        let playerOthers = toCount(data.playerOthers);
+        if (staff && playerOthers === null) {
+          try {
+            const first = await listTeams({ page: 1, limit: 1000 });
+            if (cancelled) return;
+            const allTeams = [...(first?.data || [])];
+            const totalTeams = Number(first?.total) || allTeams.length;
+            const totalPages = Math.ceil(totalTeams / 1000);
+            if (totalPages > 1) {
+              const rest = await Promise.all(
+                Array.from({ length: totalPages - 1 }, (_, i) =>
+                  listTeams({ page: i + 2, limit: 1000 }),
+                ),
+              );
+              if (cancelled) return;
+              rest.forEach((pageRes) => {
+                if (Array.isArray(pageRes?.data)) {
+                  allTeams.push(...pageRes.data);
+                }
+              });
+            }
+            playerOthers = countTeamOthers(allTeams);
+          } catch {
+            playerOthers = null;
+          }
+        }
         setCounts({
           players: toCount(data.players),
+          playerOthers,
           teams: toCount(data.teams),
           events: toCount(data.events),
           accommodations: toCount(data.accommodations),
@@ -119,6 +161,7 @@ const Dashboard = () => {
         if (!cancelled) {
           setCounts({
             players: null,
+            playerOthers: null,
             teams: null,
             events: null,
             accommodations: null,
@@ -140,18 +183,27 @@ const Dashboard = () => {
     return () => {
       cancelled = true;
     };
-  }, [visitorAccess, travelAccess, sports]);
+  }, [staff, visitorAccess, travelAccess, sports]);
 
   const summary = useMemo(() => {
     const cards = [];
 
     if (staff) {
+      const totalPlayersAndOthers =
+        counts.players !== null && counts.playerOthers !== null
+          ? counts.players + counts.playerOthers
+          : counts.players;
       cards.push(
         {
-          title: "Players",
-          value: formatCount(counts.players, loading),
+          title: "Players + Others",
+          value: formatCount(totalPlayersAndOthers, loading),
           icon: SportsSoccerOutlinedIcon,
           onClick: () => navigate("/players"),
+          wide: true,
+          breakdown: [
+            { label: "Player", value: formatCount(counts.players, loading) },
+            { label: "Other", value: formatCount(counts.playerOthers, loading) },
+          ],
         },
         {
           title: "Teams",
@@ -236,12 +288,12 @@ const Dashboard = () => {
       const visitorBreakdown = hideVisitorBreakdown
         ? undefined
         : [
-            { label: "Samaj", value: formatCount(visitorTypes.SAMAJ, loading) },
-            {
-              label: "Mahila",
-              value: formatCount(visitorTypes.MAHILASANGH, loading),
-            },
-          ];
+          { label: "Samaj", value: formatCount(visitorTypes.SAMAJ, loading) },
+          {
+            label: "Mahila",
+            value: formatCount(visitorTypes.MAHILASANGH, loading),
+          },
+        ];
       if (visitorBreakdown && !visitorsOnly) {
         visitorBreakdown.push({
           label: "Yuvasangh",

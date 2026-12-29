@@ -236,11 +236,15 @@ export const regionQueryValues = (codes = []) => {
   return [...new Set(values)];
 };
 
-export const REGION_OPTIONS = Object.values(REGION_DATA).map((region) => ({
-  value: region.code,
-  name: region.label,
-  label: region.label,
-}));
+export const REGION_OPTIONS = Object.values(REGION_DATA)
+  .map((region) => ({
+    value: region.code,
+    name: region.label,
+    label: region.label,
+  }))
+  .sort((a, b) =>
+    a.label.localeCompare(b.label, undefined, { sensitivity: "base" }),
+  );
 
 export const COUNCIL_OPTIONS = Object.values(COUNCIL_DATA).map((council) => ({
   value: council.name,
