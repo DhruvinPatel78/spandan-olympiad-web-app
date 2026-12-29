@@ -2563,9 +2563,21 @@ export const TEAM_EXPORT_COLUMNS = [
   { header: "Accommodation note", key: "accommodationNote", minWidth: 18 },
 ];
 
+const compareTeamRegionThenName = (a, b) => {
+  const regionCompare = String(getRegionLabel(a?.region) || a?.region || "").localeCompare(
+    String(getRegionLabel(b?.region) || b?.region || ""),
+    undefined,
+    { sensitivity: "base" },
+  );
+  if (regionCompare) return regionCompare;
+  return String(a?.teamName || "").localeCompare(String(b?.teamName || ""), undefined, {
+    sensitivity: "base",
+  });
+};
+
 /**
- * Groups teams by sport (sorted alphabetically by sport name, "Other" last)
- * while preserving team ordering within each sport.
+ * Groups teams by sport (sorted alphabetically by sport name, "Other" last).
+ * Teams within each sport are ordered by region name, then team name.
  */
 export const groupTeamsBySport = (teams = []) => {
   const map = new Map();
@@ -2579,12 +2591,17 @@ export const groupTeamsBySport = (teams = []) => {
     map.get(key).teams.push(team);
   });
 
-  return Array.from(map.values()).sort((a, b) => {
-    const aOther = a.sportName.toLowerCase() === "other";
-    const bOther = b.sportName.toLowerCase() === "other";
-    if (aOther !== bOther) return aOther ? 1 : -1;
-    return a.sportName.localeCompare(b.sportName);
-  });
+  return Array.from(map.values())
+    .map((group) => ({
+      ...group,
+      teams: [...group.teams].sort(compareTeamRegionThenName),
+    }))
+    .sort((a, b) => {
+      const aOther = a.sportName.toLowerCase() === "other";
+      const bOther = b.sportName.toLowerCase() === "other";
+      if (aOther !== bOther) return aOther ? 1 : -1;
+      return a.sportName.localeCompare(b.sportName);
+    });
 };
 
 const buildTeamListRow = (team, index) => {
