@@ -221,7 +221,7 @@ const EXPORT_MODULES = {
     listFn: listAccommodations,
     maxRecords: 5000,
     pdfHeader: "bar",
-    pdfOrientation: "landscape",
+    pdfOrientation: "portrait",
   },
 };
 
@@ -398,24 +398,12 @@ export const runBulkExport = async ({
       },
     );
     throwIfAborted(signal);
-    report("Fetching members");
-    const members = await fetchAllPages(
-      (params = {}) => listSportsConvenors(params),
-      regionParams,
-      {
-        signal,
-        onProgress: (done, total) => report("Fetching members", done, total),
-      },
-    );
-    throwIfAborted(signal);
 
     if (accommodationGrouping === "region") {
-      const regionReport = buildAccommodationRegionReport(rows, teams, visitors, {
-        members,
-      });
+      const regionReport = buildAccommodationRegionReport(rows, teams, visitors);
       if (!regionReport.listRows.length) {
         throw new Error(
-          "No players, members, convenors, or visitors are staying at these accommodations.",
+          "No players, members, or visitors are staying at these accommodations.",
         );
       }
       const regionFileBase = `Accommodations_Region_Wise_${
@@ -458,12 +446,7 @@ export const runBulkExport = async ({
       return { fileName, count: rows.length };
     }
 
-    const accommodationReport = buildAccommodationReport(
-      rows,
-      teams,
-      visitors,
-      { members },
-    );
+    const accommodationReport = buildAccommodationReport(rows, teams, visitors);
 
     if (isPdf) {
       const { exportAccommodationReportToPDF } = await import("./exportPDF");

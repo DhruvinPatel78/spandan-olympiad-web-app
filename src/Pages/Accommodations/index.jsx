@@ -64,6 +64,10 @@ import { formatTravelTime } from "../../util/travelUtils";
 import { REGION_OPTIONS, regionQueryValues } from "../../util/locationOptions";
 import { useExportRegistration } from "../../util/export/exportContext";
 import {
+  ACCOMMODATION_EXPORT_COLUMNS,
+  ACCOMMODATION_OTHER_COLUMNS,
+  ACCOMMODATION_TEAM_COLUMNS,
+  ACCOMMODATION_VISITOR_COLUMNS,
   accommodationSectionMeta,
   buildAccommodationReport,
   buildTeamRecord,
@@ -666,16 +670,19 @@ const Accommodations = () => {
       render: (row) => Number(row.memberCount) || 0,
     },
     {
-      key: "convenorCount",
-      label: "Convenors",
-      align: "right",
-      render: (row) => Number(row.convenorCount ?? row.otherCount) || 0,
-    },
-    {
       key: "visitorCount",
       label: "Visitors",
       align: "right",
       render: (row) => Number(row.visitorCount) || 0,
+    },
+    {
+      key: "stayTotal",
+      label: "Total",
+      align: "right",
+      render: (row) =>
+        (Number(row.playerCount) || 0) +
+        (Number(row.memberCount) || 0) +
+        (Number(row.visitorCount) || 0),
     },
     {
       key: "action",
@@ -1418,13 +1425,6 @@ const Accommodations = () => {
                   value: Number(viewRow.memberCount) || linkedStaff.length || 0,
                 },
                 {
-                  label: "Convenors",
-                  value:
-                    Number(viewRow.convenorCount ?? viewRow.otherCount) ||
-                    linkedMembers.length ||
-                    0,
-                },
-                {
                   label: "Visitors linked",
                   value:
                     Number(viewRow.visitorCount) || linkedVisitors.length || 0,
@@ -1435,25 +1435,34 @@ const Accommodations = () => {
         prepareExport={async () => {
           if (!viewRow?.id) return { extraTables: [] };
           const region = appliedRegionRef.current || undefined;
-          const [visitorsRes, othersRes, membersRes] = await Promise.all([
-            listVisitors({ accommodation: viewRow.id, region, limit: 100 }),
-            listAccommodationOthers(viewRow.id, { region }),
-            listSportsConvenors({
+          const visitors = [];
+          let page = 1;
+          let total = Infinity;
+          while (visitors.length < total) {
+            const visitorsRes = await listVisitors({
               accommodation: viewRow.id,
               region,
+              page,
               limit: 100,
-            }),
-          ]);
+            });
+            const batch = Array.isArray(visitorsRes?.data) ? visitorsRes.data : [];
+            visitors.push(...batch);
+            const reportedTotal = Number(visitorsRes?.total);
+            total = Number.isFinite(reportedTotal) ? reportedTotal : visitors.length;
+            if (!batch.length || batch.length < 100) break;
+            page += 1;
+          }
+          const othersRes = await listAccommodationOthers(viewRow.id, { region });
           const report = buildAccommodationReport(
             [viewRow],
             [],
-            Array.isArray(visitorsRes?.data) ? visitorsRes.data : [],
+            visitors,
             {
               others: Array.isArray(othersRes?.data) ? othersRes.data : [],
-              convenors: Array.isArray(membersRes?.data) ? membersRes.data : [],
             },
           );
           return {
+            accommodationReport: report,
             extraTables: report.sections.map((section) => {
               const meta = accommodationSectionMeta(section.kind);
               const count = section.rows.length;
@@ -1467,6 +1476,30 @@ const Accommodations = () => {
               };
             }),
           };
+        }}
+        exportPdf={async (payload) => {
+          const report = payload?.meta?.accommodationReport;
+          if (!report?.listRows?.length) {
+            throw new Error("There are no accommodations to export.");
+          }
+          const { exportAccommodationReportToPDF } = await import(
+            "../../util/export/exportPDF"
+          );
+          const name = viewRow?.name || "Accommodation";
+          await exportAccommodationReportToPDF({
+            listColumns: ACCOMMODATION_EXPORT_COLUMNS,
+            listRows: report.listRows,
+            teamColumns: ACCOMMODATION_TEAM_COLUMNS,
+            otherColumns: ACCOMMODATION_OTHER_COLUMNS,
+            visitorColumns: ACCOMMODATION_VISITOR_COLUMNS,
+            sections: report.sections,
+            subtitle: `${name} • 1 Accommodation`,
+            listTitle: "Accommodations",
+            sectionTitlePrefix: "Accommodation",
+            headerVariant: "bar",
+            orientation: "portrait",
+            fileBase: name,
+          });
         }}
         tabs={[
           {
