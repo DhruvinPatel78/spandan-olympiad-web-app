@@ -31,6 +31,7 @@ import {
   VisitorMobileCard,
   OtherAccommodationModal,
   OtherStayMobileCard,
+  SportsConvenorMobileCard,
 } from "../../Component/UI";
 import {
   addAccommodation,
@@ -41,6 +42,10 @@ import {
 } from "../../util/accommodationApi";
 import { getTeam, listTeams } from "../../util/teamApi";
 import { listVisitors } from "../../util/visitorApi";
+import {
+  listSportsConvenors,
+  setSportsConvenorAccommodation,
+} from "../../util/sportsConvenorApi";
 import { listPlayers } from "../../util/playerApi";
 import { invalidateCache } from "../../util/apiCache";
 import { canManageAccommodation } from "../../util/roles";
@@ -195,6 +200,10 @@ const Accommodations = () => {
   const [linkedVisitorsLoading, setLinkedVisitorsLoading] = useState(false);
   const [linkedOthers, setLinkedOthers] = useState([]);
   const [linkedOthersLoading, setLinkedOthersLoading] = useState(false);
+  const [linkedMembers, setLinkedMembers] = useState([]);
+  const [linkedMembersLoading, setLinkedMembersLoading] = useState(false);
+  const [linkedMemberQ, setLinkedMemberQ] = useState("");
+  const [accommodationMember, setAccommodationMember] = useState(null);
   const [linkedTeamQ, setLinkedTeamQ] = useState("");
   const [linkedVisitorQ, setLinkedVisitorQ] = useState("");
   const [linkedTeamView, setLinkedTeamView] = useState(null);
@@ -281,7 +290,14 @@ const Accommodations = () => {
         });
         const others = Array.isArray(res?.data) ? res.data : [];
         setLinkedOthers(others);
-        syncLinkCounts(accommodationId, { otherCount: others.length });
+        const playerCount = others.filter(
+          (person) => person.kind === "player" || person.role === "player",
+        ).length;
+        syncLinkCounts(accommodationId, {
+          playerCount,
+          memberCount: others.length - playerCount,
+          teamCount: others.length,
+        });
       } catch (err) {
         setLinkedOthers([]);
         setError(err.response?.data?.message || "Could not load others.");
@@ -314,6 +330,33 @@ const Accommodations = () => {
     }
   }, []);
 
+  const loadLinkedMembers = useCallback(async (accommodationId, search = "") => {
+    if (!accommodationId) {
+      setLinkedMembers([]);
+      return;
+    }
+    setLinkedMembersLoading(true);
+    try {
+      const res = await listSportsConvenors({
+        accommodation: accommodationId,
+        region: appliedRegionRef.current || undefined,
+        q: search || undefined,
+        limit: 100,
+      });
+      const members = Array.isArray(res?.data) ? res.data : [];
+      setLinkedMembers(members);
+      syncLinkCounts(accommodationId, {
+        convenorCount: Number(res?.total) || members.length,
+        otherCount: Number(res?.total) || members.length,
+      });
+    } catch (err) {
+      setLinkedMembers([]);
+      setError(err.response?.data?.message || "Could not load linked members.");
+    } finally {
+      setLinkedMembersLoading(false);
+    }
+  }, [syncLinkCounts]);
+
   const loadLinkedVisitors = useCallback(async (accommodationId, search = "") => {
     if (!accommodationId) {
       setLinkedVisitors([]);
@@ -344,25 +387,24 @@ const Accommodations = () => {
         setLinkedTeams([]);
         setLinkedVisitors([]);
         setLinkedOthers([]);
+        setLinkedMembers([]);
         return;
       }
       loadLinkedOthers(accommodationId);
-      setLinkedTeamsLoading(true);
+      loadLinkedMembers(accommodationId);
       setLinkedVisitorsLoading(true);
       try {
         const region = appliedRegionRef.current || undefined;
-        const [teamsRes, visitorsRes] = await Promise.all([
-          listTeams({ accommodation: accommodationId, region, limit: 100 }),
-          listVisitors({ accommodation: accommodationId, region, limit: 100 }),
-        ]);
-        const teams = Array.isArray(teamsRes?.data) ? teamsRes.data : [];
+        const visitorsRes = await listVisitors({
+          accommodation: accommodationId,
+          region,
+          limit: 100,
+        });
         const visitors = Array.isArray(visitorsRes?.data)
           ? visitorsRes.data
           : [];
-        setLinkedTeams(teams);
         setLinkedVisitors(visitors);
         syncLinkCounts(accommodationId, {
-          teamCount: Number(teamsRes?.total) || teams.length,
           visitorCount: Number(visitorsRes?.total) || visitors.length,
         });
       } catch (err) {
@@ -377,7 +419,7 @@ const Accommodations = () => {
         setLinkedVisitorsLoading(false);
       }
     },
-    [loadLinkedOthers, syncLinkCounts],
+    [loadLinkedMembers, loadLinkedOthers, syncLinkCounts],
   );
 
   const resetLinkedTeamSearch = () => {
@@ -612,16 +654,22 @@ const Accommodations = () => {
         ),
     },
     {
-      key: "teamCount",
-      label: "Teams",
+      key: "playerCount",
+      label: "Players",
       align: "right",
-      render: (row) => Number(row.teamCount) || 0,
+      render: (row) => Number(row.playerCount) || 0,
     },
     {
-      key: "otherCount",
-      label: "Others",
+      key: "memberCount",
+      label: "Members",
       align: "right",
-      render: (row) => Number(row.otherCount) || 0,
+      render: (row) => Number(row.memberCount) || 0,
+    },
+    {
+      key: "convenorCount",
+      label: "Convenors",
+      align: "right",
+      render: (row) => Number(row.convenorCount ?? row.otherCount) || 0,
     },
     {
       key: "visitorCount",
@@ -865,7 +913,7 @@ const Accommodations = () => {
     },
     {
       key: "name",
-      label: "Member Name",
+      label: "Name",
       cardTitle: true,
       render: (row) => row.name || "—",
     },
@@ -996,14 +1044,105 @@ const Accommodations = () => {
     </div>
   );
 
-  const linkedOthersContent = (
+  const linkedMemberColumns = [
+    {
+      key: "name",
+      label: "Name",
+      cardTitle: true,
+      render: (row) => row.name || "—",
+    },
+    {
+      key: "region",
+      label: "Region",
+      render: (row) => getRegionLabel(row.region) || row.region || "—",
+    },
+    {
+      key: "designation",
+      label: "Designation",
+      render: (row) => row.designation || "—",
+    },
+    {
+      key: "contactNumber",
+      label: "Contact Number",
+      render: (row) => row.contactNumber || "—",
+    },
+    {
+      key: "accommodationNote",
+      label: "Accommodation note",
+      render: (row) => row.accommodationNote || "—",
+    },
+    {
+      key: "action",
+      label: "Action",
+      align: "right",
+      cardRole: "action",
+      render: (row) =>
+        canManageLodging ? (
+          <TableActions onAccommodation={() => setAccommodationMember(row)} />
+        ) : null,
+    },
+  ];
+
+  const linkedMembersContent = (
+    <div className="min-w-0">
+      <LinkedSearch
+        placeholder="Search convenors"
+        value={linkedMemberQ}
+        onChange={(e) => {
+          const next = e.target.value;
+          setLinkedMemberQ(next);
+          if (!next.trim()) loadLinkedMembers(viewRow?.id, "");
+        }}
+        onApply={() => {
+          if (!linkedMemberQ.trim()) {
+            setLinkedMemberQ("");
+            loadLinkedMembers(viewRow?.id, "");
+            return;
+          }
+          loadLinkedMembers(viewRow?.id, linkedMemberQ);
+        }}
+        onReset={() => {
+          setLinkedMemberQ("");
+          if (viewRow?.id) loadLinkedMembers(viewRow.id, "");
+        }}
+      />
+      <DataTable
+        columns={linkedMemberColumns}
+        rows={linkedMembers}
+        loading={linkedMembersLoading}
+        loadingText="Loading members..."
+        emptyText="No convenors linked to this accommodation."
+        renderMobileCard={(row) => (
+          <SportsConvenorMobileCard
+            convenor={row}
+            onView={() => {}}
+            onAccommodation={
+              canManageLodging ? () => setAccommodationMember(row) : undefined
+            }
+          />
+        )}
+      />
+    </div>
+  );
+
+  const linkedPlayers = linkedOthers.filter(
+    (person) => person.kind === "player" || person.role === "player",
+  );
+  const linkedStaff = linkedOthers.filter(
+    (person) => person.kind !== "player" && person.role !== "player",
+  );
+  const linkedPlayerColumns = linkedOtherColumns.filter(
+    (column) => column.key !== "role",
+  );
+
+  const renderStayTable = (rows, columns, emptyText, loadingText) => (
     <div className="min-w-0">
       <DataTable
-        columns={linkedOtherColumns}
-        rows={linkedOthers}
+        columns={columns}
+        rows={rows}
         loading={linkedOthersLoading}
-        loadingText="Loading others..."
-        emptyText="No managers, coaches, caretakers, or players staying here separately."
+        loadingText={loadingText}
+        emptyText={emptyText}
         renderMobileCard={(row) => (
           <OtherStayMobileCard
             member={row}
@@ -1271,12 +1410,19 @@ const Accommodations = () => {
             ? [
                 ...viewExportItems,
                 {
-                  label: "Teams linked",
-                  value: Number(viewRow.teamCount) || linkedTeams.length || 0,
+                  label: "Players",
+                  value: Number(viewRow.playerCount) || linkedPlayers.length || 0,
                 },
                 {
-                  label: "Others",
-                  value: Number(viewRow.otherCount) || linkedOthers.length || 0,
+                  label: "Members",
+                  value: Number(viewRow.memberCount) || linkedStaff.length || 0,
+                },
+                {
+                  label: "Convenors",
+                  value:
+                    Number(viewRow.convenorCount ?? viewRow.otherCount) ||
+                    linkedMembers.length ||
+                    0,
                 },
                 {
                   label: "Visitors linked",
@@ -1289,16 +1435,23 @@ const Accommodations = () => {
         prepareExport={async () => {
           if (!viewRow?.id) return { extraTables: [] };
           const region = appliedRegionRef.current || undefined;
-          const [teamsRes, visitorsRes, othersRes] = await Promise.all([
-            listTeams({ accommodation: viewRow.id, region, limit: 100 }),
+          const [visitorsRes, othersRes, membersRes] = await Promise.all([
             listVisitors({ accommodation: viewRow.id, region, limit: 100 }),
             listAccommodationOthers(viewRow.id, { region }),
+            listSportsConvenors({
+              accommodation: viewRow.id,
+              region,
+              limit: 100,
+            }),
           ]);
           const report = buildAccommodationReport(
             [viewRow],
-            Array.isArray(teamsRes?.data) ? teamsRes.data : [],
+            [],
             Array.isArray(visitorsRes?.data) ? visitorsRes.data : [],
-            { others: Array.isArray(othersRes?.data) ? othersRes.data : [] },
+            {
+              others: Array.isArray(othersRes?.data) ? othersRes.data : [],
+              convenors: Array.isArray(membersRes?.data) ? membersRes.data : [],
+            },
           );
           return {
             extraTables: report.sections.map((section) => {
@@ -1306,8 +1459,7 @@ const Accommodations = () => {
               const count = section.rows.length;
               return {
                 sheetName: meta.label,
-                title:
-                  section.kind === "others" ? "Others" : `${meta.label} linked`,
+                title: `${meta.label} linked`,
                 subtitle: `${count} ${count === 1 ? meta.one : meta.many}`,
                 columns: meta.columns,
                 rows: section.rows,
@@ -1318,28 +1470,56 @@ const Accommodations = () => {
         }}
         tabs={[
           {
-            id: "teams",
+            id: "players",
             label: (
               <CountTabLabel
-                label="Teams"
-                count={Number(viewRow?.teamCount) || linkedTeams.length}
-              />
-            ),
-            content: linkedTeamsContent,
-          },
-          {
-            id: "others",
-            label: (
-              <CountTabLabel
-                label="Others"
+                label="Players"
                 count={
                   linkedOthersLoading
-                    ? Number(viewRow?.otherCount) || 0
-                    : linkedOthers.length
+                    ? Number(viewRow?.playerCount) || 0
+                    : linkedPlayers.length
                 }
               />
             ),
-            content: linkedOthersContent,
+            content: renderStayTable(
+              linkedPlayers,
+              linkedPlayerColumns,
+              "No players staying here.",
+              "Loading players...",
+            ),
+          },
+          {
+            id: "members",
+            label: (
+              <CountTabLabel
+                label="Members"
+                count={
+                  linkedOthersLoading
+                    ? Number(viewRow?.memberCount) || 0
+                    : linkedStaff.length
+                }
+              />
+            ),
+            content: renderStayTable(
+              linkedStaff,
+              linkedOtherColumns,
+              "No managers, coaches, or caretakers staying here.",
+              "Loading members...",
+            ),
+          },
+          {
+            id: "convenors",
+            label: (
+              <CountTabLabel
+                label="Convenors"
+                count={
+                  linkedMembersLoading
+                    ? Number(viewRow?.convenorCount ?? viewRow?.otherCount) || 0
+                    : linkedMembers.length
+                }
+              />
+            ),
+            content: linkedMembersContent,
           },
           {
             id: "visitors",
@@ -1452,6 +1632,18 @@ const Accommodations = () => {
             onClose={() => setAccommodationOther(null)}
             onSuccess={() => {
               if (viewRow?.id) loadLinkedOthers(viewRow.id);
+              loadAccommodations(q);
+            }}
+          />
+
+          <VisitorAccommodationModal
+            open={Boolean(accommodationMember)}
+            visitor={accommodationMember}
+            noun="member"
+            saveOne={setSportsConvenorAccommodation}
+            onClose={() => setAccommodationMember(null)}
+            onSuccess={() => {
+              if (viewRow?.id) loadLinkedMembers(viewRow.id, linkedMemberQ);
               loadAccommodations(q);
             }}
           />

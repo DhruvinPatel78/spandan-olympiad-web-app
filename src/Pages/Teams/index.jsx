@@ -47,6 +47,7 @@ import {
   buildTeamRecord,
   formatTShirtLabel,
 } from "../../util/export/exportRecords";
+import { teamAccommodationSummary } from "../../util/teamAccommodation";
 import usePagination, {
   DEFAULT_PAGE_SIZE,
   getListSeed,
@@ -515,16 +516,13 @@ const Teams = () => {
       key: "accommodation",
       label: "Accommodation",
       render: (row) => {
-        const name = row.hasAccommodation
-          ? row.accommodation?.name || "Yes"
-          : "";
-        const note = row.hasAccommodation ? row.accommodationNote : "";
-        if (!name && !note) return "—";
+        const summary = teamAccommodationSummary(row);
+        if (!summary.label && !summary.note) return "—";
         return (
           <div>
-            <div>{name || "—"}</div>
-            {note ? (
-              <div className="text-xs text-ink-muted">{note}</div>
+            <div>{summary.label || "—"}</div>
+            {summary.note ? (
+              <div className="text-xs text-ink-muted">{summary.note}</div>
             ) : null}
           </div>
         );

@@ -15,6 +15,7 @@ export default function SportsConvenorMobileCard({
   selected = false,
   onToggleSelect,
   onView,
+  onAccommodation,
   onEdit,
   onDelete,
 }) {
@@ -63,12 +64,20 @@ export default function SportsConvenorMobileCard({
               ? Number(convenor.tShirtQuantity)
               : "—"}
           </Field>
+          <Field label="Accommodation">
+            {convenor?.hasAccommodation
+              ? [convenor?.accommodation?.name || "Yes", convenor?.accommodationNote]
+                  .filter(Boolean)
+                  .join(" · ")
+              : "—"}
+          </Field>
         </div>
       </div>
 
       <div className="flex justify-end border-t border-line px-3 py-2">
         <TableActions
           onView={onView}
+          onAccommodation={onAccommodation}
           onEdit={isAdmin ? onEdit : undefined}
           onDelete={isAdmin ? onDelete : undefined}
         />

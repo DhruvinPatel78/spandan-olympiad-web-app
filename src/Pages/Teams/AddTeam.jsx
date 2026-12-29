@@ -3,7 +3,6 @@ import { useNavigate, useParams } from "react-router-dom";
 import { useSelector } from "react-redux";
 import { useFormik } from "formik";
 import * as Yup from "yup";
-import Switch from "@mui/material/Switch";
 import AddIcon from "@mui/icons-material/Add";
 import CloseIcon from "@mui/icons-material/Close";
 import { PageShell } from "../../Component/layout";
@@ -23,7 +22,6 @@ import {
   TeamPlayerPickerModal,
 } from "../../Component/UI";
 import { deleteImage, uploadImage } from "../../util/imageApi";
-import { getAllAccommodations } from "../../util/accommodationApi";
 import { getAllSports } from "../../util/sportApi";
 import { listPlayers } from "../../util/playerApi";
 import { addTeam, getTeam, updateTeam } from "../../util/teamApi";
@@ -153,7 +151,6 @@ const AddTeam = () => {
 
   const [loadingTeam, setLoadingTeam] = useState(isEdit);
   const [sports, setSports] = useState([]);
-  const [accommodations, setAccommodations] = useState([]);
   const [error, setError] = useState("");
   const [photo, setPhoto] = useState(emptyFileRef);
   const [photoHd, setPhotoHd] = useState(emptyFileRef);
@@ -331,11 +328,6 @@ const AddTeam = () => {
         teamType: values.teamType,
         sport: values.sport,
         sponsor: values.sponsor.trim(),
-        hasAccommodation: values.hasAccommodation,
-        accommodation: values.hasAccommodation ? values.accommodation : null,
-        accommodationNote: values.hasAccommodation
-          ? values.accommodationNote.trim()
-          : "",
         region: values.region.trim(),
         council: values.council.trim(),
         captain: playerDisplayName(captainPlayer),
@@ -538,36 +530,6 @@ const AddTeam = () => {
       cancelled = true;
     };
   }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    const loadAccommodations = async () => {
-      try {
-        const res = await getAllAccommodations();
-        if (cancelled) return;
-        setAccommodations(Array.isArray(res) ? res : res?.data || []);
-      } catch (err) {
-        if (!cancelled) {
-          setError(
-            err.response?.data?.message || "Could not load accommodations.",
-          );
-        }
-      }
-    };
-    loadAccommodations();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const accommodationOptions = useMemo(
-    () =>
-      accommodations.map((item) => ({
-        value: String(item.id),
-        label: item.name,
-      })),
-    [accommodations],
-  );
 
   const sportOptions = useMemo(
     () =>
@@ -981,61 +943,10 @@ const AddTeam = () => {
               />
             </div>
 
-            <div className="flex flex-col gap-3 rounded-2xl border border-line bg-surface-muted/60 p-3">
-              <label className="inline-flex items-center gap-2 text-sm text-ink">
-                <Switch
-                  checked={formik.values.hasAccommodation}
-                  onChange={(event) => {
-                    const enabled = event.target.checked;
-                    formik.setValues((values) => ({
-                      ...values,
-                      hasAccommodation: enabled,
-                      accommodation: enabled ? values.accommodation : "",
-                      accommodationNote: enabled ? values.accommodationNote : "",
-                    }));
-                  }}
-                  disabled={formik.isSubmitting}
-                  size="small"
-                  color="primary"
-                />
-                Accommodation
-              </label>
-
-              {formik.values.hasAccommodation ? (
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <CustomAutocomplete
-                    label="Select accommodation"
-                    name="accommodation"
-                    placeholder="Select accommodation"
-                    value={formik.values.accommodation}
-                    options={accommodationOptions}
-                    onChange={(next) => {
-                      formik.setFieldValue("accommodation", next);
-                      formik.setFieldTouched("accommodation", true, false);
-                    }}
-                    onBlur={formik.handleBlur}
-                    error={
-                      formik.touched.accommodation &&
-                      formik.errors.accommodation
-                    }
-                    helperText={
-                      formik.touched.accommodation &&
-                      formik.errors.accommodation
-                    }
-                    noOptionsText="No accommodations. Add one from Teams > Accommodations."
-                  />
-                  <CustomInput
-                    label="Accommodation note"
-                    name="accommodationNote"
-                    value={formik.values.accommodationNote}
-                    onChange={formik.handleChange}
-                    onBlur={formik.handleBlur}
-                    multiline
-                    rows={3}
-                  />
-                </div>
-              ) : null}
-            </div>
+            <p className="rounded-2xl border border-line bg-surface-muted/60 px-3 py-2.5 text-sm text-ink-muted">
+              Set accommodation from the Teams listing for each player, manager,
+              coach, and caretaker.
+            </p>
             <div className="flex flex-col gap-3">
               <div className="flex items-center justify-between gap-2">
                 <p className="text-[13px] font-medium text-ink-muted">
