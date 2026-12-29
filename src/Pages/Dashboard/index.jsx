@@ -17,11 +17,13 @@ import EmojiEventsOutlinedIcon from "@mui/icons-material/EmojiEventsOutlined";
 import { PageShell } from "../../Component/layout";
 import { PageHeader, StatCard } from "../../Component/UI";
 import { getDashboardSummary } from "../../util/dashboardApi";
+import { getAllAccommodations } from "../../util/accommodationApi";
 import { listTeams } from "../../util/teamApi";
 import {
   canAccessTravel,
   canAccessVisitors,
   canManageAccommodation,
+  canViewAccommodations,
   isAdmin as roleIsAdmin,
   isSamaj as roleIsSamaj,
   isSports as roleIsSports,
@@ -53,6 +55,7 @@ const Dashboard = () => {
   const role = user?.role || user?.userType;
   const staff = isStaff(role);
   const lodging = canManageAccommodation(role);
+  const viewAccommodations = canViewAccommodations(role);
   const visitorsOnly = roleIsSamaj(role);
   const hideVisitorBreakdown = roleIsTravel(role);
   const visitorAccess = canAccessVisitors(role);
@@ -138,12 +141,24 @@ const Dashboard = () => {
             playerOthers = null;
           }
         }
+        let accommodations = toCount(data.accommodations);
+        if (viewAccommodations && accommodations === null) {
+          try {
+            const accRes = await getAllAccommodations();
+            if (cancelled) return;
+            accommodations = Array.isArray(accRes?.data)
+              ? accRes.data.length
+              : null;
+          } catch {
+            accommodations = null;
+          }
+        }
         setCounts({
           players: toCount(data.players),
           playerOthers,
           teams: toCount(data.teams),
           events: toCount(data.events),
-          accommodations: toCount(data.accommodations),
+          accommodations,
           visitors: toCount(data.visitors),
           visitorTypes: {
             SAMAJ: toCount(types.SAMAJ),
@@ -183,7 +198,7 @@ const Dashboard = () => {
     return () => {
       cancelled = true;
     };
-  }, [staff, visitorAccess, travelAccess, sports]);
+  }, [staff, viewAccommodations, visitorAccess, travelAccess, sports]);
 
   const summary = useMemo(() => {
     const cards = [];
@@ -248,7 +263,7 @@ const Dashboard = () => {
       });
     }
 
-    if (lodging) {
+    if (viewAccommodations) {
       cards.push({
         title: "Accommodations",
         value: formatCount(counts.accommodations, loading),
@@ -342,6 +357,7 @@ const Dashboard = () => {
     isMobile,
     loading,
     lodging,
+    viewAccommodations,
     navigate,
     sports,
     staff,
