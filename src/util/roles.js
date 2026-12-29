@@ -43,6 +43,10 @@ export const canManageAccommodation = (role) => {
   );
 };
 
+/** Accommodation managers plus Travel (read-only for Travel). */
+export const canViewAccommodations = (role) =>
+  canManageAccommodation(role) || isTravel(role);
+
 /** Teams are read-only for Sports users. */
 export const canViewTeams = (role) =>
   canManageAccommodation(role) || isSports(role);
