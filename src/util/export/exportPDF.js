@@ -2957,8 +2957,11 @@ export const exportAccommodationReportToPDF = async ({
   });
 
   const sectionKinds = {
-    teams: { title: `${sectionTitlePrefix} Teams`, one: "Team", many: "Teams", columns: teamColumns },
-    others: { title: `${sectionTitlePrefix} Others`, one: "Member", many: "Members", columns: otherColumns },
+    players: { title: `${sectionTitlePrefix} Players`, one: "Player", many: "Players", columns: teamColumns },
+    members: { title: `${sectionTitlePrefix} Members`, one: "Member", many: "Members", columns: teamColumns },
+    teams: { title: `${sectionTitlePrefix} Members`, one: "Member", many: "Members", columns: teamColumns },
+    convenors: { title: `${sectionTitlePrefix} Convenors`, one: "Convenor", many: "Convenors", columns: otherColumns },
+    others: { title: `${sectionTitlePrefix} Convenors`, one: "Convenor", many: "Convenors", columns: otherColumns },
     visitors: {
       title: `${sectionTitlePrefix} Visitors`,
       one: "Visitor",

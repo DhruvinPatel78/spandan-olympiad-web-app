@@ -3,6 +3,8 @@ import { useSelector } from "react-redux";
 import { useFormik } from "formik";
 import * as Yup from "yup";
 import AddIcon from "@mui/icons-material/Add";
+import HotelOutlinedIcon from "@mui/icons-material/HotelOutlined";
+import Switch from "@mui/material/Switch";
 import { PageShell } from "../../Component/layout";
 import {
   Button,
@@ -18,16 +20,20 @@ import {
   SearchToolbar,
   SportsConvenorMobileCard,
   TableActions,
+  VisitorAccommodationModal,
 } from "../../Component/UI";
 import {
   addSportsConvenor,
   deleteSportsConvenors,
   listSportsConvenorDesignations,
   listSportsConvenors,
+  setSportsConvenorAccommodation,
+  setSportsConvenorsAccommodation,
   updateSportsConvenor,
 } from "../../util/sportsConvenorApi";
+import { getAllAccommodations } from "../../util/accommodationApi";
 import { getRegionLabel, REGION_OPTIONS } from "../../util/locationOptions";
-import { isStaff } from "../../util/roles";
+import { canManageAccommodation, isStaff } from "../../util/roles";
 import { useExportRegistration } from "../../util/export/exportContext";
 import usePagination, { getListSeed } from "../../util/usePagination";
 import useRowSelection from "../../util/useRowSelection";
@@ -117,12 +123,26 @@ const emptyForm = {
   yskNo: "",
   tShirtSize: "",
   tShirtQuantity: "",
+  hasAccommodation: false,
+  accommodation: "",
+  accommodationNote: "",
 };
+
+const idOf = (value) =>
+  value && typeof value === "object"
+    ? String(value.id || value._id || "")
+    : String(value || "");
+
+const ACCOMMODATION_FILTER_OPTIONS = [
+  { value: "yes", label: "Yes" },
+  { value: "no", label: "No" },
+];
 
 const SportsConvenors = () => {
   const { user: currentUser } = useSelector((state) => state.auth);
   const isAdmin = String(currentUser?.role || "").toLowerCase() === "admin";
   const staff = isStaff(currentUser?.role);
+  const canSetAccommodation = canManageAccommodation(currentUser?.role);
 
   const listSeed = getListSeed(listSportsConvenors);
   const [rows, setRows] = useState(listSeed.rows);
@@ -131,6 +151,9 @@ const SportsConvenors = () => {
   const [q, setQ] = useState("");
   const [regions, setRegions] = useState([]);
   const [designations, setDesignations] = useState([]);
+  const [hasAccommodation, setHasAccommodation] = useState("");
+  const [accommodations, setAccommodations] = useState([]);
+  const [accommodationTargets, setAccommodationTargets] = useState([]);
   const [designationNames, setDesignationNames] = useState([]);
   const [error, setError] = useState("");
   const [appliedParams, setAppliedParams] = useState({});
@@ -162,7 +185,7 @@ const SportsConvenors = () => {
   const loadConvenors = useCallback(
     async (
       search = "",
-      nextFilters = { regions, designations },
+      nextFilters = { regions, designations, hasAccommodation },
       nextPage = pageRef.current,
       nextLimit = limitRef.current,
     ) => {
@@ -170,12 +193,14 @@ const SportsConvenors = () => {
       try {
         const nextRegions = nextFilters.regions || [];
         const nextDesignations = nextFilters.designations || [];
+        const nextAccommodation = nextFilters.hasAccommodation || "";
         const params = {
           q: search || undefined,
           region: nextRegions.length ? nextRegions.join(",") : undefined,
           designation: nextDesignations.length
             ? nextDesignations.join("|")
             : undefined,
+          hasAccommodation: nextAccommodation || undefined,
         };
         const result = await loadPage(
           listSportsConvenors,
@@ -196,10 +221,10 @@ const SportsConvenors = () => {
         setTotal(0);
       }
     },
-    [designations, limitRef, loadPage, pageRef, regions],
+    [designations, hasAccommodation, limitRef, loadPage, pageRef, regions],
   );
 
-  const activeFilters = { regions, designations };
+  const activeFilters = { regions, designations, hasAccommodation };
 
   useEffect(() => {
     loadConvenors();
@@ -219,6 +244,41 @@ const SportsConvenors = () => {
   useEffect(() => {
     loadDesignationNames();
   }, [loadDesignationNames]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const res = await getAllAccommodations();
+        if (!cancelled) {
+          setAccommodations(Array.isArray(res) ? res : res?.data || []);
+        }
+      } catch {
+        if (!cancelled) setAccommodations([]);
+      }
+    };
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const accommodationOptions = useMemo(() => {
+    const list = accommodations.map((item) => ({
+      value: String(item.id),
+      label: item.name,
+    }));
+    const currentId = editingRow?.hasAccommodation
+      ? idOf(editingRow?.accommodation)
+      : "";
+    if (currentId && !list.some((option) => option.value === currentId)) {
+      list.unshift({
+        value: currentId,
+        label: editingRow?.accommodation?.name || "Current accommodation",
+      });
+    }
+    return list;
+  }, [accommodations, editingRow]);
 
   const designationFilterOptions = useMemo(() => {
     const seen = new Set();
@@ -265,6 +325,8 @@ const SportsConvenors = () => {
         .typeError("Enter a valid quantity")
         .min(1, "Minimum quantity is 1")
         .nullable(),
+      accommodation: Yup.string().trim(),
+      accommodationNote: Yup.string(),
     }),
     onSubmit: async (values, { setSubmitting }) => {
       setFormError("");
@@ -281,6 +343,11 @@ const SportsConvenors = () => {
         yskNo: values.yskNo.trim(),
         tShirtSize: values.tShirtSize,
         tShirtQuantity: quantity,
+        hasAccommodation: Boolean(values.hasAccommodation),
+        accommodation: values.hasAccommodation ? values.accommodation || null : null,
+        accommodationNote: values.hasAccommodation
+          ? values.accommodationNote.trim()
+          : "",
       };
       try {
         if (editingRow?.id) {
@@ -329,6 +396,9 @@ const SportsConvenors = () => {
         tShirtSize: row.tShirtSize || "",
         tShirtQuantity:
           Number(row.tShirtQuantity) >= 1 ? Number(row.tShirtQuantity) : "",
+        hasAccommodation: Boolean(row.hasAccommodation),
+        accommodation: row.hasAccommodation ? idOf(row.accommodation) : "",
+        accommodationNote: row.hasAccommodation ? row.accommodationNote || "" : "",
       },
     });
     setFormOpen(true);
@@ -353,7 +423,8 @@ const SportsConvenors = () => {
     setQ("");
     setRegions([]);
     setDesignations([]);
-    loadConvenors("", { regions: [], designations: [] }, 1);
+    setHasAccommodation("");
+    loadConvenors("", { regions: [], designations: [], hasAccommodation: "" }, 1);
   };
 
   const columns = [
@@ -409,12 +480,30 @@ const SportsConvenors = () => {
         Number(row.tShirtQuantity) >= 1 ? Number(row.tShirtQuantity) : "—",
     },
     {
+      key: "accommodation",
+      label: "Accommodation",
+      render: (row) => {
+        const name = row.hasAccommodation ? row.accommodation?.name || "Yes" : "";
+        const note = row.hasAccommodation ? row.accommodationNote : "";
+        if (!name && !note) return "—";
+        return (
+          <div>
+            <div>{name || "Yes"}</div>
+            {note ? <div className="text-xs text-ink-muted">{note}</div> : null}
+          </div>
+        );
+      },
+    },
+    {
       key: "action",
       label: "Action",
       align: "right",
       render: (row) => (
         <TableActions
           onView={() => setViewRow(row)}
+          onAccommodation={
+            canSetAccommodation ? () => setAccommodationTargets([row]) : undefined
+          }
           onEdit={isAdmin ? () => openEdit(row) : undefined}
           onDelete={isAdmin ? () => setDeleteTarget(row) : undefined}
         />
@@ -441,6 +530,18 @@ const SportsConvenors = () => {
               ? Number(viewRow.tShirtQuantity)
               : "—",
         },
+        {
+          label: "Accommodation",
+          value: viewRow.hasAccommodation
+            ? viewRow.accommodation?.name || "Yes"
+            : "—",
+        },
+        ...(viewRow.hasAccommodation && viewRow.accommodation?.address
+          ? [{ label: "Accommodation address", value: viewRow.accommodation.address }]
+          : []),
+        ...(viewRow.hasAccommodation && viewRow.accommodationNote
+          ? [{ label: "Accommodation note", value: viewRow.accommodationNote }]
+          : []),
       ]
     : [];
 
@@ -461,13 +562,24 @@ const SportsConvenors = () => {
       <SearchToolbar
         exportable
         mobileFilterModal
-        activeFilterCount={regions.length + designations.length}
+        activeFilterCount={
+          regions.length + designations.length + (hasAccommodation ? 1 : 0)
+        }
         value={q}
         onChange={(e) => {
           const next = e.target.value;
           setQ(next);
-          if (!next.trim() && regions.length === 0 && designations.length === 0) {
-            loadConvenors("", { regions: [], designations: [] }, 1);
+          if (
+            !next.trim() &&
+            regions.length === 0 &&
+            designations.length === 0 &&
+            !hasAccommodation
+          ) {
+            loadConvenors(
+              "",
+              { regions: [], designations: [], hasAccommodation: "" },
+              1,
+            );
           }
         }}
         onApply={() => loadConvenors(q, activeFilters, 1)}
@@ -493,6 +605,15 @@ const SportsConvenors = () => {
           options={designationFilterOptions}
           noOptionsText="No designations available."
           onChange={(next) => setDesignations(next)}
+        />
+        <CustomSelect
+          label="Accommodation"
+          name="hasAccommodationFilter"
+          value={hasAccommodation}
+          options={ACCOMMODATION_FILTER_OPTIONS}
+          placeholder="All"
+          helperText=""
+          onChange={(event) => setHasAccommodation(event.target.value)}
         />
       </SearchToolbar>
 
@@ -527,10 +648,36 @@ const SportsConvenors = () => {
             selected={Boolean(selection?.selected)}
             onToggleSelect={selection?.toggle}
             onView={() => setViewRow(row)}
+            onAccommodation={
+              canSetAccommodation ? () => setAccommodationTargets([row]) : undefined
+            }
             onEdit={() => openEdit(row)}
             onDelete={() => setDeleteTarget(row)}
           />
         )}
+        selectionActions={
+          canSetAccommodation ? (
+            <button
+              type="button"
+              onClick={() => {
+                const selected = selectedIds
+                  .map((id) => rows.find((row) => String(row.id) === String(id)))
+                  .filter(Boolean);
+                const missing = selectedIds.filter(
+                  (id) => !selected.some((row) => String(row.id) === String(id)),
+                );
+                setAccommodationTargets([
+                  ...selected,
+                  ...missing.map((id) => ({ id })),
+                ]);
+              }}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-line bg-white px-3 text-xs font-semibold text-primary transition-colors hover:border-primary hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25"
+            >
+              <HotelOutlinedIcon sx={{ fontSize: 16 }} />
+              Accommodation
+            </button>
+          ) : null
+        }
       />
 
       <DetailModal
@@ -709,8 +856,84 @@ const SportsConvenors = () => {
               }
             />
           </div>
+          <div className="flex flex-col gap-3 rounded-2xl border border-line bg-surface-muted/60 p-3">
+            <label className="inline-flex items-center gap-2 text-sm text-ink">
+              <Switch
+                checked={Boolean(formik.values.hasAccommodation)}
+                onChange={(event) => {
+                  const enabled = event.target.checked;
+                  formik.setValues((values) => ({
+                    ...values,
+                    hasAccommodation: enabled,
+                    accommodation: enabled ? values.accommodation : "",
+                    accommodationNote: enabled ? values.accommodationNote : "",
+                  }));
+                }}
+                disabled={formik.isSubmitting}
+                size="small"
+                color="primary"
+              />
+              Accommodation
+            </label>
+            {formik.values.hasAccommodation ? (
+              <div className="grid gap-3 sm:grid-cols-2">
+                <CustomAutocomplete
+                  label="Select accommodation"
+                  name="accommodation"
+                  placeholder="Select accommodation"
+                  value={formik.values.accommodation}
+                  options={accommodationOptions}
+                  onChange={(next) => {
+                    formik.setFieldValue("accommodation", next || "");
+                    formik.setFieldTouched("accommodation", true, false);
+                  }}
+                  onBlur={formik.handleBlur}
+                  noOptionsText="No accommodations available."
+                  disabled={formik.isSubmitting}
+                />
+                <CustomInput
+                  label="Accommodation note"
+                  name="accommodationNote"
+                  value={formik.values.accommodationNote}
+                  onChange={formik.handleChange}
+                  onBlur={formik.handleBlur}
+                  multiline
+                  rows={3}
+                  disabled={formik.isSubmitting}
+                />
+              </div>
+            ) : null}
+          </div>
         </form>
       </FormModal>
+
+      <VisitorAccommodationModal
+        open={accommodationTargets.length > 0}
+        visitor={accommodationTargets.length === 1 ? accommodationTargets[0] : null}
+        visitors={accommodationTargets.length > 1 ? accommodationTargets : null}
+        noun="member"
+        saveOne={setSportsConvenorAccommodation}
+        saveMany={setSportsConvenorsAccommodation}
+        onClose={() => setAccommodationTargets([])}
+        onSuccess={(updated, meta) => {
+          if (meta?.bulk) {
+            setSelectedIds([]);
+            loadConvenors(q, activeFilters);
+            return;
+          }
+          const row = Array.isArray(updated) ? updated[0] : updated;
+          if (!row?.id) {
+            loadConvenors(q, activeFilters);
+            return;
+          }
+          setRows((prev) =>
+            prev.map((item) => (String(item.id) === String(row.id) ? row : item)),
+          );
+          setViewRow((prev) =>
+            prev && String(prev.id) === String(row.id) ? row : prev,
+          );
+        }}
+      />
 
       <ConfirmModal
         open={Boolean(deleteTarget)}

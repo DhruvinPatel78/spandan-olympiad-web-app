@@ -104,24 +104,18 @@ const playerName = (player) =>
   [player?.firstName, player?.lastName].map(text).filter(Boolean).join(" ") ||
   "Player";
 
-/** Players whose gender differs from a male/female team and stay elsewhere. */
-const separatePlayers = (team) => {
-  const teamType = text(team?.teamType).toLowerCase();
-  if (!team?.hasAccommodation || (teamType !== "male" && teamType !== "female")) {
-    return [];
-  }
+/** Players who need their own stay. */
+const stayingPlayers = (team) => {
   const stays = new Map(
     (team.playerAccommodations || []).map((entry) => [String(entry.player), entry]),
   );
-  return (Array.isArray(team.players) ? team.players : []).filter(
-    (player) => {
-      const gender = text(player?.gender).toLowerCase();
-      return player && typeof player === "object" && gender && gender !== teamType;
-    },
-  ).map((player) => ({
-    player,
-    stay: stays.get(String(player.id || player._id)),
-  }));
+  return (Array.isArray(team.players) ? team.players : [])
+    .filter((player) => player && typeof player === "object")
+    .map((player) => ({
+      player,
+      stay: stays.get(String(player.id || player._id)),
+    }))
+    .filter(({ stay }) => stay?.hasAccommodation || stay?.accommodation);
 };
 
 /** Grouped, read-only team details for the team view's Info tab. */
@@ -129,13 +123,13 @@ export default function TeamDetailInfo({ team }) {
   if (!team) return null;
   const hasCoach = Boolean(text(team.coachName) || text(team.coachNumber));
   const caretakers = Array.isArray(team.caretakers) ? team.caretakers : [];
-  const playersApart = separatePlayers(team);
+  const playersApart = stayingPlayers(team);
   const staffStay = (role) =>
-    team.hasAccommodation && team[`${role}GenderMismatch`] ? (
+    team[`${role}HasAccommodation`] || team[`${role}Accommodation`] ? (
       <StayBlock
         stay={team[`${role}Accommodation`]}
         note={team[`${role}AccommodationNote`]}
-        label="Stays separately at"
+        label="Stays at"
       />
     ) : null;
 
@@ -184,31 +178,9 @@ export default function TeamDetailInfo({ team }) {
 
       <Section title="Accommodation">
         {team.hasAccommodation ? (
-          <div className="grid gap-2">
-            <StayBlock
-              stay={team.accommodation}
-              note={team.accommodationNote}
-              label="Team stays at"
-            />
-            {text(team.accommodation?.contactPersonName) ||
-            text(team.accommodation?.contactPersonNumber) ? (
-              <div className="flex min-w-0 items-center justify-between gap-2 rounded-lg border border-line px-2.5 py-2 text-[13px]">
-                <div className="min-w-0">
-                  <span className="text-ink-muted">Contact </span>
-                  <span className="font-semibold text-ink">
-                    {joinParts([
-                      team.accommodation?.contactPersonName,
-                      team.accommodation?.contactPersonNumber,
-                    ])}
-                  </span>
-                </div>
-                <VisitorPhoneLink
-                  number={team.accommodation?.contactPersonNumber}
-                  name={team.accommodation?.contactPersonName || "accommodation"}
-                />
-              </div>
-            ) : null}
-          </div>
+          <p className="rounded-xl border border-line bg-surface-muted px-3 py-2.5 text-sm text-ink">
+            Accommodation is set per player, manager, coach, and caretaker.
+          </p>
         ) : (
           <p className="rounded-xl border border-dashed border-line bg-surface-muted px-3 py-2.5 text-sm text-ink-muted">
             No accommodation needed.
@@ -251,11 +223,11 @@ export default function TeamDetailInfo({ team }) {
                 tShirt(caretaker?.tShirtSize, caretaker?.tShirtQuantity),
               ]}
               stay={
-                caretaker?.genderMismatch && team.hasAccommodation ? (
+                caretaker?.hasAccommodation || caretaker?.accommodation ? (
                   <StayBlock
                     stay={caretaker.accommodation}
                     note={caretaker.accommodationNote}
-                    label="Stays separately at"
+                    label="Stays at"
                   />
                 ) : null
               }
@@ -268,7 +240,7 @@ export default function TeamDetailInfo({ team }) {
       </Section>
 
       {playersApart.length ? (
-        <Section title={`Players staying separately (${playersApart.length})`}>
+        <Section title={`Player accommodation (${playersApart.length})`}>
           <div className="grid gap-2">
             {playersApart.map(({ player, stay }) => (
               <div
