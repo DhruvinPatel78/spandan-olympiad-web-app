@@ -43,6 +43,7 @@ import { getTeam, listTeams } from "../../util/teamApi";
 import { listVisitors } from "../../util/visitorApi";
 import { listPlayers } from "../../util/playerApi";
 import { invalidateCache } from "../../util/apiCache";
+import { canManageAccommodation } from "../../util/roles";
 import {
   getRegionCode,
   getRegionLabel,
@@ -149,6 +150,7 @@ const renderTravelCell = (when, mode, station, details) => {
 const Accommodations = () => {
   const { user: currentUser } = useSelector((state) => state.auth);
   const isAdmin = String(currentUser?.role || "").toLowerCase() === "admin";
+  const canManageLodging = canManageAccommodation(currentUser?.role);
 
   const [listSeed] = useState(() => {
     // Always refetch so team/visitor link counts stay current.
@@ -744,7 +746,9 @@ const Accommodations = () => {
       render: (row) => (
         <TableActions
           onView={() => openLinkedTeamView(row)}
-          onAccommodation={() => setAccommodationTeam(row)}
+          onAccommodation={
+            canManageLodging ? () => setAccommodationTeam(row) : undefined
+          }
         />
       ),
     },
@@ -836,7 +840,9 @@ const Accommodations = () => {
       render: (row) => (
         <TableActions
           onView={() => setLinkedVisitorView(row)}
-          onAccommodation={() => setAccommodationVisitor(row)}
+          onAccommodation={
+            canManageLodging ? () => setAccommodationVisitor(row) : undefined
+          }
         />
       ),
     },
@@ -892,9 +898,10 @@ const Accommodations = () => {
       label: "Action",
       align: "right",
       cardRole: "action",
-      render: (row) => (
-        <TableActions onAccommodation={() => setAccommodationOther(row)} />
-      ),
+      render: (row) =>
+        canManageLodging ? (
+          <TableActions onAccommodation={() => setAccommodationOther(row)} />
+        ) : null,
     },
   ];
 
@@ -938,7 +945,9 @@ const Accommodations = () => {
           <TeamMobileCard
             team={row}
             onView={() => openLinkedTeamView(row)}
-            onAccommodation={() => setAccommodationTeam(row)}
+            onAccommodation={
+              canManageLodging ? () => setAccommodationTeam(row) : undefined
+            }
             onPreviewPhoto={setPreviewImage}
           />
         )}
@@ -974,11 +983,13 @@ const Accommodations = () => {
         renderMobileCard={(row) => (
           <VisitorMobileCard
             visitor={row}
-            canManage
+            canManage={canManageLodging}
             shortRegion
             stayNoteOnly
             onView={() => setLinkedVisitorView(row)}
-            onAccommodation={() => setAccommodationVisitor(row)}
+            onAccommodation={
+              canManageLodging ? () => setAccommodationVisitor(row) : undefined
+            }
           />
         )}
       />
@@ -996,7 +1007,9 @@ const Accommodations = () => {
         renderMobileCard={(row) => (
           <OtherStayMobileCard
             member={row}
-            onAccommodation={() => setAccommodationOther(row)}
+            onAccommodation={
+              canManageLodging ? () => setAccommodationOther(row) : undefined
+            }
           />
         )}
       />
@@ -1409,58 +1422,62 @@ const Accommodations = () => {
         fullScreenOnMobile
       />
 
-      <TeamAccommodationModal
-        open={Boolean(accommodationTeam)}
-        team={accommodationTeam}
-        onClose={() => setAccommodationTeam(null)}
-        onSuccess={(updated) => {
-          if (
-            updated?.id &&
-            linkedTeamView &&
-            String(linkedTeamView.id) === String(updated.id)
-          ) {
-            setLinkedTeamView(
-              isLinkedToAccommodation(updated, viewRow?.id)
-                ? updated
-                : null,
-            );
-          }
-          setLinkedTeamQ("");
-          setLinkedVisitorQ("");
-          loadLinkedRecords(viewRow?.id);
-        }}
-      />
+      {canManageLodging ? (
+        <>
+          <TeamAccommodationModal
+            open={Boolean(accommodationTeam)}
+            team={accommodationTeam}
+            onClose={() => setAccommodationTeam(null)}
+            onSuccess={(updated) => {
+              if (
+                updated?.id &&
+                linkedTeamView &&
+                String(linkedTeamView.id) === String(updated.id)
+              ) {
+                setLinkedTeamView(
+                  isLinkedToAccommodation(updated, viewRow?.id)
+                    ? updated
+                    : null,
+                );
+              }
+              setLinkedTeamQ("");
+              setLinkedVisitorQ("");
+              loadLinkedRecords(viewRow?.id);
+            }}
+          />
 
-      <OtherAccommodationModal
-        open={Boolean(accommodationOther)}
-        member={accommodationOther}
-        onClose={() => setAccommodationOther(null)}
-        onSuccess={() => {
-          if (viewRow?.id) loadLinkedOthers(viewRow.id);
-          loadAccommodations(q);
-        }}
-      />
+          <OtherAccommodationModal
+            open={Boolean(accommodationOther)}
+            member={accommodationOther}
+            onClose={() => setAccommodationOther(null)}
+            onSuccess={() => {
+              if (viewRow?.id) loadLinkedOthers(viewRow.id);
+              loadAccommodations(q);
+            }}
+          />
 
-      <VisitorAccommodationModal
-        open={Boolean(accommodationVisitor)}
-        visitor={accommodationVisitor}
-        onClose={() => setAccommodationVisitor(null)}
-        onSuccess={(updated) => {
-          const row = Array.isArray(updated) ? updated[0] : updated;
-          if (
-            row?.id &&
-            linkedVisitorView &&
-            String(linkedVisitorView.id) === String(row.id)
-          ) {
-            setLinkedVisitorView(
-              isLinkedToAccommodation(row, viewRow?.id) ? row : null,
-            );
-          }
-          setLinkedTeamQ("");
-          setLinkedVisitorQ("");
-          loadLinkedRecords(viewRow?.id);
-        }}
-      />
+          <VisitorAccommodationModal
+            open={Boolean(accommodationVisitor)}
+            visitor={accommodationVisitor}
+            onClose={() => setAccommodationVisitor(null)}
+            onSuccess={(updated) => {
+              const row = Array.isArray(updated) ? updated[0] : updated;
+              if (
+                row?.id &&
+                linkedVisitorView &&
+                String(linkedVisitorView.id) === String(row.id)
+              ) {
+                setLinkedVisitorView(
+                  isLinkedToAccommodation(row, viewRow?.id) ? row : null,
+                );
+              }
+              setLinkedTeamQ("");
+              setLinkedVisitorQ("");
+              loadLinkedRecords(viewRow?.id);
+            }}
+          />
+        </>
+      ) : null}
 
       <PhotoPreviewModal
         image={previewImage}
