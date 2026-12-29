@@ -22,7 +22,7 @@ import {
   getListFilterState,
   patchListFilterState,
 } from "../../util/listFilterStore";
-import { formatLogTime, LogSummary, recordName } from "./LogSummary";
+import { entityTypeLabel, formatLogTime, LogSummary, recordName } from "./LogSummary";
 
 const ACTION_OPTIONS = [
   { value: "create", label: "Added" },
@@ -37,8 +37,8 @@ const ENTITY_OPTIONS = [
   { value: "sport", label: "Sport" },
   { value: "accommodation", label: "Accommodation" },
   { value: "event", label: "Event" },
-  { value: "visitor", label: "Visitor" },
-  { value: "paidVisitor", label: "Paid Visitor" },
+  { value: "visitor", label: "Karykarta" },
+  { value: "paidVisitor", label: "Paid Karykarta" },
   { value: "sportsConvenor", label: "Members" },
   { value: "travel", label: "Travel" },
   { value: "travelLocation", label: "Location" },
@@ -175,8 +175,7 @@ const Logs = () => {
       {
         key: "entityType",
         label: "Where",
-        render: (row) =>
-          String(row.entityType || "").replace(/^\w/, (c) => c.toUpperCase()),
+        render: (row) => entityTypeLabel(row.entityType),
       },
       {
         key: "entityLabel",

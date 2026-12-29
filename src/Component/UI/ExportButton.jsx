@@ -198,7 +198,7 @@ const getExportOptionConfig = (module, state, actions) => {
   if (module === "accommodations") {
     return {
       title: "Accommodation Export Option",
-      caption: "Teams, others, and visitors grouped by accommodation or region",
+      caption: "Teams, others, and karykartas grouped by accommodation or region",
       ariaLabel: "Accommodation export option",
       options: ACCOMMODATION_EXPORT_OPTIONS,
       value: state.accommodationGrouping,

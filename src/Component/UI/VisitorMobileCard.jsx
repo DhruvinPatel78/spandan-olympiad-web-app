@@ -45,7 +45,7 @@ const ActionButton = ({
   );
 };
 
-export const VisitorPhoneLink = ({ number, name = "visitor" }) => {
+export const VisitorPhoneLink = ({ number, name = "karykarta" }) => {
   const phone = String(number || "").trim();
   if (!phone) return null;
   return (
@@ -128,7 +128,7 @@ export default function VisitorMobileCard({
 }) {
   const isMeeting = variant === "meeting";
   const isTravel = variant === "travel";
-  const name = visitor?.memberName || "Visitor";
+  const name = visitor?.memberName || "Karykarta";
   const selectable = typeof onToggleSelect === "function";
   const region = shortRegion
     ? getRegionShortName(visitor?.regionName) || "—"

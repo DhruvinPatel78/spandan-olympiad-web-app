@@ -30,7 +30,7 @@ export default function VisitorAccommodationModal({
   onSuccess,
   saveOne = setVisitorAccommodation,
   saveMany = setVisitorsAccommodation,
-  noun = "visitor",
+  noun = "karykarta",
 }) {
   const targets = useMemo(() => {
     if (Array.isArray(visitors) && visitors.length) return visitors;

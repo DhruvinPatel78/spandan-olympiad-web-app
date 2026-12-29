@@ -160,17 +160,17 @@ const EXPORT_MODULES = {
     excel: { sheetName: "Users", title: "Portal Users Report" },
   },
   visitors: {
-    label: "Visitors",
+    label: "Karykartas",
     kind: "table",
     listFn: listVisitors,
     maxRecords: 5000,
     columns: VISITOR_EXPORT_COLUMNS,
     buildRow: buildVisitorRow,
     pdfHeader: "bar",
-    excel: { sheetName: "Visitors", title: "Visitors Report" },
+    excel: { sheetName: "Karykartas", title: "Karykartas Report" },
   },
   paidVisitors: {
-    label: "Paid Visitors",
+    label: "Paid Karykartas",
     kind: "table",
     listFn: listPaidVisitors,
     maxRecords: 5000,
@@ -179,7 +179,7 @@ const EXPORT_MODULES = {
     buildRow: buildPaidVisitorRow,
     pdfHeader: "bar",
     pdfOrientation: "landscape",
-    excel: { sheetName: "Paid Visitors", title: "Paid Visitors Report" },
+    excel: { sheetName: "Paid Karykartas", title: "Paid Karykartas Report" },
   },
   travel: {
     label: "Travel",
@@ -388,13 +388,13 @@ export const runBulkExport = async ({
       { signal, onProgress: (done, total) => report("Fetching teams", done, total) },
     );
     throwIfAborted(signal);
-    report("Fetching visitors");
+    report("Fetching karykartas");
     const visitors = await fetchAllPages(
       (params = {}) => listVisitors(params),
       regionParams,
       {
         signal,
-        onProgress: (done, total) => report("Fetching visitors", done, total),
+        onProgress: (done, total) => report("Fetching karykartas", done, total),
       },
     );
     throwIfAborted(signal);
@@ -403,7 +403,7 @@ export const runBulkExport = async ({
       const regionReport = buildAccommodationRegionReport(rows, teams, visitors);
       if (!regionReport.listRows.length) {
         throw new Error(
-          "No players, members, or visitors are staying at these accommodations.",
+          "No players, members, or karykartas are staying at these accommodations.",
         );
       }
       const regionFileBase = `Accommodations_Region_Wise_${

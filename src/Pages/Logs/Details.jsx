@@ -4,7 +4,13 @@ import { useSelector } from "react-redux";
 import { PageShell } from "../../Component/layout";
 import { Card, PageHeader } from "../../Component/UI";
 import { getActivityLog } from "../../util/logsApi";
-import { ActorId, EntityId, formatLogTime, LogSummary } from "./LogSummary";
+import {
+  ActorId,
+  EntityId,
+  entityTypeLabel,
+  formatLogTime,
+  LogSummary,
+} from "./LogSummary";
 
 const SNAPSHOT_SKIP = new Set(["password", "confirmPassword", "__v", "_id"]);
 
@@ -111,9 +117,7 @@ const LogDetails = () => {
               />
               <DetailItem
                 label="Where"
-                value={String(log?.entityType || "—").replace(/^\w/, (c) =>
-                  c.toUpperCase(),
-                )}
+                value={entityTypeLabel(log?.entityType)}
               />
               <DetailItem label="Record" value={<EntityId log={log || {}} />} />
             </div>
