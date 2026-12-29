@@ -2350,11 +2350,6 @@ const renderTeamListTable = (
       { content: "Coach", colSpan: 2, styles: { halign: "center" } },
       { content: "Players", rowSpan: 2, styles: { halign: "center", valign: "middle" } },
       {
-        content: "Stay",
-        rowSpan: 2,
-        styles: { halign: "center", valign: "middle" },
-      },
-      {
         content: "Remarks",
         rowSpan: 2,
         styles: { halign: "center", valign: "middle" },
@@ -2368,25 +2363,19 @@ const renderTeamListTable = (
     ],
   ];
 
-  const body = rows.map((row) => {
-    const stay = [row.accommodation, row.accommodationNote]
-      .map((value) => teamListText(value))
-      .filter((value) => value !== "—");
-    return [
-      teamListText(row.srNo),
-      row.__photo ? "" : "—",
-      `${teamListText(row.teamName)}\n${teamListText(row.teamType)}`,
-      teamListText(row.region),
-      teamListText(row.teamMeta),
-      teamPersonCell(row.contactPersonName, row.contactPersonNumber),
-      teamShirtCell(row.managerTShirtSize, row.managerTShirtQuantity),
-      teamPersonCell(row.coachName, row.coachNumber),
-      teamShirtCell(row.coachTShirtSize, row.coachTShirtQuantity),
-      teamListText(row.totalPlayers),
-      stay.length ? stay.join("\n") : "—",
-      "",
-    ];
-  });
+  const body = rows.map((row) => [
+    teamListText(row.srNo),
+    row.__photo ? "" : "—",
+    `${teamListText(row.teamName)}\n${teamListText(row.teamType)}`,
+    teamListText(row.region),
+    teamListText(row.teamMeta),
+    teamPersonCell(row.contactPersonName, row.contactPersonNumber),
+    teamShirtCell(row.managerTShirtSize, row.managerTShirtQuantity),
+    teamPersonCell(row.coachName, row.coachNumber),
+    teamShirtCell(row.coachTShirtSize, row.coachTShirtQuantity),
+    teamListText(row.totalPlayers),
+    "",
+  ]);
 
   autoTable(doc, {
     startY: top,
@@ -2422,18 +2411,17 @@ const renderTeamListTable = (
       0: { cellWidth: 7, halign: "center" },
       1: { cellWidth: 14, halign: "center" },
       2: {
-        cellWidth: 40,
+        cellWidth: 44,
         fontStyle: "bold",
       },
       3: { cellWidth: 12, halign: "center" },
-      4: { cellWidth: 48 },
-      5: { cellWidth: 28 },
+      4: { cellWidth: 56 },
+      5: { cellWidth: 32 },
       6: { cellWidth: 13, halign: "center" },
-      7: { cellWidth: 27 },
+      7: { cellWidth: 30 },
       8: { cellWidth: 13, halign: "center" },
-      9: { cellWidth: 11, halign: "center" },
-      10: { cellWidth: 34 },
-      11: { cellWidth: 34 },
+      9: { cellWidth: 12, halign: "center" },
+      10: { cellWidth: 48 },
     },
     didDrawCell: (data) => {
       if (data.section !== "body" || data.column.index !== 1) return;
