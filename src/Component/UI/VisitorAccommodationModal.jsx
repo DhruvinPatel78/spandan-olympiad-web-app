@@ -177,7 +177,7 @@ export default function VisitorAccommodationModal({
 
   const targetLabel = isBulk
     ? `${targets.length} selected ${noun}s`
-    : primary?.memberName || "—";
+    : primary?.memberName || primary?.name || "—";
   const nounLabel = noun.charAt(0).toUpperCase() + noun.slice(1);
 
   return (

@@ -90,20 +90,17 @@ export default function OtherAccommodationModal({
     if (!canSave) return;
     setSubmitting(true);
     setError("");
-    const stay = {
-      accommodation: accommodation || null,
-      accommodationNote: accommodation ? note.trim() : "",
-    };
-    // The endpoint also rewrites the team's own stay, so resend it unchanged.
     const payload = {
-      hasAccommodation: Boolean(member.teamHasAccommodation),
-      accommodation: member.teamAccommodation || null,
-      accommodationNote: member.teamAccommodationNote || "",
-      ...(member.role === "caretaker"
-        ? { caretakerAccommodations: [{ index: member.index, ...stay }] }
-        : member.role === "player"
-          ? { playerAccommodations: [{ player: member.playerId, ...stay }] }
-          : { staffAccommodations: { [member.role]: stay } }),
+      members: [
+        {
+          kind: member.kind || member.role,
+          player: member.playerId,
+          index: member.index,
+        },
+      ],
+      hasAccommodation: Boolean(accommodation) || Boolean(note.trim()),
+      accommodation: accommodation || null,
+      accommodationNote: accommodation || note.trim() ? note.trim() : "",
     };
     try {
       const res = await setTeamAccommodation(member.teamId, payload);
