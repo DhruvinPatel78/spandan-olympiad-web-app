@@ -23,6 +23,7 @@ import {
   TeamAccommodationModal,
   TeamDetailInfo,
   TeamMobileCard,
+  countTeamMembers,
 } from "../../Component/UI";
 import { deleteTeams, getTeam, listTeams } from "../../util/teamApi";
 import { fetchImageBlob } from "../../util/imageApi";
@@ -533,6 +534,11 @@ const Teams = () => {
       key: "players",
       label: "Players",
       render: (row) => row.players?.length || 0,
+    },
+    {
+      key: "totalMembers",
+      label: "Total members",
+      render: (row) => countTeamMembers(row),
     },
     {
       key: "action",
