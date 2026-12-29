@@ -3,7 +3,7 @@ import { listSportsConvenors } from "../sportsConvenorApi";
 import { listEvents } from "../eventApi";
 import { getAllMeetingLocations } from "../meetingLocationApi";
 import { listPlayers } from "../playerApi";
-import { listTeams } from "../teamApi";
+import { listOtherMembers, listTeams } from "../teamApi";
 import { listUsers } from "../userApi";
 import { listVisitors } from "../visitorApi";
 import { listPaidVisitors } from "../paidVisitorApi";
@@ -19,6 +19,7 @@ import {
   ACCOMMODATION_REGION_OTHER_COLUMNS,
   ACCOMMODATION_REGION_VISITOR_COLUMNS,
   SPORTS_CONVENOR_EXPORT_COLUMNS,
+  OTHER_MEMBER_EXPORT_COLUMNS,
   TEAM_EXPORT_COLUMNS,
   USER_EXPORT_COLUMNS,
   TRAVEL_EXPORT_COLUMNS,
@@ -39,6 +40,7 @@ import {
   buildTeamSheets,
   buildTeamSportSections,
   buildSportsConvenorRow,
+  buildOtherMemberRow,
   buildTshirtSheets,
   buildTeamDataSheets,
   buildTeamTshirtSheets,
@@ -120,6 +122,17 @@ const EXPORT_MODULES = {
     pdfHeader: "bar",
     pdfOrientation: "landscape",
     excel: { sheetName: "Members", title: "Members Report" },
+  },
+  otherMembers: {
+    label: "Other Members",
+    kind: "table",
+    listFn: listOtherMembers,
+    maxRecords: 5000,
+    columns: OTHER_MEMBER_EXPORT_COLUMNS,
+    buildRow: buildOtherMemberRow,
+    pdfHeader: "bar",
+    pdfOrientation: "landscape",
+    excel: { sheetName: "Other Members", title: "Other Members Report" },
   },
   tshirts: {
     label: "Tshirts",

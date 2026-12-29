@@ -6,6 +6,7 @@ const bustTeamCaches = () =>
     "team:list",
     "team:all",
     "team:info",
+    "team:other-members",
     "player:list",
     "event:list",
     "accommodation:list",
@@ -26,6 +27,20 @@ export const listTeams = async (params = {}) => {
   );
 };
 listTeams.cacheScope = "team:list";
+
+export const listOtherMembers = async (params = {}) => {
+  const { signal, ...query } = params;
+  return cachedGet(
+    listOtherMembers.cacheScope,
+    query,
+    async () => {
+      const response = await axios.get("/team/other-members", { params: query });
+      return response.data;
+    },
+    signal,
+  );
+};
+listOtherMembers.cacheScope = "team:other-members";
 
 export const getAllTeams = async () =>
   cachedGet("team:all", {}, async () => {
