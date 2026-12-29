@@ -53,6 +53,7 @@ export default function DetailModal({
   exportExtraTables = [],
   exportMeta = null,
   prepareExport = null,
+  exportPdf = null,
   loading = false,
   loadingText = "Loading...",
   footerActions = null,
@@ -104,10 +105,14 @@ export default function DetailModal({
         generatedBy: user?.name || user?.userName || "Portal Staff",
       };
       if (format === "pdf") {
-        const { exportRecordToPDF } = await import(
-          "../../util/export/exportPDF"
-        );
-        await exportRecordToPDF(payload);
+        if (typeof exportPdf === "function") {
+          await exportPdf(payload);
+        } else {
+          const { exportRecordToPDF } = await import(
+            "../../util/export/exportPDF"
+          );
+          await exportRecordToPDF(payload);
+        }
       } else {
         const { exportRecordToExcel } = await import(
           "../../util/export/exportExcel"

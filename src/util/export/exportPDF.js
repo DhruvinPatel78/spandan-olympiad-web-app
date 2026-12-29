@@ -2052,9 +2052,16 @@ const renderRowsTable = (
   const PX_TO_MM = 25.4 / 96;
   const FIT_CONTENT_PAD_MM = 10 * PX_TO_MM;
 
-  const nameIdx = activeColumns.findIndex(
-    (col) => col.key !== "srNo" && col.type !== "image",
+  const preferredNameKeys = ["name", "memberName", "teamName"];
+  const preferredNameIdx = activeColumns.findIndex((col) =>
+    preferredNameKeys.includes(col.key),
   );
+  const nameIdx =
+    preferredNameIdx >= 0
+      ? preferredNameIdx
+      : activeColumns.findIndex(
+          (col) => col.key !== "srNo" && col.type !== "image",
+        );
 
   const columnStyles = {};
   activeColumns.forEach((col, idx) => {
