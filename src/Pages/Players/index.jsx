@@ -8,6 +8,7 @@ import {
     CustomAutocomplete,
     DataTable,
     getDeleteDescription,
+    OtherMembersModal,
     PageHeader,
     PhotoPreviewModal,
     PlayerDetailModal,
@@ -91,6 +92,7 @@ const Players = () => {
     const filtersRef = useRef(emptyPlayerFilters);
     const [error, setError] = useState("");
     const [previewImage, setPreviewImage] = useState(null);
+    const [otherMembersOpen, setOtherMembersOpen] = useState(false);
     const {
         page,
         limit,
@@ -359,6 +361,12 @@ const Players = () => {
                 description={`${total} total players`}
                 actions={
                     <div className="flex flex-wrap gap-2">
+                        <Button
+                            variant="secondary"
+                            onClick={() => setOtherMembersOpen(true)}
+                        >
+                            Other Members
+                        </Button>
                         <Button icon={<AddIcon fontSize="small" />} onClick={openCreate}>
                             Add player
                         </Button>
@@ -471,6 +479,11 @@ const Players = () => {
                         onPreviewPhoto={setPreviewImage}
                     />
                 )}
+            />
+
+            <OtherMembersModal
+                open={otherMembersOpen}
+                onClose={() => setOtherMembersOpen(false)}
             />
 
             <PlayerFormModal

@@ -40,6 +40,7 @@ export { default as TeamPlayerPickerModal } from "./TeamPlayerPickerModal";
 export { default as TeamAccommodationModal } from "./TeamAccommodationModal";
 export { default as VisitorAccommodationModal } from "./VisitorAccommodationModal";
 export { default as OtherAccommodationModal } from "./OtherAccommodationModal";
+export { default as OtherMembersModal } from "./OtherMembersModal";
 export { default as OtherStayMobileCard } from "./OtherStayMobileCard";
 export { default as SportsModal } from "./SportsModal";
 export { default as MeetingLocationsModal } from "./MeetingLocationsModal";

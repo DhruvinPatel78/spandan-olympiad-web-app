@@ -753,6 +753,34 @@ export const buildSportsConvenorRow = (row, index) => ({
     : "—",
 });
 
+export const OTHER_MEMBER_EXPORT_COLUMNS = [
+  { header: "#", key: "srNo", minWidth: 6, pdfWidth: 8 },
+  { header: "Name", key: "name", minWidth: 22, pdfWidth: 28 },
+  { header: "Role", key: "role", minWidth: 12, pdfWidth: 16 },
+  { header: "Mobile", key: "mobile", minWidth: 14, pdfWidth: 18 },
+  { header: "Gender", key: "gender", minWidth: 10, pdfWidth: 14 },
+  { header: "T-shirt", key: "tShirt", minWidth: 12, pdfWidth: 14 },
+  { header: "Team", key: "teamName", minWidth: 20, pdfWidth: 26 },
+  { header: "Region", key: "region", minWidth: 10, pdfWidth: 14 },
+  { header: "Council", key: "council", minWidth: 14, pdfWidth: 18 },
+  { header: "Accommodation", key: "accommodation", minWidth: 18, pdfWidth: 24 },
+];
+
+export const buildOtherMemberRow = (row, index) => ({
+  srNo: index + 1,
+  name: row?.name || "—",
+  role: row?.role || "—",
+  mobile: row?.mobile || "—",
+  gender: toPascalCase(row?.gender) || "—",
+  tShirt: formatTShirtLabel(row?.tShirtSize, row?.tShirtQuantity),
+  teamName: row?.teamName || "—",
+  region: getRegionCode(row?.region) || row?.region || "—",
+  council: getCouncilLabel(row?.council) || row?.council || "—",
+  accommodation: row?.accommodation
+    ? [row.accommodation, row.accommodationNote].filter(Boolean).join(" · ")
+    : "—",
+});
+
 const formatTshirtEntries = (list) => {
   const entries = (Array.isArray(list) ? list : [])
     .map((item) => formatTShirtLabel(item?.tShirtSize, item?.tShirtQuantity))
