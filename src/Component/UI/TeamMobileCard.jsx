@@ -33,6 +33,19 @@ const MetaItem = ({ icon: Icon, children }) => (
 
 const Dot = () => <span className="text-ink-muted/70">·</span>;
 
+const hasText = (value) => Boolean(String(value || "").trim());
+
+/** Players + manager + coach + named caretakers. */
+export const countTeamMembers = (team) => {
+  const players = Array.isArray(team?.players) ? team.players.length : 0;
+  const manager = hasText(team?.managerName || team?.contactPersonName) ? 1 : 0;
+  const coach = hasText(team?.coachName) ? 1 : 0;
+  const caretakers = (Array.isArray(team?.caretakers) ? team.caretakers : []).filter(
+    (caretaker) => hasText(caretaker?.name),
+  ).length;
+  return players + manager + coach + caretakers;
+};
+
 export default function TeamMobileCard({
   team,
   isAdmin = false,
@@ -48,6 +61,7 @@ export default function TeamMobileCard({
   const photoUrl = team?.photo?.url || "";
   const typeLabel = team?.teamType ? toPascalCase(String(team.teamType)) : "—";
   const playerCount = Array.isArray(team?.players) ? team.players.length : 0;
+  const memberCount = countTeamMembers(team);
   const selectable = typeof onToggleSelect === "function";
 
   return (
@@ -163,6 +177,15 @@ export default function TeamMobileCard({
               />
               <span>
                 Players <span className="font-semibold">{playerCount}</span>
+              </span>
+            </span>
+            <span className="inline-flex shrink-0 items-center gap-1">
+              <GroupsOutlinedIcon
+                sx={{ fontSize: 15 }}
+                className="shrink-0 text-ink-muted"
+              />
+              <span>
+                Members <span className="font-semibold">{memberCount}</span>
               </span>
             </span>
           </div>
