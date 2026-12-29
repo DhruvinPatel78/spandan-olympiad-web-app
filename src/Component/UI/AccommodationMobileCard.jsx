@@ -97,7 +97,7 @@ export default function AccommodationMobileCard({
         <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
           <CountTile label="Players" value={accommodation?.playerCount} />
           <CountTile label="Members" value={accommodation?.memberCount} />
-          <CountTile label="Visitors" value={accommodation?.visitorCount} />
+          <CountTile label="Karykartas" value={accommodation?.visitorCount} />
           <CountTile
             label="Total"
             value={

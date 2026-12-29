@@ -283,7 +283,7 @@ const Dashboard = () => {
 
     if (visitorAccess) {
       cards.push({
-        title: "Paid Visitors",
+        title: "Paid Karykartas",
         value: formatCount(counts.paidVisitors, loading),
         icon: PaymentsOutlinedIcon,
         onClick: () => navigate("/paid-visitors"),
@@ -316,7 +316,7 @@ const Dashboard = () => {
         });
       }
       cards.push({
-        title: "Visitors",
+        title: "Karykartas",
         value: formatCount(counts.visitors, loading),
         icon: VisibilityOutlinedIcon,
         onClick: () => navigate("/visitors"),
@@ -327,7 +327,7 @@ const Dashboard = () => {
 
     if (isMobile) {
       const meetingIndex = cards.findIndex((card) => card.title === "Meeting");
-      const visitorsIndex = cards.findIndex((card) => card.title === "Visitors");
+      const visitorsIndex = cards.findIndex((card) => card.title === "Karykartas");
       if (meetingIndex !== -1 && visitorsIndex > meetingIndex) {
         const [meeting] = cards.splice(meetingIndex, 1);
         cards.splice(visitorsIndex, 0, meeting);

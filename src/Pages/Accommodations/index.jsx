@@ -378,7 +378,7 @@ const Accommodations = () => {
     } catch (err) {
       setLinkedVisitors([]);
       setError(
-        err.response?.data?.message || "Could not load linked visitors.",
+        err.response?.data?.message || "Could not load linked karykartas.",
       );
     } finally {
       setLinkedVisitorsLoading(false);
@@ -416,7 +416,7 @@ const Accommodations = () => {
         setLinkedVisitors([]);
         setError(
           err.response?.data?.message ||
-            "Could not load linked teams and visitors.",
+            "Could not load linked teams and karykartas.",
         );
       } finally {
         setLinkedTeamsLoading(false);
@@ -671,7 +671,7 @@ const Accommodations = () => {
     },
     {
       key: "visitorCount",
-      label: "Visitors",
+      label: "Karykartas",
       align: "right",
       render: (row) => Number(row.visitorCount) || 0,
     },
@@ -1013,7 +1013,7 @@ const Accommodations = () => {
   const linkedVisitorsContent = (
     <div className="min-w-0">
       <LinkedSearch
-        placeholder="Search visitors"
+        placeholder="Search karykartas"
         value={linkedVisitorQ}
         onChange={(e) => {
           const next = e.target.value;
@@ -1033,8 +1033,8 @@ const Accommodations = () => {
         columns={linkedVisitorColumns}
         rows={linkedVisitors}
         loading={linkedVisitorsLoading}
-        loadingText="Loading visitors..."
-        emptyText="No visitors linked to this accommodation."
+        loadingText="Loading karykartas..."
+        emptyText="No karykartas linked to this accommodation."
         renderMobileCard={(row) => (
           <VisitorMobileCard
             visitor={row}
@@ -1425,7 +1425,7 @@ const Accommodations = () => {
                   value: Number(viewRow.memberCount) || linkedStaff.length || 0,
                 },
                 {
-                  label: "Visitors linked",
+                  label: "Karykartas linked",
                   value:
                     Number(viewRow.visitorCount) || linkedVisitors.length || 0,
                 },
@@ -1558,7 +1558,7 @@ const Accommodations = () => {
             id: "visitors",
             label: (
               <CountTabLabel
-                label="Visitors"
+                label="Karykartas"
                 count={Number(viewRow?.visitorCount) || linkedVisitors.length}
               />
             ),
@@ -1621,7 +1621,7 @@ const Accommodations = () => {
       <DetailModal
         open={Boolean(linkedVisitorView)}
         onClose={() => setLinkedVisitorView(null)}
-        title={linkedVisitorView?.memberName || "Visitor details"}
+        title={linkedVisitorView?.memberName || "Karykarta details"}
         badge={
           linkedVisitorView?.registerId
             ? `ID ${linkedVisitorView.registerId}`

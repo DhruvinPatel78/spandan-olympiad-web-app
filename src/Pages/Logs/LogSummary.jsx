@@ -43,6 +43,17 @@ const IdLink = ({ to, children }) => {
 
 export const recordName = (log) => log?.entityLabel || log?.entityId || "—";
 
+export const entityTypeLabel = (entityType) => {
+  if (entityType === "visitor") return "Karykarta";
+  if (entityType === "paidVisitor") return "Paid Karykarta";
+  if (entityType === "sportsConvenor") return "Members";
+  if (entityType === "travelLocation") return "Location";
+  if (entityType === "tshirt") return "Tshirts";
+  const text = String(entityType || "").trim();
+  if (!text) return "—";
+  return text.replace(/^\w/, (c) => c.toUpperCase());
+};
+
 export function ActorId({ log }) {
   const name = log?.actorName || log?.actorId;
   if (!name) return "—";
@@ -65,7 +76,13 @@ export function LogSummary({ log }) {
   if (log.action === "create") {
     return (
       <>
-        {actor} added new {entity} {log.entityType}.
+        {actor} added new {entity}{" "}
+        {log.entityType === "visitor"
+          ? "karykarta"
+          : log.entityType === "paidVisitor"
+            ? "paid karykarta"
+            : log.entityType}
+        .
       </>
     );
   }

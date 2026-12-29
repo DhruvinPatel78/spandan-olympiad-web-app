@@ -783,6 +783,7 @@ export const buildTshirtRow = (row, index) => ({
   sponsorQty: sumTshirtEntries(row?.sponsorTshirts) || "—",
   extraTshirts: formatTshirtEntries(row?.extraTshirts),
   extraQty: sumTshirtEntries(row?.extraTshirts) || "—",
+  remarks: String(row?.remarks || "").trim(),
 });
 
 /** Flatten sponsor + extra entries into size/qty rows for region summary. */
@@ -1941,7 +1942,7 @@ export const buildMeetingSheets = (visitors = [], locations = []) => {
   if (notCheckedIn.length) {
     pushMeetingSection(sheets, {
       locationName:
-        locationList.length === 1 ? locationList[0].name : "Open Visitors",
+        locationList.length === 1 ? locationList[0].name : "Open Karykartas",
       kind: "unchecked",
       visitors: notCheckedIn,
     });
@@ -1958,7 +1959,7 @@ export const ACCOMMODATION_EXPORT_COLUMNS = [
   { header: "Contact Number", key: "contactPersonNumber", minWidth: 16, pdfWidth: 26 },
   { header: "Players", key: "playerCount", minWidth: 9, pdfWidth: 15 },
   { header: "Members", key: "memberCount", minWidth: 10, pdfWidth: 17 },
-  { header: "Visitors", key: "visitorCount", minWidth: 9, pdfWidth: 16 },
+  { header: "Karykartas", key: "visitorCount", minWidth: 12, pdfWidth: 22 },
   { header: "Remarks", key: "remarks", minWidth: 18, pdfWidth: 18, blank: true },
 ];
 
@@ -2059,9 +2060,9 @@ const ACCOMMODATION_SECTION_META = {
   },
   visitors: {
     columns: ACCOMMODATION_VISITOR_COLUMNS,
-    label: "Visitors",
-    one: "Visitor",
-    many: "Visitors",
+    label: "Karykartas",
+    one: "Karykarta",
+    many: "Karykartas",
     centerCols: [0],
   },
 };
@@ -2361,8 +2362,8 @@ export const ACCOMMODATION_REGION_COLUMNS = [
   { header: "Region", key: "region", minWidth: 16, pdfWidth: 20 },
   { header: "Players", key: "playerCount", minWidth: 9, pdfWidth: 16 },
   { header: "Members", key: "memberCount", minWidth: 10, pdfWidth: 18 },
-  { header: "Visitors", key: "visitorCount", minWidth: 9, pdfWidth: 16 },
-  { header: "Accommodations", key: "accommodations", minWidth: 40, pdfWidth: 98 },
+  { header: "Karykartas", key: "visitorCount", minWidth: 12, pdfWidth: 22 },
+  { header: "Accommodations", key: "accommodations", minWidth: 40, pdfWidth: 92 },
   { header: "Remarks", key: "remarks", minWidth: 18, pdfWidth: 18, blank: true },
 ];
 

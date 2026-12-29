@@ -112,6 +112,7 @@ const emptyForm = {
   region: "",
   sponsorTshirts: [],
   extraTshirts: [],
+  remarks: "",
 };
 
 const Tshirts = () => {
@@ -199,6 +200,7 @@ const Tshirts = () => {
       region: Yup.string().trim().required("Required"),
       sponsorTshirts: Yup.array().of(tshirtEntrySchema),
       extraTshirts: Yup.array().of(tshirtEntrySchema),
+      remarks: Yup.string(),
     }),
     onSubmit: async (values, { setSubmitting }) => {
       setFormError("");
@@ -206,6 +208,7 @@ const Tshirts = () => {
         region: values.region,
         sponsorTshirts: normalizeTshirtEntries(values.sponsorTshirts),
         extraTshirts: normalizeTshirtEntries(values.extraTshirts),
+        remarks: String(values.remarks || "").trim(),
       };
       try {
         if (editingRow?.id) {
@@ -245,6 +248,7 @@ const Tshirts = () => {
         region: row.region || "",
         sponsorTshirts: normalizeTshirtEntries(row.sponsorTshirts),
         extraTshirts: normalizeTshirtEntries(row.extraTshirts),
+        remarks: row.remarks || "",
       },
     });
     setFormOpen(true);
@@ -415,6 +419,15 @@ const Tshirts = () => {
       render: (row) => countEntries(row.extraTshirts) || "—",
     },
     {
+      key: "remarks",
+      label: "Remarks",
+      render: (row) => (
+        <span className="whitespace-pre-line break-words">
+          {row.remarks || "—"}
+        </span>
+      ),
+    },
+    {
       key: "action",
       label: "Action",
       align: "right",
@@ -453,6 +466,11 @@ const Tshirts = () => {
           value: <TshirtSizeList entries={viewRow.extraTshirts} />,
           fullWidth: true,
         },
+        {
+          label: "Remarks",
+          value: viewRow.remarks || "—",
+          fullWidth: true,
+        },
       ]
     : [];
 
@@ -469,6 +487,10 @@ const Tshirts = () => {
         {
           label: "Extra T-shirts",
           value: formatEntriesText(viewRow.extraTshirts),
+        },
+        {
+          label: "Remarks",
+          value: viewRow.remarks || "—",
         },
       ]
     : [];
@@ -618,6 +640,17 @@ const Tshirts = () => {
             "Extra T-shirt",
             "Add extra t-shirt",
           )}
+          <CustomInput
+            label="Remarks"
+            name="remarks"
+            placeholder="Notes about this sponsor tshirt record"
+            value={formik.values.remarks}
+            onChange={formik.handleChange}
+            onBlur={formik.handleBlur}
+            disabled={formik.isSubmitting}
+            multiline
+            rows={3}
+          />
         </form>
       </FormModal>
 
