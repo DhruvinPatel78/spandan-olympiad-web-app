@@ -32,6 +32,7 @@ export default function TeamAccommodationModal({
   const [loadingList, setLoadingList] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [savedMessage, setSavedMessage] = useState("");
 
   const people = useMemo(
     () => listTeamStayPeople(detailTeam || team),
@@ -46,6 +47,7 @@ export default function TeamAccommodationModal({
     setAccommodation("");
     setNote("");
     setError("");
+    setSavedMessage("");
     setSubmitting(false);
   }, [open, team?.id]);
 
@@ -119,6 +121,7 @@ export default function TeamAccommodationModal({
   const canReset = Boolean(accommodation) || Boolean(note.trim());
 
   const togglePerson = (key) => {
+    setSavedMessage("");
     setSelectedKeys((prev) =>
       prev.includes(key) ? prev.filter((item) => item !== key) : [...prev, key],
     );
@@ -139,8 +142,14 @@ export default function TeamAccommodationModal({
         accommodation: needsAccommodation ? accommodation || null : null,
         accommodationNote: needsAccommodation ? note.trim() : "",
       });
-      onSuccess?.(res.data);
-      onClose?.();
+      const updated = res?.data && res.data.id ? res.data : res;
+      if (updated?.id) setDetailTeam(updated);
+      setSelectedKeys([]);
+      setNeedsAccommodation(true);
+      setAccommodation("");
+      setNote("");
+      setSavedMessage("Accommodation saved. Select the next people.");
+      onSuccess?.(updated);
     } catch (err) {
       setError(err.response?.data?.message || "Could not save accommodation.");
     } finally {
@@ -168,6 +177,9 @@ export default function TeamAccommodationModal({
         </p>
 
         {error ? <p className="text-sm text-error">{error}</p> : null}
+        {savedMessage ? (
+          <p className="text-sm font-semibold text-primary">{savedMessage}</p>
+        ) : null}
 
         <div className="flex items-center justify-between gap-2">
           <p className="text-sm font-semibold text-ink">
@@ -177,9 +189,10 @@ export default function TeamAccommodationModal({
             type="button"
             className="text-xs font-semibold text-primary"
             disabled={submitting || peopleLoading || !people.length}
-            onClick={() =>
-              setSelectedKeys(allSelected ? [] : people.map((person) => person.key))
-            }
+            onClick={() => {
+              setSavedMessage("");
+              setSelectedKeys(allSelected ? [] : people.map((person) => person.key));
+            }}
           >
             {allSelected ? "Clear" : "Select all"}
           </button>
