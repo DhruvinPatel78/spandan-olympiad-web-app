@@ -2933,7 +2933,7 @@ export const exportAccommodationReportToPDF = async ({
   listTitle = "Accommodations",
   sectionTitlePrefix = "Accommodation",
   headerVariant = "banner",
-  orientation = "portrait",
+  orientation = "landscape",
   fileBase = "Accommodations",
   filtered = false,
   onProgress,

@@ -1497,7 +1497,7 @@ const Accommodations = () => {
             listTitle: "Accommodations",
             sectionTitlePrefix: "Accommodation",
             headerVariant: "bar",
-            orientation: "portrait",
+            orientation: "landscape",
             fileBase: name,
           });
         }}
