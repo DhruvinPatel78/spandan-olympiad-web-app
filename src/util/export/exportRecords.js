@@ -2258,6 +2258,18 @@ const excelSheetName = (value = "Sheet") =>
  * `others` defaults to the separate stays found on `teams`; pass it when
  * `teams` only covers some of them.
  */
+const compareAccommodationNote = (a, b) => {
+  const aNote = String(a?.accommodationNote || "").trim();
+  const bNote = String(b?.accommodationNote || "").trim();
+  if (!aNote && !bNote) return 0;
+  if (!aNote) return 1;
+  if (!bNote) return -1;
+  return aNote.localeCompare(bNote, undefined, {
+    numeric: true,
+    sensitivity: "base",
+  });
+};
+
 export const buildAccommodationReport = (
   accommodations = [],
   teams = [],
@@ -2282,6 +2294,7 @@ export const buildAccommodationReport = (
       ...(othersByAccommodation.get(accommodationId) || []),
     ].sort(
       (a, b) =>
+        compareAccommodationNote(a, b) ||
         String(a?.teamName || "").localeCompare(String(b?.teamName || "")) ||
         String(a?.name || "").localeCompare(String(b?.name || "")),
     );
@@ -2293,8 +2306,10 @@ export const buildAccommodationReport = (
     );
     const accommodationVisitors = [
       ...(visitorsByAccommodation.get(accommodationId) || []),
-    ].sort((a, b) =>
-      String(a?.memberName || "").localeCompare(String(b?.memberName || "")),
+    ].sort(
+      (a, b) =>
+        compareAccommodationNote(a, b) ||
+        String(a?.memberName || "").localeCompare(String(b?.memberName || "")),
     );
 
     if (accommodationPlayers.length) {
@@ -2502,6 +2517,7 @@ export const buildAccommodationRegionReport = (
 
   const byPlace = (nameKey) => (a, b) =>
     a.accommodation.localeCompare(b.accommodation) ||
+    compareAccommodationNote(a.record, b.record) ||
     String(a.record?.[nameKey] || "").localeCompare(String(b.record?.[nameKey] || ""));
   const builders = {
     players: { build: buildAccommodationTeamRow, nameKey: "teamName" },

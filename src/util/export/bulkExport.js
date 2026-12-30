@@ -234,7 +234,7 @@ const EXPORT_MODULES = {
     listFn: listAccommodations,
     maxRecords: 5000,
     pdfHeader: "bar",
-    pdfOrientation: "portrait",
+    pdfOrientation: "landscape",
   },
 };
 
