@@ -66,10 +66,13 @@ import { useExportRegistration } from "../../util/export/exportContext";
 import {
   ACCOMMODATION_EXPORT_COLUMNS,
   ACCOMMODATION_OTHER_COLUMNS,
+  ACCOMMODATION_ROOM_COLUMNS,
+  ACCOMMODATION_ROOM_SUMMARY_COLUMNS,
   ACCOMMODATION_TEAM_COLUMNS,
   ACCOMMODATION_VISITOR_COLUMNS,
   accommodationSectionMeta,
   buildAccommodationReport,
+  buildAccommodationRoomReport,
   buildTeamRecord,
   formatTShirtLabel,
 } from "../../util/export/exportRecords";
@@ -130,6 +133,11 @@ const emptyForm = {
   contactPersonNumber: "",
   mapLocation: "",
 };
+
+const VIEW_EXPORT_OPTIONS = [
+  { value: "role", label: "User Role wise" },
+  { value: "room", label: "Room wise" },
+];
 
 const idOf = (value) =>
   value && typeof value === "object"
@@ -198,6 +206,7 @@ const Accommodations = () => {
   });
   const [formError, setFormError] = useState("");
   const [viewRow, setViewRow] = useState(null);
+  const [viewExportGrouping, setViewExportGrouping] = useState("role");
   const [linkedTeams, setLinkedTeams] = useState([]);
   const [linkedVisitors, setLinkedVisitors] = useState([]);
   const [linkedTeamsLoading, setLinkedTeamsLoading] = useState(false);
@@ -438,6 +447,7 @@ const Accommodations = () => {
 
   const openView = (row) => {
     setViewRow(row);
+    setViewExportGrouping("role");
     setLinkedTeams([]);
     setLinkedVisitors([]);
     setLinkedOthers([]);
@@ -455,6 +465,7 @@ const Accommodations = () => {
 
   const closeView = () => {
     setViewRow(null);
+    setViewExportGrouping("role");
     setLinkedTeams([]);
     setLinkedVisitors([]);
     setLinkedOthers([]);
@@ -1453,28 +1464,39 @@ const Accommodations = () => {
             page += 1;
           }
           const othersRes = await listAccommodationOthers(viewRow.id, { region });
-          const report = buildAccommodationReport(
-            [viewRow],
-            [],
-            visitors,
-            {
-              others: Array.isArray(othersRes?.data) ? othersRes.data : [],
-            },
-          );
+          const others = Array.isArray(othersRes?.data) ? othersRes.data : [];
+          const roomWise = viewExportGrouping === "room";
+          const report = roomWise
+            ? buildAccommodationRoomReport([viewRow], [], visitors, { others })
+            : buildAccommodationReport([viewRow], [], visitors, { others });
+          const extraTables = report.sections.map((section) => {
+            const meta = accommodationSectionMeta(section.kind);
+            const count = section.rows.length;
+            return {
+              sheetName: meta.label,
+              title: roomWise ? "Room Wise" : `${meta.label} linked`,
+              subtitle: `${count} ${count === 1 ? meta.one : meta.many}`,
+              columns: meta.columns,
+              rows: section.rows,
+              centerCols: meta.centerCols,
+            };
+          });
+          if (roomWise && report.roomSummaryRows?.length) {
+            extraTables.unshift({
+              sheetName: "Room Summary",
+              title: "Room Wise Summary",
+              subtitle: `${report.roomSummaryRows.length} ${
+                report.roomSummaryRows.length === 1 ? "Room" : "Rooms"
+              }`,
+              columns: ACCOMMODATION_ROOM_SUMMARY_COLUMNS,
+              rows: report.roomSummaryRows,
+              centerCols: [0, 1, 2, 3, 4],
+            });
+          }
           return {
             accommodationReport: report,
-            extraTables: report.sections.map((section) => {
-              const meta = accommodationSectionMeta(section.kind);
-              const count = section.rows.length;
-              return {
-                sheetName: meta.label,
-                title: `${meta.label} linked`,
-                subtitle: `${count} ${count === 1 ? meta.one : meta.many}`,
-                columns: meta.columns,
-                rows: section.rows,
-                centerCols: meta.centerCols,
-              };
-            }),
+            accommodationGrouping: viewExportGrouping,
+            extraTables,
           };
         }}
         exportPdf={async (payload) => {
@@ -1486,21 +1508,54 @@ const Accommodations = () => {
             "../../util/export/exportPDF"
           );
           const name = viewRow?.name || "Accommodation";
+          const roomWise =
+            (payload?.meta?.accommodationGrouping || viewExportGrouping) ===
+            "room";
           await exportAccommodationReportToPDF({
             listColumns: ACCOMMODATION_EXPORT_COLUMNS,
             listRows: report.listRows,
             teamColumns: ACCOMMODATION_TEAM_COLUMNS,
             otherColumns: ACCOMMODATION_OTHER_COLUMNS,
             visitorColumns: ACCOMMODATION_VISITOR_COLUMNS,
+            roomColumns: ACCOMMODATION_ROOM_COLUMNS,
+            roomSummaryColumns: roomWise ? ACCOMMODATION_ROOM_SUMMARY_COLUMNS : [],
+            roomSummaryRows: roomWise ? report.roomSummaryRows || [] : [],
+            roomSummaries: roomWise ? report.roomSummaries || [] : [],
             sections: report.sections,
             subtitle: `${name} • 1 Accommodation`,
-            listTitle: "Accommodations",
+            listTitle: roomWise ? "Accommodation Room Wise" : "Accommodations",
             sectionTitlePrefix: "Accommodation",
             headerVariant: "bar",
             orientation: "landscape",
-            fileBase: name,
+            fileBase: roomWise ? `${name} Room Wise` : name,
           });
         }}
+        footerActions={
+          <div
+            className="inline-flex h-11 items-center rounded-lg border border-line bg-surface-muted p-0.5 md:h-10"
+            role="group"
+            aria-label="Accommodation view export option"
+          >
+            {VIEW_EXPORT_OPTIONS.map((option) => {
+              const selected = viewExportGrouping === option.value;
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => setViewExportGrouping(option.value)}
+                  className={`h-10 rounded-md px-2.5 text-xs font-semibold transition-colors md:h-9 ${
+                    selected
+                      ? "bg-primary text-white shadow-xs"
+                      : "text-ink-muted hover:text-primary"
+                  }`}
+                >
+                  {option.label}
+                </button>
+              );
+            })}
+          </div>
+        }
         tabs={[
           {
             id: "players",
