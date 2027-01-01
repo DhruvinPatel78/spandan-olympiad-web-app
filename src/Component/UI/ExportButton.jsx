@@ -181,6 +181,7 @@ const TEAM_PLAYER_OPTIONS = [
 const ACCOMMODATION_EXPORT_OPTIONS = [
   { value: "accommodation", label: "Accommodation Wise" },
   { value: "region", label: "Region Wise" },
+  { value: "room", label: "Accommodation Room Wise" },
 ];
 
 /** Per-module export option picker shown above the formats, or null when the module has none. */
@@ -198,7 +199,7 @@ const getExportOptionConfig = (module, state, actions) => {
   if (module === "accommodations") {
     return {
       title: "Accommodation Export Option",
-      caption: "Teams, others, and karykartas grouped by accommodation or region",
+      caption: "Players, members, and karykartas grouped by accommodation, region, or room",
       ariaLabel: "Accommodation export option",
       options: ACCOMMODATION_EXPORT_OPTIONS,
       value: state.accommodationGrouping,

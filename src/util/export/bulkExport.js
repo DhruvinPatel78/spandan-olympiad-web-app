@@ -14,6 +14,8 @@ import {
   ACCOMMODATION_TEAM_COLUMNS,
   ACCOMMODATION_OTHER_COLUMNS,
   ACCOMMODATION_VISITOR_COLUMNS,
+  ACCOMMODATION_ROOM_COLUMNS,
+  ACCOMMODATION_ROOM_SUMMARY_COLUMNS,
   ACCOMMODATION_REGION_COLUMNS,
   ACCOMMODATION_REGION_TEAM_COLUMNS,
   ACCOMMODATION_REGION_OTHER_COLUMNS,
@@ -31,6 +33,8 @@ import {
   buildPaidVisitorRow,
   buildAccommodationReport,
   buildAccommodationSheets,
+  buildAccommodationRoomReport,
+  buildAccommodationRoomSheets,
   buildAccommodationRegionReport,
   buildAccommodationRegionSheets,
   buildEventScheduleSections,
@@ -411,6 +415,49 @@ export const runBulkExport = async ({
       },
     );
     throwIfAborted(signal);
+
+    if (accommodationGrouping === "room") {
+      const roomReport = buildAccommodationRoomReport(rows, teams, visitors);
+      const roomFileBase = `Accommodations_Room_Wise_${
+        scope === "selected" ? "Selected" : "All"
+      }`;
+      if (isPdf) {
+        const { exportAccommodationReportToPDF } = await import("./exportPDF");
+        const fileName = await exportAccommodationReportToPDF({
+          listColumns: ACCOMMODATION_EXPORT_COLUMNS,
+          listRows: roomReport.listRows,
+          teamColumns: ACCOMMODATION_TEAM_COLUMNS,
+          otherColumns: ACCOMMODATION_OTHER_COLUMNS,
+          visitorColumns: ACCOMMODATION_VISITOR_COLUMNS,
+          roomColumns: ACCOMMODATION_ROOM_COLUMNS,
+          roomSummaryColumns: ACCOMMODATION_ROOM_SUMMARY_COLUMNS,
+          roomSummaryRows: roomReport.roomSummaryRows,
+          roomSummaries: roomReport.roomSummaries,
+          sections: roomReport.sections,
+          subtitle: `${scopeLabel} • ${rows.length} ${config.label}`,
+          listTitle: "Accommodations Room Wise",
+          sectionTitlePrefix: "Accommodation",
+          headerVariant: config.pdfHeader || "banner",
+          orientation: config.pdfOrientation || "portrait",
+          fileBase: roomFileBase,
+          filtered,
+          signal,
+          onProgress: (done, total) => report("Building PDF", done, total),
+        });
+        return { fileName, count: rows.length };
+      }
+      const { exportSheetsToExcel } = await import("./exportExcel");
+      const fileName = await exportSheetsToExcel({
+        sheets: buildAccommodationRoomSheets(roomReport),
+        fileBase: roomFileBase,
+        filtered,
+        generatedBy,
+        scopeLabel,
+        signal,
+        onProgress: (done, total) => report("Building Excel", done, total),
+      });
+      return { fileName, count: rows.length };
+    }
 
     if (accommodationGrouping === "region") {
       const regionReport = buildAccommodationRegionReport(rows, teams, visitors);

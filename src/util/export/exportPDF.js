@@ -2928,6 +2928,10 @@ export const exportAccommodationReportToPDF = async ({
   teamColumns = [],
   otherColumns = [],
   visitorColumns = [],
+  roomColumns = [],
+  roomSummaryColumns = [],
+  roomSummaryRows = [],
+  roomSummaries = [],
   sections = [],
   subtitle = "",
   listTitle = "Accommodations",
@@ -2963,6 +2967,35 @@ export const exportAccommodationReportToPDF = async ({
     headerVariant,
   });
 
+  const summaryPages = Array.isArray(roomSummaries) && roomSummaries.length
+    ? roomSummaries
+    : roomSummaryRows.length
+      ? [{ name: "", address: "", rows: roomSummaryRows }]
+      : [];
+  for (let i = 0; i < summaryPages.length; i += 1) {
+    throwIfAborted(signal);
+    const entry = summaryPages[i];
+    const count = entry.rows.length;
+    doc.addPage("a4", landscape ? "landscape" : "portrait");
+    renderRowsTable(doc, {
+      title: "Room Wise Summary",
+      pillText: [
+        entry.name
+          ? `${entry.name} • ${count} ${count === 1 ? "Room" : "Rooms"}`
+          : subtitle || "",
+        entry.address,
+      ]
+        .filter(Boolean)
+        .join(" • ") || subtitle || "",
+      columns: roomSummaryColumns,
+      rows: entry.rows,
+      thumbMap: emptyThumbs,
+      logoDataUrl,
+      bannerDataUrl,
+      headerVariant,
+    });
+  }
+
   const sectionKinds = {
     players: { title: `${sectionTitlePrefix} Players`, one: "Player", many: "Players", columns: teamColumns },
     members: { title: `${sectionTitlePrefix} Members`, one: "Member", many: "Members", columns: teamColumns },
@@ -2974,6 +3007,12 @@ export const exportAccommodationReportToPDF = async ({
       one: "Karykarta",
       many: "Karykartas",
       columns: visitorColumns,
+    },
+    room: {
+      title: `${sectionTitlePrefix} Room Wise`,
+      one: "Person",
+      many: "People",
+      columns: roomColumns,
     },
   };
 
