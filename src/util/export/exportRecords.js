@@ -2050,6 +2050,29 @@ export const ACCOMMODATION_OTHER_COLUMNS = [
   { header: "Remarks", key: "remarks", minWidth: 18, pdfWidth: 20, blank: true },
 ];
 
+/** Room occupancy counts shown after the accommodation summary. */
+export const ACCOMMODATION_ROOM_SUMMARY_COLUMNS = [
+  { header: "#", key: "srNo", minWidth: 6, pdfWidth: 8 },
+  { header: "Room", key: "accommodationNote", minWidth: 12, fitContent: true },
+  { header: "Players", key: "playerCount", minWidth: 9, pdfWidth: 18 },
+  { header: "Members", key: "memberCount", minWidth: 10, pdfWidth: 22 },
+  { header: "Karykartas", key: "visitorCount", minWidth: 12, pdfWidth: 24 },
+  { header: "Remarks", key: "remarks", minWidth: 18, pdfWidth: 18, blank: true },
+];
+
+/** Combined people staying at one accommodation, sorted by room. */
+export const ACCOMMODATION_ROOM_COLUMNS = [
+  { header: "#", key: "srNo", minWidth: 6, pdfWidth: 8 },
+  { header: "Region", key: "region", minWidth: 10, pdfWidth: 14 },
+  { header: "Room", key: "accommodationNote", minWidth: 12, fitContent: true },
+  { header: "Name", key: "name", minWidth: 22, pdfWidth: 36 },
+  { header: "Team Name", key: "teamName", minWidth: 22, pdfWidth: 40 },
+  { header: "Gender", key: "gender", minWidth: 9, pdfWidth: 16 },
+  { header: "Mobile No", key: "number", minWidth: 14, pdfWidth: 22 },
+  { header: "Type", key: "type", minWidth: 16, pdfWidth: 28 },
+  { header: "Remarks", key: "remarks", minWidth: 18, pdfWidth: 18, blank: true },
+];
+
 const ACCOMMODATION_SECTION_META = {
   players: {
     columns: ACCOMMODATION_TEAM_COLUMNS,
@@ -2091,6 +2114,13 @@ const ACCOMMODATION_SECTION_META = {
     label: "Karykartas",
     one: "Karykarta",
     many: "Karykartas",
+    centerCols: [0],
+  },
+  room: {
+    columns: ACCOMMODATION_ROOM_COLUMNS,
+    label: "Room Wise",
+    one: "Person",
+    many: "People",
     centerCols: [0],
   },
 };
@@ -2388,6 +2418,209 @@ export const buildAccommodationSheets = (report) => {
     sheets.push({
       name: sheetName,
       title: `${section.name} — ${noun}`,
+      subtitle: `${section.name}${
+        section.address ? ` — ${section.address}` : ""
+      } - [Total - ${count} ${noun}]`,
+      columns: meta.columns,
+      rows: section.rows,
+      centerCols: meta.centerCols,
+    });
+  });
+
+  return sheets;
+};
+
+const karykartaTypeLabel = (visitor) => {
+  const designation = String(visitor?.membersDesignation || "").trim();
+  return designation ? `Karykarta\n${designation}` : "Karykarta";
+};
+
+const buildAccommodationRoomStayRow = (person, index) => ({
+  srNo: index + 1,
+  region: cellText(getRegionShortName(person?.region) || person?.region),
+  accommodationNote: cellText(person?.accommodationNote),
+  name: cellText(person?.name),
+  teamName: cellText(person?.teamName),
+  gender: cellText(toPascalCase(person?.gender)),
+  number: cellText(person?.number),
+  type: cellText(toPascalCase(person?.role || person?.kind)),
+  remarks: "",
+});
+
+const buildAccommodationRoomVisitorRow = (visitor, index) => ({
+  srNo: index + 1,
+  region: cellText(getRegionShortName(visitor?.regionName)),
+  accommodationNote: cellText(visitor?.accommodationNote),
+  name: cellText(visitor?.memberName),
+  teamName: cellText(visitor?.registerId),
+  gender: cellText(toPascalCase(visitor?.gender)),
+  number: cellText(visitor?.mobileNo),
+  type: karykartaTypeLabel(visitor),
+  remarks: "",
+});
+
+const compareRoomThenName = (a, b) =>
+  compareAccommodationNote(a, b) ||
+  String(a?.name || "").localeCompare(String(b?.name || ""), undefined, {
+    sensitivity: "base",
+  });
+
+const roomStayKind = (row) => {
+  const type = String(row?.type || "");
+  if (type === "Player") return "player";
+  if (type.startsWith("Karykarta")) return "karykarta";
+  return "member";
+};
+
+/** Count players, members, and karykartas in each room of one combined list. */
+const buildRoomSummaryRows = (combined = []) => {
+  const byRoom = new Map();
+  combined.forEach((row) => {
+    const room = String(row?.accommodationNote || "").trim();
+    if (!byRoom.has(room)) {
+      byRoom.set(room, {
+        accommodationNote: room,
+        playerCount: 0,
+        memberCount: 0,
+        visitorCount: 0,
+      });
+    }
+    const bucket = byRoom.get(room);
+    const kind = roomStayKind(row);
+    if (kind === "player") bucket.playerCount += 1;
+    else if (kind === "karykarta") bucket.visitorCount += 1;
+    else bucket.memberCount += 1;
+  });
+
+  return [...byRoom.values()]
+    .sort(compareAccommodationNote)
+    .map((row, index) => ({
+      srNo: index + 1,
+      accommodationNote: cellText(row.accommodationNote),
+      playerCount: String(row.playerCount),
+      memberCount: String(row.memberCount),
+      visitorCount: String(row.visitorCount),
+      remarks: "",
+    }));
+};
+
+/**
+ * Room-wise accommodations report: same summary as Accommodation Wise, then
+ * one combined list per place with players, members, and karykartas sorted by room.
+ */
+export const buildAccommodationRoomReport = (
+  accommodations = [],
+  teams = [],
+  visitors = [],
+  { others = collectSeparateStays(teams) } = {},
+) => {
+  const summary = buildAccommodationReport(accommodations, teams, visitors, {
+    others,
+  });
+  const visitorsByAccommodation = groupByAccommodationId(visitors, (row) =>
+    idOfRef(row.accommodation),
+  );
+  const othersByAccommodation = new Map();
+  others.forEach((person) => {
+    const id = String(idOfRef(person?.accommodation) || "");
+    if (!id) return;
+    if (!othersByAccommodation.has(id)) othersByAccommodation.set(id, []);
+    othersByAccommodation.get(id).push(person);
+  });
+
+  const sections = [];
+  const roomSummaries = [];
+  accommodations.forEach((accommodation) => {
+    const accommodationId = String(idOfRef(accommodation) || "");
+    const combined = [
+      ...(othersByAccommodation.get(accommodationId) || []).map((person) => ({
+        ...buildAccommodationRoomStayRow(person, 0),
+        accommodationNote: String(person?.accommodationNote || "").trim(),
+      })),
+      ...(visitorsByAccommodation.get(accommodationId) || []).map((visitor) => ({
+        ...buildAccommodationRoomVisitorRow(visitor, 0),
+        accommodationNote: String(visitor?.accommodationNote || "").trim(),
+      })),
+    ].sort(compareRoomThenName);
+
+    if (!combined.length) return;
+    roomSummaries.push({
+      name: accommodation?.name || "—",
+      address: accommodation?.address || "",
+      rows: buildRoomSummaryRows(combined),
+    });
+    sections.push({
+      kind: "room",
+      name: accommodation?.name || "—",
+      address: accommodation?.address || "",
+      rows: combined.map((row, index) => ({
+        ...row,
+        srNo: index + 1,
+        accommodationNote: cellText(row.accommodationNote),
+      })),
+    });
+  });
+
+  return {
+    ...summary,
+    sections,
+    roomSummaries,
+    roomSummaryRows: roomSummaries.flatMap((entry) => entry.rows),
+  };
+};
+
+/** Excel: accommodations list, room occupancy summary, then one sheet per place. */
+export const buildAccommodationRoomSheets = (report) => {
+  const sheets = [
+    {
+      name: "Accommodations",
+      title: "Accommodations Room Wise Report",
+      subtitle: `Accommodations Records - [Total - ${report.listRows.length}]`,
+      columns: ACCOMMODATION_EXPORT_COLUMNS,
+      rows: report.listRows,
+      centerCols: [0, 5, 6, 7],
+    },
+  ];
+
+  const roomSummaries = Array.isArray(report.roomSummaries)
+    ? report.roomSummaries
+    : [];
+  const usedNames = new Set(["accommodations"]);
+  roomSummaries.forEach((entry) => {
+    const count = entry.rows.length;
+    let sheetName =
+      roomSummaries.length === 1
+        ? "Room Summary"
+        : excelSheetName(`${entry.name} Rooms`);
+    if (usedNames.has(sheetName.toLowerCase())) {
+      sheetName = excelSheetName(`${sheetName} ${count}`);
+    }
+    usedNames.add(sheetName.toLowerCase());
+    sheets.push({
+      name: sheetName,
+      title: `${entry.name} — Room Wise Summary`,
+      subtitle: `${entry.name}${
+        entry.address ? ` — ${entry.address}` : ""
+      } - [Total - ${count} ${count === 1 ? "Room" : "Rooms"}]`,
+      columns: ACCOMMODATION_ROOM_SUMMARY_COLUMNS,
+      rows: entry.rows,
+      centerCols: [0, 1, 2, 3, 4],
+    });
+  });
+
+  report.sections.forEach((section) => {
+    const count = section.rows.length;
+    const meta = accommodationSectionMeta(section.kind);
+    const noun = count === 1 ? meta.one : meta.many;
+    let sheetName = excelSheetName(section.name);
+    if (usedNames.has(sheetName.toLowerCase())) {
+      sheetName = excelSheetName(`${sheetName} ${count}`);
+    }
+    usedNames.add(sheetName.toLowerCase());
+
+    sheets.push({
+      name: sheetName,
+      title: `${section.name} — Room Wise`,
       subtitle: `${section.name}${
         section.address ? ` — ${section.address}` : ""
       } - [Total - ${count} ${noun}]`,
