@@ -34,6 +34,16 @@ const LogDetails = lazy(() => import("./Pages/Logs/Details"));
 const PublicMediaTeams = lazy(() => import("./Pages/PublicMedia"));
 const PublicMediaTeamPlayers = lazy(() => import("./Pages/PublicMedia/TeamPlayers"));
 const MyAccommodation = lazy(() => import("./Pages/MyAccommodation"));
+const MyAccommodationTeams = lazy(() => import("./Pages/MyAccommodation/Teams"));
+const MyAccommodationTeamDetail = lazy(
+  () => import("./Pages/MyAccommodation/TeamDetail"),
+);
+const MyAccommodationVisitors = lazy(
+  () => import("./Pages/MyAccommodation/Visitors"),
+);
+const MyAccommodationKarykartas = lazy(
+  () => import("./Pages/MyAccommodation/Karykartas"),
+);
 
 const RootRedirect = () => {
   const { loggedIn } = useSelector((state) => state.auth);
@@ -76,6 +86,22 @@ function App() {
           element={<PublicMediaTeamPlayers />}
         />
         <Route path="/my-accommodation" element={<MyAccommodation />} />
+        <Route
+          path="/my-accommodation/teams"
+          element={<MyAccommodationTeams />}
+        />
+        <Route
+          path="/my-accommodation/teams/:teamId"
+          element={<MyAccommodationTeamDetail />}
+        />
+        <Route
+          path="/my-accommodation/visitors"
+          element={<MyAccommodationVisitors />}
+        />
+        <Route
+          path="/my-accommodation/karykartas"
+          element={<MyAccommodationKarykartas />}
+        />
         <Route path="/login" element={<Login />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route
