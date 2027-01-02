@@ -17,3 +17,42 @@ export const listPublicAccommodationLocations = async () => {
   const response = await publicClient.get("/accommodation/public/locations");
   return response.data;
 };
+
+export const getPublicAccommodationSummary = async () => {
+  const response = await publicClient.get("/accommodation/public/summary");
+  return response.data;
+};
+
+export const listPublicAccommodationVisitors = async (params = {}) => {
+  const { signal, ...query } = params;
+  const response = await publicClient.get("/accommodation/public/visitors", {
+    params: query,
+    signal,
+  });
+  return response.data;
+};
+
+export const listPublicAccommodationKarykartas = async (params = {}) => {
+  const { signal, ...query } = params;
+  const response = await publicClient.get("/accommodation/public/karykartas", {
+    params: query,
+    signal,
+  });
+  return response.data;
+};
+
+export const listPublicAccommodationTeams = async (params = {}) => {
+  const { signal, ...query } = params;
+  const response = await publicClient.get("/accommodation/public/teams", {
+    params: query,
+    signal,
+  });
+  return response.data;
+};
+
+export const getPublicAccommodationTeam = async (teamId) => {
+  const response = await publicClient.get(
+    `/accommodation/public/teams/${teamId}`,
+  );
+  return response.data;
+};

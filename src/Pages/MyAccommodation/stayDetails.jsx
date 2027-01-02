@@ -35,7 +35,7 @@ export const stayInfo = (row) => {
 export function TypeChip({ type, className = "" }) {
   return (
     <span
-      className={`inline-flex max-w-full items-center rounded-full bg-primary-soft px-2 py-0.5 text-[11px] font-semibold leading-snug text-primary ${className}`}
+      className={`inline-flex max-w-full items-center rounded-full bg-primary-soft px-2.5 py-1 text-[11px] font-semibold leading-snug text-primary ${className}`}
     >
       <span className="min-w-0 break-words">{type || "—"}</span>
     </span>
