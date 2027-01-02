@@ -33,6 +33,7 @@ const Logs = lazy(() => import("./Pages/Logs"));
 const LogDetails = lazy(() => import("./Pages/Logs/Details"));
 const PublicMediaTeams = lazy(() => import("./Pages/PublicMedia"));
 const PublicMediaTeamPlayers = lazy(() => import("./Pages/PublicMedia/TeamPlayers"));
+const MyAccommodation = lazy(() => import("./Pages/MyAccommodation"));
 
 const RootRedirect = () => {
   const { loggedIn } = useSelector((state) => state.auth);
@@ -74,6 +75,7 @@ function App() {
           path="/m/:token/teams/:teamId"
           element={<PublicMediaTeamPlayers />}
         />
+        <Route path="/my-accommodation" element={<MyAccommodation />} />
         <Route path="/login" element={<Login />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route
