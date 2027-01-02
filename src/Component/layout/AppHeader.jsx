@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import {
   Avatar,
@@ -11,8 +11,15 @@ import {
 import { logout } from "../../store/authSlice";
 const AppHeader = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const dispatch = useDispatch();
   const { loggedIn, user } = useSelector((state) => state.auth);
+  const onPublicAccommodation = location.pathname.startsWith("/my-accommodation");
+  const homePath = onPublicAccommodation
+    ? "/my-accommodation"
+    : loggedIn
+      ? "/dashboard"
+      : "/login";
   const [anchorEl, setAnchorEl] = useState(null);
 
   const initials = String(user?.name || "U")
@@ -46,7 +53,7 @@ const AppHeader = () => {
       <header className="fixed inset-x-0 top-0 z-[1100] w-full bg-primary text-white shadow-none">
         <div className="flex min-h-[56px] w-full items-center justify-between gap-3 px-4 md:min-h-[72px] md:px-6">
           <Link
-            to={loggedIn ? "/dashboard" : "/login"}
+            to={homePath}
             className="flex min-w-0 items-center gap-3"
           >
             <div className="min-w-0">
