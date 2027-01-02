@@ -23,6 +23,15 @@ export const getPublicAccommodationSummary = async () => {
   return response.data;
 };
 
+export const searchPublicAccommodationPeople = async (params = {}) => {
+  const { signal, ...query } = params;
+  const response = await publicClient.get("/accommodation/public/search", {
+    params: query,
+    signal,
+  });
+  return response.data;
+};
+
 export const listPublicAccommodationVisitors = async (params = {}) => {
   const { signal, ...query } = params;
   const response = await publicClient.get("/accommodation/public/visitors", {
