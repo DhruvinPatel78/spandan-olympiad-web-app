@@ -46,6 +46,8 @@ const GENDER_OPTIONS = [
 ];
 
 const ROLE_OPTIONS = [
+  { value: "Captain", label: "Captain" },
+  { value: "Vice Captain", label: "Vice Captain" },
   { value: "Manager", label: "Manager" },
   { value: "Coach", label: "Coach" },
   { value: "Caretaker", label: "Caretaker" },
@@ -303,7 +305,7 @@ export default function OtherMembersModal({ open, onClose }) {
       contentClassName="flex min-h-0 flex-col"
     >
       <p className="mb-3 shrink-0 text-sm text-ink-muted">
-        {total} manager, coach, and caretaker records
+        {total} captain, vice captain, manager, coach, and caretaker records
       </p>
       <div className="shrink-0">
         <SearchToolbar

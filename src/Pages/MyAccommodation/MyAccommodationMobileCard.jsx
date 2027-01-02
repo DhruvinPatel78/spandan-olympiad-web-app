@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import {
   AccommodationStay,
   TypeChip,
@@ -27,9 +28,17 @@ export default function MyAccommodationMobileCard({ row }) {
         <h2 className="break-words text-[17px] font-semibold leading-snug text-ink">
           {name}
         </h2>
-        {row?.type ? (
-          <div className="mt-2">
-            <TypeChip type={row.type} />
+        {row?.type || row?.teamName ? (
+          <div className="mt-2 flex flex-wrap items-center gap-1.5">
+            {row?.type ? <TypeChip type={row.type} /> : null}
+            {row?.teamId && row?.teamName ? (
+              <Link
+                to={`/my-accommodation/teams/${row.teamId}`}
+                className="text-[12px] font-semibold text-primary"
+              >
+                {row.teamName}
+              </Link>
+            ) : null}
           </div>
         ) : null}
         <div className={`mt-3 grid gap-2 ${gender ? "grid-cols-3" : "grid-cols-2"}`}>
